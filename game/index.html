@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>无敌恐怖圣诞杀手 · Happy Santa</title>
+<link rel="icon" href="data:,">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <g id="antler" stroke="currentColor" stroke-width="3.8" fill="none" stroke-linecap="round">
+   <path d="M42 46Q17 34 27 15M24 29L14 21M31 36L37 23"/>
+  </g>
+  <symbol id="post" viewBox="0 0 100 100">
+   <g stroke="currentColor" fill="none"><circle cx="50" cy="50" r="48" stroke-width="2.5"/><circle cx="50" cy="50" r="43" stroke-dasharray="1 3" stroke-width="4"/></g>
+   <use href="#antler"/><use href="#antler" transform="translate(100 0) scale(-1 1)"/>
+   <path fill="currentColor" fill-rule="evenodd" d="M40 44Q50 39 60 44L73 40Q72 50 62 51L61 60 54 74H46L39 60 38 51Q28 50 27 40ZM41 53L47 55V59L43 58ZM59 53L53 55V59L57 58ZM46 66H54L50 70ZM50 14L52 20L58 22L52 24L50 31L48 24L42 22L48 20Z"/>
+   <path d="M20 60L24 54 28 60 24 65ZM80 60L76 54 72 60 76 65Z" fill="currentColor"/>
+   <text x="50" y="85" text-anchor="middle" font-family="Georgia" font-weight="bold" font-size="10" fill="currentColor">1225</text>
+  </symbol>
+  <symbol id="lamp-icon" viewBox="0 0 32 32"><path d="M3 13h13l6-5v16l-6-5H3zM14 13v6M26 10l3-3M26 16h5M26 22l3 3"/></symbol>
+  <symbol id="note" viewBox="0 0 32 32"><path d="M7 3h18v20l-6 6H7zM19 29v-6h6M11 10h10M11 15h10M11 20h4"/></symbol>
+  <symbol id="glove" viewBox="0 0 160 360">
+    <defs>
+      <linearGradient id="wool" x1="0" x2="1" y1="0" y2=".25"><stop stop-color="#1b101b"/><stop offset=".52" stop-color="#6e1e24"/><stop offset="1" stop-color="#270f17"/></linearGradient>
+      <linearGradient id="thumb" x1=".15" y1=".25" x2="1" y2=".8"><stop stop-color="#361419"/><stop offset=".5" stop-color="#97362d"/><stop offset="1" stop-color="#431925"/></linearGradient>
+      <pattern id="knit" width="6" height="7" patternUnits="userSpaceOnUse"><path d="M0 0L3 4 6 0" stroke="#ffd49e" fill="none" opacity=".18" stroke-width="1.7"/></pattern>
+      <path id="sleeve" d="M68 358L54 222 32 180 16 116Q10 70 30 42L61 10Q79 -3 87 22L84 94Q98 42 120 38Q153 29 145 64L121 138 118 192 158 359Z"/>
+    </defs>
+    <path d="M58 196L21 137Q6 94 30 51L66 13 81 29V193Z" fill="#210e13"/>
+    <use href="#sleeve" fill="url(#wool)"/>
+    <path d="M78 135Q83 70 111 42Q124 29 140 40Q152 50 136 87L120 138 104 157Z" fill="url(#thumb)"/>
+    <path fill="#d9bd92" d="M29 158L120 132 116 155 36 177ZM40 184L116 162 119 168 43 190Z"/>
+    <path d="M40 166l6-11 11 6-7 10zm24-7 6-11 11 6-7 10zm24-7 6-11 11 6-7 10z" fill="#712f31"/>
+    <use href="#sleeve" fill="url(#knit)"/>
+  </symbol>
+ </defs>
+</svg>
+<canvas id="game-canvas" aria-label="第一人称圣诞工厂"></canvas>
+<div id="gloom"></div><div id="shade"></div><div id="slats" hidden></div>
+<div id="hud" hidden>
+  <button id="list" aria-label="查看清单"><svg><use href="#note"/></svg><kbd>Q</kbd><span id="count">0 / 6</span></button>
+  <div id="utilities"><button id="flash" title="手电筒 F" aria-label="手电筒" aria-pressed="true"><svg><use href="#lamp-icon"/></svg><kbd>F</kbd></button><button id="pause" aria-label="暂停"><svg viewBox="0 0 32 32"><path d="M11 7v18M21 7v18" stroke-width="4"/></svg></button></div>
+  <div id="warning" role="alert" hidden><span id="cue"></span><div id="beats"><i></i><i></i><i></i></div></div>
+  <div id="dot"></div>
+  <div id="guide"><div id="compass"><svg viewBox="0 0 32 32"><path d="M16 1L22 23L16 19L10 23Z" fill="currentColor"/><path d="M11 24L16 21L21 24L16 31Z" fill="currentColor" opacity=".5"/></svg></div><div><small id="zone"></small><span id="objective"></span></div></div>
+  <div id="prompt"></div><div id="toast" hidden></div>
+  <div id="touch"><div id="touch-stick"><span></span></div><button id="use">互动</button></div>
+</div>
+<section id="overlay">
+ <article id="paper">
+  <div class="head"><svg><use href="#post"/></svg><div>北极邮务局<small>NORTH POLE POST</small></div><span>夜班派送单<b>№ 1225</b></span></div>
+  <h1>Good Kids TODOs</h1>
+  <div id="rows"></div>
+  <p id="motto">好孩子要在指定的位置等人来领。</p>
+  <div class="trail">✦　✦　✦</div>
+  <svg aria-hidden="true" class="mitt" viewBox="0 0 160 360"><use href="#glove"/></svg>
+  <svg aria-hidden="true" class="mitt right" viewBox="0 0 160 360"><use href="#glove"/></svg>
+ </article>
+ <div id="outcome" hidden><div class="receipt">北极邮务局　／　派送回执 <span>№ 1225</span></div><b id="stamp"></b><h2></h2><p></p></div>
+ <button id="chapter" type="button">中国篇　·　纸嫁夜　→</button>
+ <div id="actions">
+   <div id="controls"></div>
+   <button id="go">收起清单　↵</button>
+   <div class="options"><button id="back" hidden>翻面</button><button id="sound">声音 开</button><button id="steady">动态 开</button></div>
+ </div>
+</section>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

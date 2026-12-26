@@ -1,0 +1,13 @@
+./game/node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+test-results/
+.qa-entrance/
+/artifacts/ticket-wallet/raw/
+playwright-report/
+.env*
+!.env.example
+./ref
+./*预览

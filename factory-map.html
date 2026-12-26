@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>圣诞工厂路线图 · Happy Santa</title>
+<style>
+*{box-sizing:border-box}
+:root{--cream:#f4edda;--pine:#193e35;--red:#982d2b;--gold:#ffd084;--mono:Consolas,"Courier New",monospace;--serif:"Songti SC",SimSun,serif}
+body{margin:0;padding:clamp(12px,4vw,62px) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:repeating-linear-gradient(75deg,#ffffff03 0 1px,transparent 1px 5px),radial-gradient(ellipse at 35% 0,#284436,#0d1e1b 80%);min-height:100vh;color:var(--pine);font:15px/1.6 "Microsoft YaHei","PingFang SC",sans-serif}
+main{max-width:1080px;margin:auto;background:linear-gradient(94deg,#ebe2c9,transparent 44%,#ab8b570d 50%,#fff6df99 51%,transparent 56%),var(--cream);padding:0 clamp(16px,3vw,42px);box-shadow:1px 15px 50px #0006}
+main:before{content:"";display:block;height:8px;background:repeating-linear-gradient(-55deg,var(--red) 0 13px,transparent 13px 22px,var(--pine) 22px 35px,transparent 35px 44px)}
+header,footer,.heading,.key,.legend,.nodes button,.route{display:flex;align-items:center}
+header,footer,.heading{justify-content:space-between}
+header{padding:24px 0 20px;gap:10px}
+small,.stamp,.caption,.num,.zone,#duration{font:700 12px/1.5 var(--mono);letter-spacing:.08em}
+small{color:var(--red);letter-spacing:.16em}
+h1,h2,p{margin:0}
+h1,h2{font-family:var(--serif);font-weight:900}
+h1{font-size:clamp(26px,4.2vw,47px);line-height:1.3;letter-spacing:.06em}
+.stamp{color:var(--red);border:4px double;padding:5px 13px;text-align:center;transform:rotate(5deg);opacity:.9}
+.stamp b{display:block;font:900 20px var(--serif);border-bottom:1px solid;padding-bottom:3px;margin-bottom:4px}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;min-height:48px;touch-action:manipulation}
+button:focus-visible{outline:3px solid #2385c3;outline-offset:3px;z-index:2}
+nav,#choices{display:flex}
+nav{border:1px solid var(--pine)}
+nav button,#choices button{flex:1;font-weight:bold}
+nav button{font-size:16px;padding:6px}
+nav button+button,#choices button+button{border-left:1px solid currentColor}
+nav button:hover,#choices button:hover{background:#9f98642b}
+nav button[aria-pressed=true]{background:var(--pine);color:var(--cream)}
+.zone{font-size:18px;margin-right:9px;color:var(--red)}
+[aria-pressed=true] .zone{color:var(--gold)}
+.layout{display:grid;grid-template-columns:1.85fr 1fr;gap:clamp(18px,3vw,36px);margin:25px 0}
+.heading{gap:8px;margin-bottom:14px}
+h2{font-size:24px;letter-spacing:.04em}
+.caption,#duration{font-size:12px;letter-spacing:.04em}
+.plan{background:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px),#163831;background-size:22px 22px;border:4px double #a59d80;color:var(--cream);position:relative}
+.nodes{height:clamp(330px,32vw,380px);position:relative}
+.paths{position:absolute;width:100%;height:100%;inset:0;overflow:visible;pointer-events:none}
+.paths path{fill:none;stroke:#8da79c;stroke-width:2;vector-effect:non-scaling-stroke}
+.paths .lit{stroke:var(--gold);stroke-width:4;stroke-dasharray:12 6;animation:flow 2s linear infinite}
+.paths .shut{stroke:#ff9185;stroke-width:3;stroke-dasharray:3 6}
+@keyframes flow{to{stroke-dashoffset:-36}}
+@media(prefers-reduced-motion:reduce){.paths .lit{animation:none}}
+.nodes button{position:absolute;transform:translate(-50%,-50%);flex-direction:column;justify-content:center;min-width:70px;font-weight:700;line-height:1.4}
+.nodes button svg{width:60px;height:60px;background:#163831;border:1px solid currentColor;border-radius:50%;padding:8px}
+.nodes button span{background:#163831;padding:1px 5px;margin-top:4px;white-space:nowrap}
+.nodes button i{font:700 13px var(--mono);margin-right:4px}
+.nodes button.on{color:var(--gold)}
+.nodes button[aria-pressed=true] svg,.nodes button:hover svg{color:var(--pine);background:var(--cream);box-shadow:0 0 0 4px #f7e8c333}
+.nodes button.shut{color:#ff9185}
+.nodes button.shut:after{content:"× 封路";position:absolute;top:-10px;right:-14px;background:#a13029;color:white;padding:1px 6px;font-size:12px;transform:rotate(9deg)}
+.legend{justify-content:space-between;flex-wrap:wrap;gap:5px;font-size:12px;padding:9px 13px;border-top:1px solid #e4dec743;color:#d6dfcf}
+.legend b{color:var(--gold)}
+#choices{border:1px solid var(--red);color:var(--red);margin:13px 0 9px}
+#choices button[aria-pressed=true]{background:var(--red);color:var(--cream)}
+.route{gap:10px;flex-wrap:wrap}
+#trail{font:bold 16px var(--mono);color:var(--red)}
+#reason{font-size:14px;margin-top:4px}
+aside{border-left:1px dashed #998c72;padding-left:clamp(15px,2.5vw,32px)}
+.tasks{list-style:none;padding:0;margin:0}
+.tasks li{display:flex;align-items:center;gap:9px;padding:7px 0;font-size:14px;border-bottom:1px solid #b8ac8e80}
+.tasks li.past{color:#52695e;text-decoration:line-through}
+.tasks li.next{color:#706c60}
+.tasks li.current{color:var(--red);font-weight:700}
+.num{font-size:14px}
+.num:before{content:'□';margin-right:8px}
+.past .num:before{content:'✓'}
+.current .num:before{content:'◆'}
+.key{margin:19px 0 8px;gap:14px;color:var(--red)}
+#verb{font:900 36px/1 var(--serif);padding:7px;border:3px double;transform:rotate(-4deg)}
+.key strong{display:block;font-size:17px}
+#team{font-size:13px;color:#525c4c}
+#danger,#detail{font-size:14px}
+#detail{border-top:1px dashed #998c72;margin-top:16px;padding-top:12px}
+#detail strong{display:block;margin:0 0 3px;font-size:16px}
+footer{border-top:2px solid var(--pine);font-size:12px;gap:14px;padding:13px 0 19px}
+.barcode{background:repeating-linear-gradient(90deg,var(--pine) 0 2px,transparent 2px 5px,var(--pine) 5px 6px,transparent 6px 9px,var(--pine) 9px 14px,transparent 14px 16px,var(--pine) 16px 19px,transparent 19px 24px);height:25px;width:120px}
+@media(max-width:800px){main{max-width:660px}.layout{grid-template-columns:1fr;gap:20px;margin:18px 0}aside{border-left:0;border-top:1px dashed #998c72;padding:18px 0 0}.nodes{height:334px}.heading{margin-bottom:9px}h2{font-size:22px}.barcode{display:none}}
+@media(max-width:530px){header{padding:19px 0 14px}.stamp{padding:3px 5px;font-size:10px}.stamp b{font-size:14px}small{font-size:10px}.zone{display:block;font-size:15px;margin:0}nav button,#choices button{font-size:14px}nav button{padding:6px 0}.nodes button{font-size:13px;min-width:58px}.nodes button i{display:block;font-size:12px;margin:0}.nodes button svg{height:46px;width:46px;padding:6px}.legend{padding:9px;font-size:11px}.nodes{height:300px}.route{gap:6px}#trail{font-size:14px}}
+@media(max-width:360px){.stamp{display:none}.nodes{height:274px}main{padding:0 12px}.nodes button.shut:after{right:-5px}.legend{font-size:10px}}
+</style>
+<main>
+  <header><div><small>HAPPY SANTA　 /　NIGHT SHIFT</small><h1>圣诞工厂路线图</h1></div><div class="stamp"><b>夜班专用</b>№ 1225</div></header>
+  <nav aria-label="选择工厂进度">
+    <button data-area="A"><span class="zone">A</span>包装大厅</button>
+    <button data-area="B"><span class="zone">B</span>货架库</button>
+    <button data-area="C"><span class="zone">C</span>驯鹿装车站</button>
+  </nav>
+  <div class="layout">
+    <section aria-label="路线推演">
+      <div class="heading"><h2 id="title"></h2><span id="duration"></span></div>
+      <div class="plan">
+        <div class="nodes" role="group" aria-label="选择工位了解路线"></div>
+        <div class="legend"><b>━ ━ 高亮路线</b><span>── 其他通路</span><span>点工位查看说明</span></div>
+      </div>
+      <div id="choices" role="group" aria-label="变更路线条件"></div>
+      <div aria-live="polite"><div class="route"><span id="trail"></span><strong id="length"></strong></div><p id="reason"></p></div>
+      <div id="detail" aria-live="polite"></div>
+    </section>
+    <aside>
+      <div class="heading"><h2>好孩子清单</h2><span class="caption" id="done"></span></div>
+      <ol class="tasks">
+        <li>去备件台拿星灯</li><li>点亮大厅的圣诞树</li>
+        <li>找齐姓名联和住址联</li><li>在分拣台压好回家礼签</li>
+        <li>拉下装车站的放行闸</li><li>带上礼签，坐进雪橇</li>
+      </ol>
+      <div class="key"><b id="verb"></b><div><strong id="sister"></strong><div id="team"></div></div></div>
+      <p id="danger"></p>
+    </aside>
+  </div>
+  <footer><span>完整版规划图 · 节点表示通行关系，MVP 中的实际位置与距离会有差异。<br>可用 A、B、C 切区，用 Tab 选取工位或路线，按回车确认。</span><span class="barcode" aria-hidden="true"></span></footer>
+</main>
+<script>
+const areas = {
+ A: {
+  title:'去拿星灯，再回树下', minutes:'3–5', verb:'躲', sister:'老三 · 催件员', team:'1 人在岗 · 催件',
+  danger:'双铃一响，她会先抬手 1.2 秒，再跑过来。她跑得比你快。先绕过实心转角，等她看不见你再进柜。若让她看见柜门合上，尽快逃出。',
+  stations:[
+    ['圣诞树','M20 3L10 15H15L6 26H17V33H23V26H34L25 15H30Z','从缺星的树下出发，树背有柜。取回星灯后，在插座按住 1 秒，照亮通往 B0 的门。'],
+    ['传送带','M8 22H32A5 5 0 0 1 32 32H8A5 5 0 0 1 8 22ZM8 27H9M19 27H20M31 27H32M14 22V9H26V22M20 9V15','直道明亮，铁网会透视。可以走这里拿灯，回程时换去包装台。'],
+    ['包装台','M5 20H35V25H5ZM9 25V34M31 25V34M12 20V9H28V20M20 9V20M12 13H28','桌后能切断视线，旁边有柜。桌下的空工服里藏着精灵便笺。B3 压签后，可从 B2 抄近路回这里。'],
+    ['备件台','M20 3L25 14L37 16L28 24L30 36L20 30L10 36L12 24L3 16L15 14Z','取灯后老三开始巡猎。先记住备件台侧面的折角，听到双铃立刻找遮挡。']
+  ],
+  options:[
+    ['经传送带',[0,1,3],'单程约 14 米','去程快，沿途容易暴露。取到星灯后，可以改走 A2 回到树下。'],
+    ['经包装台',[0,2,3],'单程约 22 米','借包装台挡住视线，提前认好藏柜。回程要把星灯送回 A0。']
+  ]
+ },
+ B: {
+  title:'取两联，压印礼签',minutes:'5–8',verb:'停',sister:'老二 · 验件员',team:'2 人在岗 · 催件、验件',
+  danger:'三声木拍共 2.4 秒。第三拍之前可离开查验带或躲入货架后。若被锁定，松开移动，听见「通过」再走。检查持续 1.6 秒，期间可以转头。',
+  stations:[
+    ['值班窗','M5 6H35V30H5ZM3 33H37M20 6V30M5 17H35','首次进入或复活有 6 秒观察期，离开划线范围会提前结束。窗边有老二的日记。'],
+    ['姓名架','M7 4H33V36H7ZM15 14A5 5 0 1 0 25 14A5 5 0 1 0 15 14M11 30Q20 14 29 30','找人像图案，取姓名联。旧簿中的三个名字从品名栏转到了经手人栏。排架尽头有柜。'],
+    ['住址架','M4 8H36V31H4ZM4 8L20 22L36 8M4 31L15 18M36 31L25 18','找信箱图案，取住址联。排架尽头有柜。在 B3 压签后，B2 与 A2 之间的回程门打开。'],
+    ['分拣台','M15 19L13 10Q13 3 20 3Q27 3 27 10L25 19L33 22V28H7V22ZM6 34H34','两联齐全后，按住 1.2 秒压印。响声会传到相邻通道。C0 与返回 A2 的捷径同时开放。'],
+    ['横切口','M20 4V36M13 11L20 4L27 11M13 29L20 36L27 29M5 7V33M35 7V33','横切口正对老二的查验窗，木拍响时留意脚下斑马线。绕 B0 或 B3 能提前观察老三。']
+  ],
+  options:[
+    ['穿横切口',[0,1,4,2,3],'','示例先取姓名联，再取住址联。经过 B4 时要留心木拍。两联的取得顺序可以互换。'],
+    ['绕值班窗',[0,1,0,2,3],'','从姓名架原路折回 B0 再去住址架，避开查验带。最后去 B3 压签。']
+  ]
+ },
+ C: {
+  title:'拉闸后，返回雪橇',minutes:'5–8',verb:'绕',sister:'老大 · 派件员',team:'3 人在岗 · 催件、验件、派件',
+  danger:'烟囱落灰 2 秒后，老大会封路 4 秒。灰圈闭合时不要靠近。她只能封住一条支路，必须留出通往目标与藏柜的路。若老三开始预警，灰圈立即失效。',
+  stations:[
+    ['雪橇','M4 11L8 24H28L34 14H14V24M13 24V30M24 24V30M5 30H30Q36 30 36 25','这里既是入口也是终点。拉闸后带着回家礼签返回，按住 0.8 秒登车。没有登车倒计时。'],
+    ['炉房','M5 35V17L17 9V17L27 10V4H33V35ZM12 35V25H20V35M27 23H28M27 29H28','铁板会响。烟囱是老大的候选落点，侧柜可供藏身。若炉房被封，从鹿厩绕行。'],
+    ['鹿厩','M16 17L7 11L5 4M10 13L11 5M24 17L33 11L35 4M30 13L29 5M12 17H28L25 32L20 36L15 32ZM17 23H18M22 23H23M19 30H21','鹿栏能挡视线，烟囱附近有侧柜。可在此按住 1 秒，用剪票钳剪掉明年存根，改变尾声。'],
+    ['放行闸','M5 34H35M10 34V26H30V34M19 26L28 10M24 8A5 5 0 1 0 34 8A5 5 0 1 0 24 8','带礼签按住 1.5 秒拉下放行闸，雪橇解锁。这里能看到昨日货运记录。回程前先看两座烟囱。']
+  ],
+  options:[
+    ['两路畅通',[3,1,0],'约 18 米','从放行闸回到雪橇，默认走较短的炉房。也可去鹿厩剪存根。选择封路位置来推演改道。'],
+    ['封炉房',[3,2,0],'约 24 米','C1 炉房被封。沿鹿栏返回雪橇，可在 C2 顺手剪掉存根。',1],
+    ['封鹿厩',[3,1,0],'约 18 米','C2 鹿厩被封。绕过中央绞盘走炉房。想剪存根可以等待灰散再去。',2]
+  ]
+ }
+}
+const $ = s=>document.querySelector(s)
+const all = s=>Array.from(document.querySelectorAll(s))
+const stations = [[15,50],[50,19],[50,81],[85,50],[50,50]]
+const edges = [[0,1],[0,2],[1,3],[2,3],[1,4],[4,2]]
+let area
+function detail(k){
+ const [label,,description]=areas[area].stations[k]
+ $('.nodes').querySelectorAll('button').forEach((node,i)=>node.setAttribute('aria-pressed',i===k))
+ $('#detail').innerHTML='<strong>'+area+k+'　'+label+'</strong>'+description
+}
+function route(k){
+ const [,path,length,reason,closed]=areas[area].options[k]
+ all('#choices button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k))
+ all('.paths path').forEach((line,i)=>{
+  const [a,b]=edges[i]
+  const step=path.findIndex((v,j)=>(v===a&&path[j+1]===b)||(v===b&&path[j+1]===a))
+  const reverse=path[step]===b
+  line.setAttribute('d','M'+stations[reverse?b:a]+' L'+stations[reverse?a:b])
+  line.setAttribute('class',step>=0?'lit':a===closed||b===closed?'shut':'')
+ })
+ all('.nodes button').forEach((b,i)=>b.className=i===closed?'shut':path.includes(i)?'on':'')
+ $('#trail').textContent=path.map(n=>area+n).join(' → ')
+ $('#length').textContent=length
+ $('#reason').textContent=reason
+ detail(closed||path[1])
+}
+function show(id){
+ area=id
+ const a=areas[id], index='ABC'.indexOf(id)
+ all('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.area===id))
+ for(const key of ['title','sister','team','verb','danger']) $('#'+key).textContent=a[key]
+ $('#duration').textContent='约 '+a.minutes+' 分钟'
+ $('#done').textContent='入区时已办 '+index*2+' / 6'
+ all('.tasks li').forEach((li,i)=>{
+  li.className=i<index*2?'past':i>=index*2+2?'next':'current'
+  li.setAttribute('aria-current',li.className==='current'?'step':'false')
+ })
+ $('.nodes').innerHTML='<svg class="paths" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">'+edges.slice(0,id==='B'?6:4).map(()=>'<path/>').join('')+'</svg>'
+ a.stations.forEach(([label,icon],i)=>{
+  const b=document.createElement('button')
+  b.style.left=stations[i][0]+'%'
+  b.style.top=stations[i][1]+'%'
+  b.innerHTML='<svg aria-hidden="true" viewBox="0 0 40 40" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="'+icon+'"/></svg><span><i>'+id+i+'</i>'+label+'</span>'
+  b.onclick=()=>detail(i)
+  $('.nodes').append(b)
+ })
+ $('#choices').replaceChildren()
+ a.options.forEach(([label],i)=>{
+   const b=document.createElement('button')
+   b.textContent=label
+   b.onclick=()=>route(i)
+   $('#choices').append(b)
+ })
+ route(0)
+}
+all('.tasks li').forEach((li,i)=>li.insertAdjacentHTML('afterbegin','<span class="num">0'+(i+1)+'</span>'))
+all('nav button').forEach(b=>b.onclick=()=>show(b.dataset.area))
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return
+ const i=['a','b','c'].indexOf(e.key.toLowerCase())
+ if(i<0)return
+ const b=all('nav button')[i]
+ b.focus()
+ b.click()
+})
+show('A')
+</script>
+</html>

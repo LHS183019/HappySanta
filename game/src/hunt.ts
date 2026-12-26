@@ -1,0 +1,401 @@
+type Point = { x: number; z: number }
+type Box = Point & { w: number; d: number; kind: string }
+type Player = Point & { moving: boolean; running: boolean; hidden: boolean }
+type Girl = Point & { yaw: number; visible: boolean; action: string }
+
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
+const copy = (p: Point) => ({ x: p.x, z: p.z })
+const face = (g: Girl, p: Point) => { g.yaw = Math.atan2(p.x - g.x, p.z - g.z) }
+const girl = (x: number, z: number): Girl => ({ x, z, yaw: 0, visible: false, action: 'idle' })
+const RADIUS = 3.2
+const WIDTH = 145
+const SIZE = WIDTH * 41
+const point = (i: number) => ({ x: (i % WIDTH) / 2 - 12, z: Math.floor(i / WIDTH) / 2 - 10 })
+
+// A segment clipped against an expanded box. Use zero margin for sight,
+// a body-sized margin for navigation, including shortcuts through corners.
+export function blocked(a: Point, b: Point, box: Box, margin: number) {
+  const x = box.x - a.x, z = box.z - a.z
+  const w = box.w / 2 + margin, d = box.d / 2 + margin
+  const dx = b.x - a.x, dz = b.z - a.z
+  let lo = 0, hi = 1
+  if (dx === 0) {
+    if (Math.abs(x) > w) return false
+  } else {
+    lo = Math.max(lo, (x - Math.sign(dx) * w) / dx)
+    hi = Math.min(hi, (x + Math.sign(dx) * w) / dx)
+    if (lo > hi) return false
+  }
+  if (dz === 0) return Math.abs(z) <= d
+  return Math.max(lo, (z - Math.sign(dz) * d) / dz) <= Math.min(hi, (z + Math.sign(dz) * d) / dz)
+}
+
+export class Floor {
+  private walls: Box[] = []
+  private open = new Uint8Array(SIZE)
+  private prev = new Int32Array(SIZE)
+  private queue = new Int32Array(SIZE)
+
+  rebuild(boxes: Box[], stage: number) {
+    this.walls = boxes.filter(b => b.kind !== 'gate' || stage < (b.x < 24 ? 1 : 2))
+    for (let i = 0; i < SIZE; i++) {
+      const p = point(i)
+      this.open[i] = +(p.x > -12 && p.x < 60 && Math.abs(p.z) < 10 && this.clear(p, p, .32))
+    }
+  }
+
+  clear(a: Point, b: Point, pad = 0) {
+    return !this.walls.some(box => blocked(a, b, box, pad))
+  }
+
+  nearest(p: Point) {
+    let best = -1, gap = Infinity
+    for (let i = 0; i < SIZE; i++) {
+      if (!this.open[i]) continue
+      const q = point(i), d = (p.x - q.x) ** 2 + (p.z - q.z) ** 2
+      if (d < gap) { gap = d; best = i }
+    }
+    return best
+  }
+
+  // Flood the same walkable grid both for pursuit and for tentative closures.
+  flood(origin: Point, closure?: Point) {
+    this.prev.fill(-1)
+    const start = this.nearest(origin)
+    if (start < 0) return 0
+    this.prev[start] = start
+    this.queue[0] = start
+    let n = 1
+    for (let j = 0; j < n; j++) {
+      const i = this.queue[j]
+      for (const k of [i - 1, i + 1, i - WIDTH, i + WIDTH]) {
+        if (!this.open[k] || this.prev[k] >= 0) continue
+        if (closure && dist(point(k), closure) < RADIUS + .32) continue
+        this.prev[k] = i
+        this.queue[n++] = k
+      }
+    }
+    return n
+  }
+
+  canReach(target: Point) {
+    for (let i = 0; i < SIZE; i++) {
+      if (this.prev[i] >= 0 && dist(point(i), target) <= 1.5) return true
+    }
+    return false
+  }
+
+  // Reuse the hunter's grid. Stop at a reachable face of the prop rather
+  // than trying to walk a straight line to its non-walkable centre.
+  bearing(from:Point, destination:Box, closure?:Point){
+    const count=this.flood(from,closure)
+    let goal=-1
+    for(let j=0;j<count;j++){
+      const i=this.queue[j]
+      if(this.prev[i]<0)break
+      const p=point(i)
+      const gap=Math.hypot(Math.max(0,Math.abs(p.x-destination.x)-destination.w/2),
+        Math.max(0,Math.abs(p.z-destination.z)-destination.d/2))
+      if(gap<=.95){goal=i;break}
+    }
+    if(goal<0)return destination
+    const visible=(p:Point)=>{
+      if(!this.clear(from,p,.33))return false
+      if(!closure)return true
+      const dx=p.x-from.x,dz=p.z-from.z
+      const t=Math.max(0,Math.min(1,((closure.x-from.x)*dx+(closure.z-from.z)*dz)/(dx*dx+dz*dz||1)))
+      return Math.hypot(closure.x-from.x-dx*t,closure.z-from.z-dz*t)>RADIUS+.15
+    }
+    while(this.prev[goal]!==goal&&!visible(point(goal)))goal=this.prev[goal]
+    return dist(from,point(goal))<.2?destination:point(goal)
+  }
+
+  next(a: Point, b: Point) {
+    if (this.clear(a, b, .29)) return b
+    this.flood(a)
+    let i = this.nearest(b)
+    if (i < 0 || this.prev[i] < 0) return a
+    while (this.prev[i] !== i && !this.clear(a, point(i), .29)) i = this.prev[i]
+    return point(i)
+  }
+}
+
+const patrol = [
+  [{ x: -8, z: -7 }, { x: 5, z: -7 }, { x: 8, z: 6 }, { x: -8, z: 5 }],
+  [{ x: 16, z: 0 }, { x: 30, z: 0 }, { x: 29, z: -7 }, { x: 18, z: 7 }],
+  [{ x: 39, z: 0 }, { x: 44, z: 6 }, { x: 55, z: 6 }, { x: 54, z: -6 }],
+]
+
+export class Hunt {
+  get beats(){
+    if(!this.count)return 0
+    return this.count>3.2?1:this.count>2.4?2:3
+  }
+  // The rack at x=30 masks a window at z=-2. Its inner edge is z=-1.4.
+  girls = [girl(-9, 0), girl(32, -1), girl(48, 6)]
+  warning = ''
+  freeze = false
+  private floor = new Floor()
+  private stage = -1
+  private entered = 0
+  private safe = 0
+  private lastMask = 0
+  private lastPos: Point | undefined
+  private target: Point = { x: 0, z: -7 }
+  private waypoint: Point | undefined
+  private pathWait = 0
+  private patrolIndex = 0
+  private huntTime = 0
+  private firstBell = 0
+  private search = 0
+  private saw = false
+  private caughtHiding = 0
+  private hidden = false
+  private ear = 0
+  private count = 0
+  private cooldown = 0
+  private moved = 0
+  private demo = true
+  private release = 0
+  private smoke = 0
+  private chimneyWait = 0
+  private side = -1
+
+  private boxes: Box[]
+  constructor(boxes: Box[]) { this.boxes = boxes }
+
+  private cancelSmoke() {
+    this.smoke = 0
+    this.girls[2].visible = false
+    this.girls[2].action = 'idle'
+    this.chimneyWait = 18
+  }
+
+  private resetThreats() {
+    this.girls[0].action = this.girls[1].action = 'idle'
+    this.saw = this.freeze = false
+    this.count = this.caughtHiding = this.release = this.search = 0
+    this.waypoint = undefined
+    this.cancelSmoke()
+  }
+
+  private walk(to: Point, speed: number, dt: number) {
+    const g = this.girls[0]
+    this.pathWait -= dt
+    if (!this.waypoint || this.pathWait <= 0 || dist(g, this.waypoint) < .04) {
+      this.waypoint = this.floor.next(g, to)
+      this.pathWait = .25
+    }
+    const n = this.waypoint, gap = dist(g, n)
+    if (gap <= .001) return false
+    face(g, n)
+    const step = Math.min(1, dt * speed / gap)
+    g.x += (n.x - g.x) * step
+    g.z += (n.z - g.z) * step
+    return true
+  }
+
+  private pursue(dt: number, p: Player, press: boolean) {
+    const g = this.girls[0], d = dist(g, p)
+    const alert = g.action === 'warn' || g.action === 'chase'
+    const front = (p.x - g.x) * Math.sin(g.yaw) + (p.z - g.z) * Math.cos(g.yaw)
+    const sees = !p.hidden && d <= 16 && (alert || d < 1.6 || front >= .707 * d) && this.floor.clear(g, p)
+    if (p.hidden && !this.hidden && alert && this.saw && this.floor.clear(g, p)) {
+      this.caughtHiding = 1.5
+    }
+    this.saw = sees
+    if (!p.hidden) this.caughtHiding = 0
+    if (this.caughtHiding > 0) {
+      this.caughtHiding -= dt
+      this.warning = '她看见你进柜了！立刻离开'
+      if (this.caughtHiding <= 0) return '她看见你进柜了。先绕过实心障碍，再藏身。'
+      return ''
+    }
+    if (sees) {
+      this.target = copy(p)
+      this.search = 0
+      if (!alert) {
+        if (this.smoke > 0) this.cancelSmoke()
+        g.action = 'warn'
+        this.huntTime = 1.2
+        this.waypoint = undefined
+      }
+    }
+    if (g.action === 'warn') {
+      face(g, this.target)
+      this.warning = '双铃 · 老三发现你了！绕过拐角再躲'
+      this.huntTime -= dt
+      if (this.huntTime <= 0) g.action = 'chase'
+      return ''
+    }
+    if (g.action === 'chase') {
+      this.warning = sees ? '快跑！切断视线再进柜' : '她追丢了 · 藏好'
+      const moving = this.walk(this.target, 5.5, dt)
+      if (!p.hidden && sees && dist(g, p) <= .85 && this.floor.clear(g, p)) {
+        return '老三追上了你。直跑甩不掉她，绕过障碍再藏起来。'
+      }
+      if (!sees && (!moving || dist(g, this.target) < .55)) {
+        g.action = 'idle'
+        this.search = 5
+        this.waypoint = undefined
+      }
+      return ''
+    }
+    this.ear -= dt
+    if (this.search > 0) {
+      this.search -= dt
+      g.yaw += dt * 1.25
+      if (this.search <= 0) {
+        const route = patrol[this.stage]
+        this.target = route.reduce((a, b) => dist(a, g) > dist(b, g) ? a : b)
+      }
+      return ''
+    }
+    if (!p.hidden && ((press && d < 14) || (this.ear <= 0 && p.moving && d < (p.running ? 10 : 4)))) {
+      this.target = copy(p)
+      this.ear = 1.8
+      this.waypoint = undefined
+    }
+    g.action = 'walk'
+    if (dist(g, this.target) < .6 || !this.walk(this.target, 1.95, dt)) {
+      const route = patrol[this.stage]
+      this.target = route[this.patrolIndex++ % route.length]
+      this.waypoint = undefined
+    }
+    return ''
+  }
+
+  private onStripe(p: Player) {
+    return !p.hidden && p.x >= 12 && Math.abs(p.z) <= 2.3 && this.floor.clear(this.girls[1], p)
+  }
+
+  private inspect(dt: number, p: Player, travel: number) {
+    const g = this.girls[1]
+    this.count -= dt
+    if (this.count > 1.6) {
+      g.action = 'warn'
+      this.warning = '老二 · ' + (this.count > 3.2 ? '一' : this.count > 2.4 ? '一、二' : '一、二、三') + '  快松开移动！'
+      return ''
+    }
+    if (!this.freeze && !this.onStripe(p)) this.count = 0
+    if (this.count > 0) {
+      this.freeze = true
+      g.action = 'check'
+      this.warning = '停！木头人 · 只能转头'
+      if (this.count <= 1.35 && p.moving) this.moved += travel
+      if (this.moved > .12) {
+        if (!this.demo) return '第三拍后你还在走。听到「通过」再动。'
+        this.warning = '警告 · 第三拍后要停下！'
+      }
+      return ''
+    }
+    this.demo = false
+    this.freeze = false
+    g.action = 'idle'
+    this.release = 1
+    this.warning = '通过 · 可以走了'
+    return ''
+  }
+
+  private viable(p: Player, mask: number) {
+    const mark = this.girls[2]
+    if (p.hidden || p.x < 36 || dist(p, mark) < 6 || (p.x > 44 && p.x < 52 && p.z * mark.z > 0)) return false
+    this.floor.flood(p, mark)
+    if (!this.floor.canReach({ x: mask & 32 ? 40 : 57, z: 0 })) return false
+    return this.boxes.some(b => b.kind === 'locker' && b.x > 36 && this.floor.canReach(b))
+  }
+
+  private block(dt: number, p: Player, mask: number) {
+    const g = this.girls[2]
+    if (this.smoke <= 0) {
+      if (this.chimneyWait > 0 || p.hidden || p.x < 36) return ''
+      g.z = this.side * 6
+      this.side *= -1
+      if (!this.viable(p, mask)) { this.cancelSmoke(); return '' }
+      this.smoke = 6
+      g.visible = true
+      g.action = 'ash'
+      face(g, p)
+    }
+    this.smoke -= dt
+    if (this.smoke <= 0 || (g.action === 'ash' && this.smoke <= 4 && !this.viable(p, mask))) {
+      this.cancelSmoke()
+      return ''
+    }
+    if (this.smoke > 4) {
+      this.warning = '老大 · 烟囱落灰，换另一条路'
+    } else {
+      g.action = 'block'
+      this.warning = '绕行 · 别进灰圈'
+      if (!p.hidden && dist(g, p) <= RADIUS) return '灰圈已经闭合。换另一条路，或等她离开。'
+    }
+    return ''
+  }
+
+  update(dt: number, p: Player, stage: number, mask: number): string {
+    const [hunter, inspector] = this.girls
+    const press = !!(mask & 16) && !(this.lastMask & 16)
+    const travel = this.lastPos ? dist(this.lastPos, p) : 0
+    this.lastPos = copy(p)
+    this.lastMask = mask
+    this.warning = ''
+    if (this.stage !== stage) {
+      // A checkpoint reload starts the patrol in the previous room, behind
+      // cover. Never teleport a live pursuer when a new gate opens.
+      if (this.stage === -1 && stage > 0) {
+        hunter.x = stage * 24 - 19
+        hunter.z = -6
+      }
+      this.stage = stage
+      this.floor.rebuild(this.boxes, stage)
+      if (!hunter.visible) Object.assign(hunter, point(this.floor.nearest(hunter)))
+      Object.assign(inspector, point(this.floor.nearest(inspector)))
+      this.resetThreats()
+      this.target = patrol[stage][0]
+      this.patrolIndex = 1
+      this.safe = stage ? 2 : 0
+      this.chimneyWait = 0
+      this.demo = stage < 2
+    }
+    inspector.visible = stage >= 1
+    if (inspector.visible) face(inspector, p)
+    if (!(mask & 1)) return ''
+    if (!hunter.visible) {
+      hunter.visible = true
+      if (!stage) { face(hunter, p); this.target = copy(p); this.firstBell = 1.8 }
+    }
+    if (this.entered < stage && p.x >= stage * 24 - 12) {
+      this.entered = stage
+      this.resetThreats()
+      this.safe = 6
+      this.chimneyWait = 0
+    }
+    if (this.safe > 0) {
+      this.safe -= dt
+      if (this.entered !== stage || p.x <= stage * 24 - 8) return ''
+      this.safe = 0
+    }
+    this.cooldown -= dt
+    this.chimneyWait -= dt
+    if (this.count > 0) return this.inspect(dt, p, travel)
+    if (this.release > 0) {
+      this.release -= dt
+      this.warning = '通过 · 可以走了'
+      return ''
+    }
+    const death = this.pursue(dt, p, press)
+    this.hidden = p.hidden
+    if (death || hunter.action === 'warn' || hunter.action === 'chase' || this.caughtHiding > 0) return death
+    if (!stage && this.firstBell > 0) {
+      this.firstBell -= dt
+      this.warning = '铃声响起 · 老三开始巡逻'
+    }
+    if (stage >= 1 && this.cooldown <= 0 && this.smoke <= 0 && this.onStripe(p)) {
+      this.count = 4
+      this.moved = 0
+      this.cooldown = 22
+      return this.inspect(dt, p, 0)
+    }
+    return stage === 2 ? this.block(dt, p, mask) : ''
+  }
+}
