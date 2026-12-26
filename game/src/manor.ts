@@ -183,8 +183,8 @@ export function createManor(scene:T.Scene, boxes:Box[]) {
   },24))
   scene.background=new T.Color(0x1c2c2e)
   scene.fog=new T.FogExp2(0x19282b,.064)
-  scene.add(new T.HemisphereLight(0xb8d1d4,0x655666,.57))
-  const moon=new T.DirectionalLight(0x98c6c5,.94)
+  scene.add(new T.HemisphereLight(0xb8d1d4,0x655666,.225))
+  const moon=new T.DirectionalLight(0x98c6c5,.37)
   moon.position.set(-6,10,-4)
   scene.add(moon)
   function light(x:number,y:number,z:number,color:number,i:number,d:number) {
@@ -601,7 +601,7 @@ export function createManor(scene:T.Scene, boxes:Box[]) {
           draw(quad,walls,0xb2edd3,x+s*(w*.5+.022),1.88,z,d*.76,.56,1,s*pi/2)
         }
         for(const y of [.12,2.33])block(x,y,z,w+.12,.129,d+.12,0x544438)
-        plaque(x,2.32,f+.07,.57,.203,0,'藏 身')
+        for(let i=0;i<4;i++)block(x,2.15+i*.056,f+.069,.56,.031,.027,walnut)
         break
       }
       case 'desk':
@@ -617,9 +617,6 @@ export function createManor(scene:T.Scene, boxes:Box[]) {
         }
         if(kind==='desk'){
           for(const s of [-1,1])candle(x+s*(w/2-.17),h,z,.27)
-          const label=x===0?'绣 花 鞋':x===20?'红 戏 服':x===28?'白 戏 服':'焚 书 台'
-          const side=z>0?-1:1
-          plaque(x,h-.23,z+(d*.5+.009)*side,1.02,.31,side>0?0:pi,label)
         }
         break
       }

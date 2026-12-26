@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 
 interface ThreeGameDiagnostics {
+  shot:{lift:number;flip:number;inclination:number;pressure:number;lit:boolean;mode:string;assist:boolean};
+  mix:{loaded:boolean;plays:Record<string,number>;custom:string[]};
   frame: number;
   elapsed: number;
   score: number;

@@ -39,16 +39,18 @@ export function wearyPaint(){
   map.wrapS=map.wrapT=T.RepeatWrapping
   return map
 }
-export function nightWindow(){
+export function nightWindow(moon=false){
   return paint(512,256,g=>{
     const rnd=sequence(411)
     const sky=g.createLinearGradient(0,0,0,256)
     sky.addColorStop(0,'#0a1d3b');sky.addColorStop(.64,'#89c5d6');sky.addColorStop(1,'#284865')
     g.fillStyle=sky;g.fillRect(0,0,512,256)
+    if(moon){
     const hazy=g.createRadialGradient(312,76,13,312,76,108)
     hazy.addColorStop(0,'#cbf8ffaf');hazy.addColorStop(1,'#7abef000')
     g.fillStyle=hazy;g.fillRect(0,0,512,256)
     g.fillStyle='#d4eff6';g.beginPath();g.arc(312,76,23,0,7);g.fill()
+    }
     for(let layer=0;layer<3;layer++){
       g.fillStyle=['#466d88','#263f5e','#102238'][layer]
       for(let j=0;j<29;j++){
@@ -73,101 +75,168 @@ export function nightWindow(){
     speckle(g,7900)
   })
 }
-// A pair of screen-printed factory safety posters. The same crooked smile as the pursuers.
-export function safetyPrint(which:number){
-  return paint(256,416,g=>{
-    const scarlet='#a12425',ink='#202529',cream='#f6daa0',green='#16504a'
-    const color=which===0?scarlet:green
-    const disc=(x:number,y:number,r:number,c:string)=>{
+
+// Three wordless wrapping-paper illustrations. The same motifs recur on parcels.
+export function toyPrint(which:number){
+  return paint(192,256,g=>{
+    const red='#9e322b',navy='#252d35',cream='#e1cc9d',mint='#366459'
+    const bg=[red,mint,'#45546b'][which]
+    const circle=(x:number,y:number,r:number,c:string)=>{
       g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()
     }
     const line=(x:number,y:number,u:number,v:number,w:number,c:string)=>{
       g.lineWidth=w;g.strokeStyle=c;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()
     }
-    g.fillStyle=cream;g.fillRect(0,0,256,416)
-    g.fillStyle=color;g.fillRect(8,8,240,400)
-    g.fillStyle=cream;g.textAlign='center'
-    g.font='bold 16px Georgia';g.fillText('★   NORTH POLE   ★',128,37)
-    g.save();g.beginPath();g.rect(14,52,228,229);g.clip()
-    for(let n=0;n<28;n++){
-      const a=n*Math.PI/14
-      line(128,180,128+200*Math.sin(a),180+200*Math.cos(a),7,'#ffdb982c')
+    g.fillStyle=cream;g.fillRect(0,0,192,256)
+    g.fillStyle=bg;g.fillRect(5,5,182,246)
+    circle(96,126,76,cream)
+    g.lineCap='round'
+    if(which===0) {
+      // A polar bear with ears sticking out of a paper cap.
+      for(const s of [-1,1]){circle(96+s*52,95,21,navy);circle(96+s*52,95,14,cream)}
+      circle(96,128,59,navy);circle(96,128,55,'#f8dfbb')
+      g.fillStyle=red;g.beginPath();g.moveTo(49,102);g.quadraticCurveTo(109,-11,144,102);g.fill()
+      circle(100,54,10,'#f2e4bf')
+      line(49,105,142,105,13,'#e7be70')
+      for(const s of [-1,1]){
+        circle(96+s*21,126,5,navy);circle(96+s*34,143,7,'#c66248')
+        circle(96+s*10,149,12,'#fcf0d9')
+      }
+      circle(96,142,8,navy)
+    }else if(which===1){
+      line(51,92,141,92,15,red)
+      for(const s of [-1,1]){
+        circle(96+s*39,105,21,red)
+        circle(96+s*39,105,12,cream)
+      }
+      g.fillStyle=red;g.fillRect(39,107,114,64)
+      g.fillStyle=navy;g.fillRect(32,104,128,16)
+      line(96,101,96,167,14,'#d09b4c')
+    }else{
+      for(const s of [-1,1]){
+        const x=96+s*37
+        line(x,104,96+s*51,64,8,navy)
+        line(x,92,96+s*61,83,6,navy)
+        line(x,87,96+s*33,64,5,navy)
+      }
+      circle(96,131,44,'#975736')
+      for(const s of [-1,1]){
+        line(96+s*32,106,96+s*51,97,12,'#915132')
+        circle(96+s*18,124,4,navy)
+      }
+      circle(96,155,27,'#fadbb0');circle(96,146,13,red)
     }
-    disc(128,175,100,cream)
-    disc(128,194,79,ink)
-    disc(128,187,66,'#f7cc92')
-    g.fillStyle=scarlet
-    g.beginPath();g.moveTo(56,142);g.quadraticCurveTo(50,9,210,87)
-    g.lineTo(175,99);g.lineTo(200,144);g.fill()
-    line(56,137,200,137,22,cream)
-    disc(211,86,14,cream)
-    for(const s of [-1,1]){
-      const x=128+s*30
-      disc(x,174,16,ink);disc(x-2,174,4,cream)
-      disc(x+s*16,201,10,scarlet)
+    for(const y of [25,231])for(let i=0;i<6;i++){
+      g.save();g.translate(31+26*i,y);g.rotate(Math.PI/4)
+      g.fillStyle=cream;g.fillRect(-4,-4,8,8);g.restore()
     }
-    g.fillStyle=ink;g.beginPath();g.moveTo(89,204);g.quadraticCurveTo(128,227,167,204);g.quadraticCurveTo(128,270,89,204);g.fill()
-    for(let n=0;n<7;n++)line(107+n*7,216,107+n*7,224,4,cream)
-    if(which===0){g.lineCap='round';line(135,275,129,204,29,ink);line(135,272,129,204,21,cream)}
-    else{line(74,265,182,265,24,ink);disc(128,263,14,'#e5a53c')}
-    g.restore();g.fillStyle=cream
-    g.font='900 38px Microsoft YaHei, sans-serif'
-    g.fillText(['轻 声 走','三 拍 停','别 回 头'][which],128,333)
-    line(27,350,229,350,2,cream)
-    g.font='bold 19px Georgia';g.fillText('GOOD KIDS     /     0'+(which+1),128,384)
-    speckle(g,17500)
+    speckle(g,8000)
   })
 }
-export function rug(g:Brush){
-  const rnd=sequence(55)
-  for(const x of [431,593]){
-    for(let j=0;j<64;j++){
-      const y=j*16
-      g.fillStyle='#cea266';g.save();g.translate(x,y);g.rotate(Math.PI/4);g.fillRect(-3,-3,6,6);g.restore()
+
+export function tileFloor(zone:number,lamps:[number,number,number][]){
+  const rnd=sequence(450+zone)
+  const sx=1024/40,sz=1024/34
+  const floor=paint(1024,1024,g=>{
+    g.fillStyle='#29232a';g.fillRect(0,0,1024,1024)
+    for(let j=0;j<34;j++)for(let i=0;i<40;i++){
+      const x=i*sx,z=j*sz,a=(i+j)%2===0
+      g.fillStyle=[a?'#827163':'#595259',a?'#687678':'#5a6864',a?'#595c69':'#646670'][zone]
+      g.fillRect(x+.4,z+.4,sx-.76,sz-.76)
+      g.fillStyle='rgba(18,16,25,'+rnd()*.24+')'
+      g.fillRect(x+.4,z+.4,sx-.76,sz-.76)
+      g.fillStyle='#d6c7ad24';g.fillRect(x+1,z+1,sx-2,.76)
     }
-  }
-  for(let y=0;y<1040;y+=112){
-    g.save();g.translate(512,y)
-    for(let i=0;i<8;i++){
-      g.rotate(Math.PI/4)
-      g.fillStyle='#bd774d';g.fillRect(-1,4,2,35)
-      for(const s of [-1,1]){
-        g.save();g.translate(0,21);g.rotate(s*.76);g.fillRect(-1,0,2,13);g.restore()
+    if(!zone){
+      g.fillStyle='#682828';g.fillRect(458,0,108,1024)
+      for(const x of [462,466,558,562]){
+        g.fillStyle='#b88754';g.fillRect(x,0,1.5,1024)
+      }
+      for(let i=0;i<22;i++){
+        g.save();g.translate(512,i*48+8)
+        for(let j=0;j<6;j++){
+          g.rotate(Math.PI/3)
+          g.fillStyle='#b7714a';g.fillRect(-.7,3,1.4,16)
+          for(const s of [-1,1]){
+            g.save();g.translate(0,11);g.rotate(s*.74)
+            g.fillRect(-.6,0,1.3,6);g.restore()
+          }
+        }
+        g.restore()
       }
     }
-    g.restore()
-  }
-  // An old pair of wet boot prints leads around the tree.
-  for(let n=0;n<20;n++){
-    const a=360+Math.cos(n*.32)*27+(n%2?9:-9), b=n*48+5
-    g.save();g.translate(a,b);g.rotate(.15*Math.sin(n*.7))
-    g.fillStyle='#27141789'
-    g.fillRect(-4,6,9,6)
-    for(let j=0;j<4;j++)g.fillRect(-5+rnd(),-9+j*3,10,2)
-    g.restore()
-  }
+    if(zone===1){
+      // The broken tape marks exactly the inspector's strip, not the whole room.
+      for(const s of [-1,1]){
+        const x=18*sx,z=512+s*2.3*sz
+        g.fillStyle='#c37228';g.fillRect(x,z-4,21*sx,8)
+        g.fillStyle='#232228'
+        for(let n=0;n<33;n++){
+          g.save();g.translate(x+9+n*16,z);g.rotate(.57);g.fillRect(-3,-4,6,8);g.restore()
+        }
+      }
+    }
+    if(zone===2){
+      for(const z of [210,814]){
+        g.fillStyle='#2f3339';g.fillRect(240,z-17,558,34)
+        for(let n=0;n<32;n++){
+          const x=243+n*17
+          g.fillStyle='#53565e';g.fillRect(x,z-16,16,32)
+          g.fillStyle='#85827b';g.fillRect(x+2,z-14,2,2);g.fillRect(x+12,z+11,2,2)
+        }
+      }
+    }
+    for(let i=0;i<1850;i++){
+      g.fillStyle='#28162437';g.fillRect(rnd()*1024,rnd()*1024,1+rnd()*18,rnd()+.3)
+    }
+    for(let i=0;i<930;i++){
+      const x=rnd()*1024,y=rnd()*1024
+      g.fillStyle='#190e1416'
+      g.beginPath();g.ellipse(x,y,rnd()*17,rnd()*11,rnd()*2,0,Math.PI*2);g.fill()
+    }
+    for(let i=0;i<46;i++){
+      const x=432+Math.cos(i*.24)*15+(i%2===0?-5:5)
+      g.save();g.translate(x,i*21+18);g.rotate(Math.sin(i*.32)*.23)
+      g.fillStyle='#28151e94'
+      for(let k=0;k<3;k++)g.fillRect(-3,-5+2.3*k,6,1.8)
+      g.fillRect(-2,3,5,3);g.restore()
+    }
+    const e=g.createLinearGradient(0,0,0,1024)
+    e.addColorStop(0,'#0c0c18bc');e.addColorStop(.10,'#0c0c1800')
+    e.addColorStop(.9,'#0c0c1800');e.addColorStop(1,'#0c0c18bd')
+    g.fillStyle=e;g.fillRect(0,0,1024,1024)
+    const pixels=g.getImageData(0,0,1024,1024)
+    for(let i=0;i<138000;i++){
+      const p=4*Math.floor(rnd()*1024*1024),s=rnd()<.52?-18:18
+      for(let k=0;k<3;k++)pixels.data[p+k]+=s
+    }
+    g.putImageData(pixels,0,0)
+  })
+  // A second baked layer keeps reflections local without one dynamic light per fixture.
+  const pools=paint(512,512,g=>{
+    g.fillStyle='#000000';g.fillRect(0,0,512,512)
+    g.globalCompositeOperation='lighter'
+    for(const [x,z,r] of lamps) {
+      const X=x*sx/2+256,Y=z*sz/2+256,R=r*14
+      const spot=g.createRadialGradient(X,Y,0,X,Y,R)
+      spot.addColorStop(0,['#76442e','#395050','#343b5c'][zone])
+      spot.addColorStop(.28,['#553021','#263535','#252942'][zone])
+      spot.addColorStop(1,'#000000')
+      g.fillStyle=spot;g.fillRect(X-R,Y-R,R*2,R*2)
+    }
+    for(const s of [0,1])for(const x of [90,422]){
+      g.save();g.translate(x,s?512:0);g.scale(1,s?-1:1);g.transform(1,0,-.31,1,0,0)
+      const spot=g.createLinearGradient(0,0,0,99)
+      spot.addColorStop(0,'#293f56');spot.addColorStop(1,'#000000')
+      g.fillStyle=spot
+      for(let j=-2;j<2;j++){g.fillRect(j*17,7,15,37);g.fillRect(j*17,47,15,51)}
+      g.restore()
+    }
+  })
+  return new T.MeshPhongMaterial({map:floor,specular:0x38333a,shininess:21,
+    emissive:0xffffff,emissiveMap:pools,emissiveIntensity:.42})
 }
 
-export function floorLight(g:Brush,zone:number){
-  // Narrow pools of cold window light, interrupted by the mullions.
-  g.save();g.globalCompositeOperation='screen'
-  for(const side of [0,1])for(const x of [172,852]){
-    g.save();g.translate(x,side?1024:0);g.scale(1,side?-1:1);g.transform(1,0,-.54,1,0,0)
-    const fill=g.createLinearGradient(0,0,0,320)
-    fill.addColorStop(0,'#739dceb0');fill.addColorStop(1,'#46679500')
-    g.fillStyle=fill
-    for(let j=-2;j<2;j++){
-      g.fillRect(j*47,10,43,117);g.fillRect(j*47,135,43,175)
-    }
-    g.restore()
-  }
-  g.restore()
-  const rnd=sequence(41+zone)
-  for(let j=0;j<500;j++){
-    g.fillStyle='#efe5cd14'
-    g.fillRect(rnd()*1024,rnd()*1024,1+rnd()*2,rnd()*30)
-  }
-}
 export function haloes(scene:T.Scene){
   const radial=paint(64,64,g=>{
     const glow=g.createRadialGradient(32,32,0,32,32,32)
@@ -189,7 +258,7 @@ export function haloes(scene:T.Scene){
       const geo=new T.BufferGeometry()
       geo.setAttribute('position',new T.Float32BufferAttribute(p,3))
       geo.setAttribute('color',new T.Float32BufferAttribute(c,3))
-      const material=new T.PointsMaterial({vertexColors:true,transparent:true,depthWrite:false,map:radial,size:diameter,blending:T.AdditiveBlending,opacity:.82})
+      const material=new T.PointsMaterial({vertexColors:true,transparent:true,depthWrite:false,map:radial,size:diameter,blending:T.AdditiveBlending,opacity:.54})
       const flare=new T.Points(geo,material);scene.add(flare)
       if(on)power.push(flare)
     }

@@ -14,11 +14,15 @@ import { Foley } from './foley'
 import { parcels } from './parcels'
 import { inspectionLight } from './lantern'
 import { paperFibre } from './printworks'
+import { tape } from './tape'
+import { mixer } from './mixer'
+import { heldPaper } from './paper'
 
 const el=(id:string)=>document.getElementById(id)!
 const canvas=el('game-canvas') as HTMLCanvasElement
 const night=location.hash==='#manor'||(location.hash!=='#factory'&&document.body.dataset.start==='manor')
 const {boxes,items,jobs,notes}=night?estate:factory
+const doors=night?[12,36]:factory.doors
 const zones=night?['花轿堂','旧戏台','沉灯渡']:['包装大厅','货架库','装车站']
 if(night){
   document.body.classList.add('night')
@@ -45,9 +49,15 @@ const actors=night?createHaunts(scene):createActors(scene)
 const labels=night?rites(scene):parcels(scene)
 const sound=new Foley()
 const dread=fright(scene,camera,sound,night,boxes)
-const torch=new T.PointLight(0xb1c1cf,night?.38:.56,4,.98)
+const torch=new T.PointLight(0x919da7,.085,3,.98)
 scene.add(torch,camera)
 const light=inspectionLight(camera)
+const cameraFeed=tape(renderer)
+const sheet=heldPaper(night)
+const mix=mixer(sound,night)
+let assist=false
+let lift=0,lower=0,flip=0,reverse=false,menu=true,elapsed=0
+let reading=false,lookDown=false,holdTime=0
 paperFibre()
 const nav=new Floor()
 let navStage=-1,routeKey='',waypoint={x:0,z:0},origin={x:0,z:0}
@@ -55,6 +65,7 @@ let lit=true,still=matchMedia('(prefers-reduced-motion: reduce)').matches
 try{
   still=localStorage.getItem('santa-motion')===null?still:localStorage.getItem('santa-motion')==='off'
   sound.muted=localStorage.getItem('santa-mute')==='on'
+  assist=localStorage.getItem('santa-help')==='on'
 }catch{/* Private mode */}
 const touch=matchMedia('(pointer:coarse)').matches
 function resize(){
@@ -103,8 +114,10 @@ function resetInput(){
 }
 function spawn(at:number){
   dread.reset(at)
+  mix.reset()
   mask=[0,3,31][at];stage=at
-  p.x=[0,13.4,37.4][at];p.z=at?0:7
+  const start=night?{x:[0,13.4,37.4][at],z:at?0:7}:factory.spawns[at]
+  p.x=start.x;p.z=start.z
   yaw=at?Math.PI/2:0;pitch=-.04
   p.hidden=false
   walkTime=stepTime=toastTime=clock=0
@@ -120,7 +133,13 @@ function spawn(at:number){
 const instructions=touch?'左手移动，推到底奔跑　·　右手转头<br>靠近后点互动　·　点纸签看清单':'<kbd>WASD</kbd> 移动　鼠标转头　<kbd>Shift</kbd> 跑<br><kbd>E</kbd> 互动 / 躲藏　<kbd>Q</kbd> 清单　<kbd>F</kbd> 手电　<kbd>Esc</kbd> 暂停'
 function panel(next:typeof mode,reason=''){
   resizeNeeded=true
+  const wasReading=reading
   mode=next;resetInput()
+  reading=next==='intro'||next==='list'||next==='pause'
+  menu=next!=='list';lookDown=next==='intro'
+  if(!wasReading)holdTime=0
+  reverse=false
+  if(!reading)lift=lower=flip=0
   overlay.dataset.mode=mode
   overlay.hidden=false;hud.hidden=true
   if(document.pointerLockElement)document.exitPointerLock()
@@ -131,6 +150,7 @@ function panel(next:typeof mode,reason=''){
   document.querySelector('h1')!.textContent=night?'纸 嫁 夜':'Good Kids TODOs'
   result.hidden=!end;el('paper').hidden=end
   el('controls').innerHTML=end?'':instructions
+  if(next==='list')el('controls').innerHTML=''
   if(end){
     const won=mode==='won'
     el('stamp').textContent=won?'签 收':'退 件'
@@ -158,7 +178,9 @@ function panel(next:typeof mode,reason=''){
       el('fresh').onclick=()=>{if(confirm('要清除本次任务进度吗？')){save(0);spawn(0);panel('intro')}}
     }
   }
-  if(!end)void sound.ctx?.suspend()
+  if(next==='list')mix.play('paper')
+  mix.hush()
+  if(next==='pause'||next==='intro')void sound.ctx?.suspend()
 }
 function lock(){
   if(!touch && !document.pointerLockElement && canvas.requestPointerLock){
@@ -169,10 +191,14 @@ function play(){
   if(mode==='lost')spawn(stage)
   if(mode==='won')spawn(0)
   if(mode==='active')return
+  const paperWasUp=reading
+  reading=false
   resetInput()
   mode='active';overlay.hidden=true;hud.hidden=false
   updateUI()
-  sound.start();sound.click();lock()
+  sound.start();mix.start()
+  if(paperWasUp)mix.play('paper',-.32,.85,1.08)
+  sound.click();lock()
 }
 function message(s:string){
   toastTime=5;toast.textContent=s
@@ -199,6 +225,7 @@ function interact(){
   sound.click()
   if(p.hidden||item!.bit===0){
     p.hidden=!p.hidden
+    mix.play('hinge',0,.8,p.hidden?.86:1.15)
     if(p.hidden){
       const box=item!.box
       cabinetAngle=Math.atan2(p.x-box.x,box.z-p.z)
@@ -210,6 +237,7 @@ function interact(){
     return
   }
   mask|=item!.bit
+  mix.play([2,16,32].includes(item!.bit)?'press':'paper',0,.81)
   el('list').classList.remove('hit')
   void el('list').offsetWidth
   el('list').classList.add('hit')
@@ -224,7 +252,10 @@ function interact(){
 
 go.onclick=play
 el('back').onclick=()=>{
+  resizeNeeded=true
+  mix.play('paper',-.2,.87)
   if(el('back').textContent==='正面'){panel(mode);return}
+  reverse=true
   el('back').textContent='正面'
   document.querySelector('h1')!.textContent=night?'残 页':'夜班存根'
   const bits=[1,2,4,8,16,32,64].filter(bit=>bit&mask)
@@ -234,6 +265,8 @@ el('back').onclick=()=>{
 }
 function settings(){
   sound.volume()
+  el('assist').textContent=assist?'引导 开':'引导 关'
+  document.body.classList.toggle('guided',assist)
   el('sound').textContent=sound.muted?'声音 关':'声音 开'
   el('steady').textContent=still?'动态 关':'动态 开'
   document.body.classList.toggle('steady',still)
@@ -241,10 +274,12 @@ function settings(){
   try{
     localStorage.setItem('santa-motion',still?'off':'on')
     localStorage.setItem('santa-mute',sound.muted?'on':'off')
+    localStorage.setItem('santa-help',assist?'on':'off')
   }catch{/* Preferences remain in memory */}
 }
 settings()
 el('sound').onclick=()=>{sound.muted=!sound.muted;settings()}
+el('assist').onclick=()=>{assist=!assist;settings()}
 el('steady').onclick=()=>{still=!still;settings();resizeNeeded=true}
 function toggleLight(){
   if(p.hidden||mode!=='active')return
@@ -257,8 +292,10 @@ el('pause').onclick=()=>panel('pause')
 el('list').onclick=()=>panel('list')
 el('use').onpointerdown=e=>{e.preventDefault();interact()}
 window.addEventListener('keydown',e=>{
-  if(e.repeat)return
+  if(e.repeat||mix.dialog.open)return
   if(mode!=='active'){
+    if(mode==='list'&&e.code==='KeyE'){el('back').click();return}
+    if(mode==='list'&&e.code==='Escape'){play();return}
     if(e.code==='Enter'||((mode==='list'||mode==='pause')&&e.code==='KeyQ')){
       if(e.code==='Enter' && document.activeElement instanceof HTMLButtonElement && document.activeElement!==go)return
       e.preventDefault();play()
@@ -269,6 +306,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyE')interact()
   if(e.code==='KeyF')toggleLight()
   if(e.code==='KeyQ')panel('list')
+  if(e.code==='KeyH'){assist=!assist;settings()}
   if(e.code==='Escape')panel('pause')
 })
 window.addEventListener('keyup',e=>keys.delete(e.code))
@@ -349,6 +387,7 @@ function simulate(dt:number){
   const dead=hunt.update(dt,p,stage,mask)
   if(dead){sound.alarm(3);dread.die(clock,still);panel('lost',dead);return}
   dread.step(dt,clock,p,stage,mask,hunt,yaw,still)
+  mix.step(clock,p,yaw,hunt)
   const cue=hunt.warning
   const hunter=hunt.girls[0]
   boots-=dt
@@ -363,9 +402,8 @@ function simulate(dt:number){
   }
   if(cue!==lastCue){
     el('shade').classList.toggle('danger',hunter.action==='chase'||hunter.action==='warn'||hunt.freeze)
-    if(cue.includes('双铃'))sound.alarm(0)
-    if(cue.startsWith('老二')||cue.startsWith('停！'))sound.alarm(1)
-    if(cue.startsWith('老大'))sound.alarm(2)
+    if(cue.includes('进柜了'))sound.hit(77,.4,.22)
+    if(cue.startsWith('老大'))sound.hit(560,1.2,.15,0,true)
     lastCue=cue
   }
   toastTime-=dt
@@ -381,8 +419,7 @@ function updateUI(){
   if(touch){
     const button=el('use') as HTMLButtonElement
     button.disabled=!text||hunt.freeze
-    label(button,p.hidden?'出来':item?.bit===0?'躲藏':item?.bit===64?'剪存根':item?.bit===128?'登车':item?.bit===2?'点亮':item?.bit===32?'拉闸':item?.bit===16?'压签':item?'拾取':'互动')
-    if(night&&item)label(button,({2:'还鞋',16:'换戏服',32:'拉闸',64:'烧婚书',128:'登船'} as Record<number,string>)[item.bit]||button.textContent!)
+    button.setAttribute('aria-label',text||'互动')
   }
   ;(el('flash') as HTMLButtonElement).disabled=p.hidden
   const alert=el('warning')
@@ -404,7 +441,7 @@ function updateUI(){
   label(status,bearing+warning)
   toast.hidden=toastTime<=0 || !!hunt.warning || p.hidden
   label(el('count'),flags.filter(f=>(mask&f)===f).length+' / 6')
-  const room=p.x<12?0:p.x<36?1:2
+  const room=p.x<doors[0]?0:p.x<doors[1]?1:2
   label(el('zone'),(night?'壹贰叁':'ABC')[room]+'　'+zones[room])
   el('compass').hidden=p.hidden
   if(p.hidden){label(guide,'已藏身 · 听脚步');return}
@@ -416,7 +453,7 @@ function updateUI(){
   }
   if(dest){
     const door=room<dest.zone
-    const target=door?{x:room*24+12.6,z:0,w:0,d:0,kind:'exit'}:dest.box
+    const target=door?{x:doors[room]+.6,z:0,w:0,d:0,kind:'exit'}:dest.box
     if(navStage!==stage){nav.rebuild(boxes,stage);navStage=stage}
     const key=room+'-'+dest.bit+'-'+(smoke.visible?smoke.z:0)
     if(routeKey!==key||Math.hypot(origin.x-p.x,origin.z-p.z)>.31){
@@ -436,33 +473,45 @@ let last=performance.now(),acc=0
 let sprint=0
 function draw(now:number){
   const dt=Math.min(.12,(now-last)/1000);last=now
+  elapsed+=dt
+  if(reading)holdTime+=dt
+  const toward=(v:number,d:number,rate:number)=>still?d:v+T.MathUtils.clamp(d-v,-dt*rate,dt*rate)
+  const ease=(v:number)=>v*v*(3-2*v)
+  // The wrist follows the gaze down. On closing, the paper leaves before
+  // the eyes settle on the room again. Never overwrite the player's aim.
+  const raising=reading&&(still||holdTime>(lookDown?.28:.055))
+  const oldLift=lift,oldFlip=flip,oldLower=lower
+  lower=toward(lower,reading?1:0,reading?(lookDown?1.14:3):lookDown?1.56:3.4)
+  lift=toward(lift,raising?1:0,reading?(lookDown?1.38:2.5):3.3)
+  flip=toward(flip,reverse?1:0,3.1)
+  const changing=oldLift!==lift||oldFlip!==flip||oldLower!==lower
   if(mode==='active'){
     acc+=dt
     while(acc>=1/60 && mode==='active'){simulate(1/60);acc-=1/60}
     if(mode==='active')updateUI()
-  }else if(frame>2 && canvas.width>0 && !resizeNeeded&&!dread.dying){return}
+  }else if(frame>2 && canvas.width>0 && !resizeNeeded&&!dread.dying&&!changing){return}
   resizeNeeded=false
-  const opening=mode==='intro'&&camera.aspect>1.1
   sprint+=((!still&&p.running&&p.moving?1:0)-sprint)*(1-Math.exp(-dt*10))
   const fov=68+(still?0:sprint*3)
   if(Math.abs(fov-camera.fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}
   camera.position.set(p.x,1.6+(still?0:Math.sin(walkTime*4)*.018),p.z)
-  camera.rotation.set(opening?.05:pitch,-yaw+(opening?Math.atan(.28*camera.aspect):0),0,'YXZ')
-  if(mode==='lost'&&hunt.girls[0].action==='chase'&&camera.aspect>1.1){
-    const g=hunt.girls[0]
-    const dir=Math.atan2(g.x-p.x,p.z-g.z)
-    camera.rotation.set(-.025,-dir+Math.atan(.28*camera.aspect),0,'YXZ')
-  }
+  const gaze=lookDown?-1.46:Math.max(-1.43,pitch-.29)
+  const inclination=T.MathUtils.lerp(pitch,gaze,ease(lower))
+  camera.rotation.set(inclination,-yaw,-.035*ease(lift),'YXZ')
+  camera.position.y-=.075*ease(lower)
   torch.position.copy(camera.position)
-  light(lit&&!dread.dark,mode==='active'&&!p.hidden,walkTime,p.moving,clock,still,dt)
+  torch.intensity=lower*.68+.074
+  light(lit&&!dread.dark,(mode==='active'||reading)&&!p.hidden,walkTime,p.moving,clock,still,dt)
   world(clock,stage,mask,hunt.beats/3)
   actors(clock,hunt.girls)
   labels(clock,mask,stage,p.x,p.z,still)
   dread.draw(dt,mode,clock,still)
-  renderer.render(scene,camera)
+  const pressure=cameraFeed(scene,camera,elapsed,dt,hunt,p.x,p.z,still)
+  sheet.draw(renderer,camera.aspect,ease(lift),menu,ease(flip),mask,elapsed,still)
   frame++
   const info=renderer.info
   window.__THREE_GAME_DIAGNOSTICS__={
+    shot:{lift,flip,inclination,pressure,lit,mode,assist},mix:mix.stats(),
     frame,elapsed:clock,score:flags.filter(f=>(mask&f)===f).length,targetScore:6,complete:mode==='won',
     player:{position:{x:p.x,y:1.6,z:p.z},speed:p.moving?(p.running?4.6:2.5):0},
     renderer:{calls:info.render.calls,triangles:info.render.triangles,geometries:info.memory.geometries,textures:info.memory.textures},

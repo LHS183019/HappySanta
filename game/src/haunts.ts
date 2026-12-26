@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {sisterFace} from './sister-face'
 
 type Girl = {x:number; z:number; yaw:number; action:string; visible:boolean}
 type Point = [number,number,number]
@@ -220,7 +221,8 @@ function mask(head:T.Group,i:Kind) {
 }
 
 function hairAndCrown(head:T.Group,i:Kind){
-  mask(head,i)
+  if(i===3)mask(head,i)
+  else head.add(sisterFace(i))
   const h=new Cut()
   const paper=i===3
   if(paper){
@@ -420,7 +422,9 @@ function rig(i:Kind) {
   const p=new T.Vector3()
   root.traverse(o=>{
     if(!(o instanceof T.Mesh))return
+    if(o.parent?.name==='sisterFace')return
     const {color,position}=o.geometry.attributes
+    if(!color)return
     for(let j=0;j<position.count;j++){
       p.fromBufferAttribute(position,j).applyMatrix4(o.matrixWorld)
       const y=T.MathUtils.clamp(p.y/1.86,0,1)

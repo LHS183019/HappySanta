@@ -45,7 +45,7 @@
   <div id="dot"></div>
   <div id="guide"><div id="compass"><svg viewBox="0 0 32 32"><path d="M16 1L22 23L16 19L10 23Z" fill="currentColor"/><path d="M11 24L16 21L21 24L16 31Z" fill="currentColor" opacity=".5"/></svg></div><div><small id="zone"></small><span id="objective"></span></div></div>
   <div id="prompt"></div><div id="toast" hidden></div>
-  <div id="touch"><div id="touch-stick"><span></span></div><button id="use">互动</button></div>
+  <div id="touch"><div id="touch-stick"><span></span></div><button id="use" aria-label="互动"><svg viewBox="0 0 32 32"><path d="M12 27 4 17Q4 14 7 15L11 18V7a2 2 0 0 1 4 0v7-10a2 2 0 0 1 4 0v10-8a2 2 0 0 1 4 0v9-5a2 2 0 0 1 4 0v10l-4 7Z"/></svg></button></div>
 </div>
 <section id="overlay">
  <article id="paper">
@@ -54,15 +54,13 @@
   <div id="rows"></div>
   <p id="motto">好孩子要在指定的位置等人来领。</p>
   <div class="trail">✦　✦　✦</div>
-  <svg aria-hidden="true" class="mitt" viewBox="0 0 160 360"><use href="#glove"/></svg>
-  <svg aria-hidden="true" class="mitt right" viewBox="0 0 160 360"><use href="#glove"/></svg>
  </article>
  <div id="outcome" hidden><div class="receipt">北极邮务局　／　派送回执 <span>№ 1225</span></div><b id="stamp"></b><h2></h2><p></p></div>
  <button id="chapter" type="button">中国篇　·　纸嫁夜　→</button>
  <div id="actions">
    <div id="controls"></div>
    <button id="go">收起清单　↵</button>
-   <div class="options"><button id="back" hidden>翻面</button><button id="sound">声音 开</button><button id="steady">动态 开</button></div>
+   <div class="options"><button id="back" hidden>翻面</button><button id="sound">声音 开</button><button id="steady">动态 开</button><button id="tapes">录音带</button><button id="assist">引导 关</button></div>
  </div>
 </section>
 <script type="module" src="/src/main.ts"></script>

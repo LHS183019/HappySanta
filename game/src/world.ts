@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import {nightWindow,wearyPaint,rug,floorLight,haloes,safetyPrint} from './printworks'
+import {nightWindow,wearyPaint,tileFloor,haloes,toyPrint} from './printworks'
 
 type Box = { x: number; z: number; w: number; d: number; kind: string }
 type Part = { transform: THREE.Matrix4; color: THREE.Color }
@@ -23,7 +23,38 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
   const pick = (colors: number[]) => colors[Math.floor(random() * colors.length)]
   const solid = new THREE.MeshLambertMaterial({map:wearyPaint()})
   const glass=new THREE.MeshBasicMaterial({map:nightWindow()})
-  const posters=[0,1,2].map(i=>new THREE.MeshBasicMaterial({map:safetyPrint(i),color:0xc99e81}))
+  const northWindow=new THREE.MeshBasicMaterial({map:nightWindow(true)})
+  const ceiling=6.6,roomWidth=40,roomDepth=34
+  const shell=group()
+  const rounded = new THREE.BoxGeometry(1,1,1,3,3,3)
+  const p=rounded.getAttribute('position'),normal=rounded.getAttribute('normal')
+  // Keep the broad panels planar, chamfer only the edges of painted steelwork.
+  for(let i=0;i<p.count;i++){
+    const v=new THREE.Vector3().fromBufferAttribute(p,i)
+    const core=new THREE.Vector3(Math.sign(v.x)*.432,Math.sign(v.y)*.432,Math.sign(v.z)*.432)
+    const n=new THREE.Vector3(Math.abs(v.x)>.4?Math.sign(v.x):0,
+      Math.abs(v.y)>.4?Math.sign(v.y):0,Math.abs(v.z)>.4?Math.sign(v.z):0).normalize()
+    core.addScaledVector(n,.068)
+    p.setXYZ(i,core.x,core.y,core.z)
+    normal.setXYZ(i,n.x,n.y,n.z)
+  }
+  const oval=new THREE.IcosahedronGeometry(1,1)
+  const ring=new THREE.TorusGeometry(1,.063,5,20)
+  const tube=new THREE.CylinderGeometry(1,1,1,6)
+  const dial=new THREE.CircleGeometry(1,24)
+  const handleArc=new THREE.TorusGeometry(1,.15,5,10,PI)
+  const deskShade=new THREE.LatheGeometry([[.26,0],[.26,.046],[.122,.22],[.079,.229],[.079,.28],[0,.28]].map(([x,y])=>new THREE.Vector2(x,y)),10)
+  const roller=new THREE.CylinderGeometry(1,1,1,12)
+  const starShape=new THREE.Shape()
+  for(let i=0;i<10;i++){
+    const a=PI*.5+PI*i/5,r=i%2?.46:1
+    if(!i)starShape.moveTo(0,1)
+    else starShape.lineTo(Math.cos(a)*r,Math.sin(a)*r)
+  }
+  starShape.closePath()
+  const starGeo=new THREE.ExtrudeGeometry(starShape,{depth:.17,bevelEnabled:false})
+  starGeo.center()
+  const posters=[0,1,2].map(i=>new THREE.MeshBasicMaterial({map:toyPrint(i),color:0x897364}))
   const halo=haloes(scene)
   const lit = new THREE.MeshBasicMaterial({toneMapped:false})
   const box = new THREE.BoxGeometry(), ball = new THREE.IcosahedronGeometry(1, 0)
@@ -65,13 +96,22 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
     scene.add(lamp)
     return lamp
   }
-  scene.add(new THREE.HemisphereLight(0x94aac3,0x643e46,.32))
-  const moon = new THREE.DirectionalLight(0x709ebc,0.43)
+  scene.add(new THREE.HemisphereLight(0x849caf,0x514452,.21))
+  const moon = new THREE.DirectionalLight(0x7286a0,0.26)
   moon.position.set(-4,8,4)
   scene.add(moon)
-  const treeLight = light(0,2.45,1.9,0xffac3d,0,7)
-  const rim=light(-1.1,2.3,-1.85,0xf42619,12,7)
-  const scanner=light(32,2.3,-.15,0xff3816,0,10)
+  // The next live fixtures are more than 45 m beyond the tree. Reuse their
+  // four light slots along the corridor to avoid paying for all rooms per pixel.
+  const treeLight=light(0,2.45,1.9,0xffac3d,0,7)
+  const rim=light(-1.1,2.8,-1.9,0xf1733b,11,7)
+  const bench=light(5.2,3.46,5.27,0xffbd78,11,7.4)
+  const task=light(-.6,3.15,-13,0xeeac5c,15,6.22)
+  const station=(lamp:THREE.PointLight,x:number,y:number,z:number,tint:number,power:number,reach:number)=>{
+    lamp.position.set(x,y,z)
+    lamp.color.setHex(tint)
+    lamp.intensity=power
+    lamp.distance=reach
+  }
   const shadow = new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,
     map:texture(64,64,g=>{
       const fill = g.createRadialGradient(32,32,4,32,32,32)
@@ -85,43 +125,83 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
   function shade(x:number,z:number,w:number,d:number) {
     part(plane,shadow,0xffffff,x,0.012,z,w*1.75+.5,d*1.75+.5,1,-PI/2)
   }
-  // Printed enamel signs are packed together to keep lettering independent of object count.
-  const print = document.createElement('canvas')
-  print.width = 2048
-  print.height = 1024
-  const ink = print.getContext('2d')!
-  const printMap = new THREE.CanvasTexture(print)
-  printMap.colorSpace = THREE.SRGBColorSpace
-  const signMaterial = new THREE.MeshBasicMaterial({map:printMap,toneMapped:false})
-  const labels = new Map<string,number>(), positions:number[] = [], uvs:number[] = []
-  function sign(x:number,y:number,z:number,w:number,h:number,yaw:number,title:string,bg='#73232b',fg='#f0dfb7') {
-    const key = title+bg+fg
-    const slot = labels.get(key) ?? labels.size
-    const left=slot%4*512, top=Math.floor(slot/4)*128
-    if (!labels.has(key)) {
-      labels.set(key,slot)
-      ink.save()
-      ink.translate(left,top)
-      ink.fillStyle = bg
-      ink.fillRect(0,0,512,128)
-      ink.strokeStyle = fg
-      ink.lineWidth=3
-      ink.strokeRect(7,7,498,114)
-      ink.fillStyle=fg
-      ink.font='bold 75px "Microsoft YaHei", sans-serif'
-      ink.textAlign='center'
-      ink.textBaseline='middle'
-      ink.fillText(title,256,68,458)
-      for (let i=0;i<430;i++) {
-        ink.fillStyle=random()>.5?'#17171730':'#ffefce22'
-        ink.fillRect(random()*510,random()*126,2,2)
+  const curved=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,a=0)=>
+    part(rounded,solid,c,x,y,z,w,h,d,0,a)
+  const ellipsoid=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,tilt=0)=>
+    part(oval,solid,c,x,y,z,w,h,d,0,0,tilt)
+  const spill=new THREE.MeshBasicMaterial({
+    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    map:texture(64,64,g=>{
+      const grad=g.createRadialGradient(32,32,1,32,32,32)
+      grad.addColorStop(0,'#ffffffba');grad.addColorStop(.39,'#ffffff48')
+      grad.addColorStop(1,'#ffffff00')
+      g.fillStyle=grad;g.fillRect(0,0,64,64)
+    })
+  })
+  function topper(x:number,y:number,z:number,r:number,m:THREE.Material,c:number) {
+    part(starGeo,m,c,x,y,z,r,r,r)
+  }
+  // Accordion paper decorations in the rafters, like the displays in the reference shop.
+  function pleated(top:number){
+    const geo=new THREE.CylinderGeometry(top,1,1,24,1)
+    const pos=geo.getAttribute('position')
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i),z=pos.getZ(i)
+      const a=Math.atan2(x,z),u=1+.145*Math.cos(12*a)
+      pos.setX(i,x*u);pos.setZ(i,z*u)
+    }
+    geo.computeVertexNormals()
+    return geo
+  }
+  const cone=pleated(.085),cuff=pleated(.91)
+  function paperToy(x:number,z:number,y:number,s:number,hat:boolean){
+    part(tube,solid,0xa58a69,x,(ceiling+y)/2,z,.011,ceiling-y,.011)
+    if(hat){
+      part(cone,solid,0xca3131,x,y-.44*s,z,s*.413,s*.88,s*.413)
+      part(cuff,solid,cream,x,y-.9*s,z,s*.455,s*.153,s*.455)
+      bead(x,y,z,.119*s,cream)
+    } else {
+      for(let i=0;i<3;i++){
+        const r=(.233+.084*i)*s
+        part(cone,solid,i===2?0x32775e:0x438366,x,y-(.239+.251*i)*s,z,r,.46*s,r)
       }
-      ink.restore()
+      topper(x,y,z,.102*s,solid,brass)
     }
-    for (const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) {
-      positions.push(x+(u-.5)*w*Math.cos(yaw),y+(v-.5)*h,z-(u-.5)*w*Math.sin(yaw))
-      uvs.push((left+2+508*u)/2048,1-(top+2+124*(1-v))/1024)
+  }
+  function bear(x:number,y:number,z:number,s:number) {
+    const hide=pick([0xc47c44,0xa26333,0x99745a])
+    ellipsoid(x,y+.45*s,z,.346*s,.416*s,.293*s,hide)
+    ellipsoid(x,y+.905*s,z,.426*s,.344*s,.327*s,hide)
+    for(const side of [-1,1]){
+      const X=x+side*.325*s
+      ellipsoid(X,y+1.111*s,z,.15*s,.15*s,.11*s,hide)
+      ellipsoid(X,y+1.111*s,z+.071*s,.093*s,.096*s,.058*s,0xd6a477)
+      ellipsoid(X,y+.466*s,z,.124*s,.244*s,.11*s,hide,side*.43)
+      ellipsoid(x+side*.245*s,y+.14*s,z+.18*s,.178*s,.148*s,.237*s,hide)
+      ellipsoid(x+side*.245*s,y+.14*s,z+.367*s,.11*s,.119*s,.075*s,0xd8b897)
+      bead(x+side*.159*s,y+.934*s,z+.304*s,.038*s,0x170f11)
+      ellipsoid(x+.081*s*side,y+.64*s,z+.292*s,.113*s,.073*s,.049*s,red,side*.34)
     }
+    ellipsoid(x,y+.805*s,z+.293*s,.19*s,.118*s,.088*s,0xe6bb8b)
+    ellipsoid(x,y+.84*s,z+.38*s,.063*s,.041*s,.038*s,0x2a1821)
+    bead(x,y+.64*s,z+.309*s,.058*s,red)
+  }
+  function clockFace(x:number,z:number,y:number,a:number,r:number) {
+    const point=(radius:number,offset:number)=>[x+Math.sin(a)*radius+Math.cos(a)*offset,z+Math.cos(a)*radius-Math.sin(a)*offset]
+    part(roller,solid,0x27504e,x,y,z,r,.25,r,PI/2,a)
+    const [u,v]=point(.127,0)
+    part(dial,lit,0xa18257,u,y,v,r*.91,r*.91,1,0,a)
+    part(ring,solid,brass,u,y,v,.89*r,.89*r,r,0,a)
+    for(let i=0;i<12;i++){
+      const phi=PI*i/6,[X,Z]=point(.145,.71*r*Math.sin(phi))
+      block(X,y+.71*r*Math.cos(phi),Z,.036*r,.139*r,.029,0x15181a,-phi,a)
+    }
+    for(const [angle,length] of [[.32,.61],[1.42,.44]]){
+      const [X,Z]=point(.173,.5*length*r*Math.sin(angle))
+      block(X,y+.5*length*r*Math.cos(angle),Z,.064*r,length*r,.037,0x342824,-angle,a)
+    }
+    const [X,Z]=point(.201,0)
+    bead(X,y,Z,.073*r,red)
   }
   function gift(x:number,y:number,z:number,w:number,h:number,d:number) {
     const paper=pick([0xa3383f,0xa13c2d,0x345d50,0x477476,0xa87848,0xbca997,0x604551])
@@ -132,7 +212,7 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
     block(x,y+h*.5,z,w*1.008,h*1.027,d*.12,ribbon)
   }
   function garland(x:number,z:number,width:number,top:number,drop:number) {
-    const n = Math.ceil(width/.32)
+    const n = Math.ceil(width/.365)
     for(let j=0;j<=n;j++) {
       const t=j/n, X=x+(t-.5)*width, Y=top-Math.sin(t*PI)*drop
       bead(X,Y,z,.234,pick([0x254133,0x345c42,0x163931]))
@@ -144,178 +224,104 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
       if(j%6===0) bead(X,Y-.26,z,.098,red)
     }
   }
-  const names=['A   包装大厅','B   货架库','C   装车站']
-  function sentinel(x:number,z:number,base:number,uniform:number){
-    const black=0x171821
-    const cap=(y:number,r:number,h:number,c:number)=>part(rod,solid,c,x,base+y,z,r,h,r)
-    cap(.05,.32,.1,brass)
-    cap(.86,.21,.64,uniform)
-    cap(.65,.218,.10,black)
-    cap(1.21,.195,.09,brass)
-    cap(1.39,.218,.33,0xf5c297)
-    cap(1.74,.25,.39,black)
-    cap(1.58,.27,.073,brass)
-    cap(1.94,.26,.055,brass)
-    bead(x,base+2.045,z,.117,red)
-    for(const side of [-1,1]){
-      const dx=side*.114
-      block(x+dx,base+.34,z,.133,.48,.16,black)
-      block(x+dx,base+.15,z+.035,.153,.15,.23,black)
-      block(x+dx,base+.48,z,.151,.043,.18,brass)
-      block(x+side*.25,base+.925,z,.128,.4,.16,uniform)
-      block(x+side*.25,base+1.115,z,.17,.085,.195,brass)
-      bead(x+side*.25,base+.71,z,.082,cream)
-      bead(x+dx*.81,base+1.43,z+.176,.054,black)
-      bead(x+dx*.81,base+1.43,z+.221,.016,0xffc979,lit)
-      block(x+dx*.81,base+1.503,z+.187,.132,.027,.025,black,side*.25)
-      block(x+dx*.65,base+1.346,z+.229,.155,.057,.037,black,side*.17)
-      block(x+side*.217,base+1.344,z,.084,.297,.215,cream)
-    }
-    block(x,base+1.401,z+.21,.064,.096,.075,red)
-    block(x,base+1.28,z+.21,.15,.067,.023,cream)
-    for(let i=-2;i<=2;i++)block(x+.03*i,base+1.28,z+.225,.007,.067,.01,black)
-    for(const y of [.79,.91,1.03])block(x,base+y,z+.2,.27,.035,.025,brass)
-    block(x,base+1.77,z+.246,.127,.127,.032,red,.785)
-    part(rod,solid,brass,x+.32,base+.85,z+.12,.024,1.55,.024)
-    bead(x+.32,base+1.65,z+.12,.064,brass)
-  }
+  // Painted trusses, end windows and work lights remain legible above the tall aisles.
+  // Ceiling reflections are baked into the tile.
+  const fluorescent=new THREE.MeshBasicMaterial({toneMapped:false})
   for (let r=0;r<3;r++) {
-    root = rooms[r]
-    const x=r*24
+    root=rooms[r]
+    const x=roomWidth*r, lamps:[number,number,number][]=[]
+    const beam=[0xa67a43,0x5c7771,0x515a68][r]
+    const cold=[0xf8d7aa,0xc9e1cc,0xb4c6f6][r]
     for(const side of [-1,1]){
       const a=side>0?-PI/2:PI/2
       for(const s of [-1,1]){
-        const px=x+side*11.62
-        block(px,2.67,s*5.9,.07,2.56,1.69,0x533529)
-        part(plane,posters[r],0xffffff,px-side*.046,2.67,s*5.9,1.56,2.44,1,0,a)
+        const px=x+side*19.48
+        block(px,2.67,s*8.8,.07,2.56,1.69,0x533529)
+        part(plane,posters[r],0xffffff,px-side*.046,2.67,s*8.8,1.56,2.44,1,0,a)
+      }
+      const yaw=side>0?PI:0
+      for(const dx of [-13,0,13]){
+        const X=x+dx,Z=side*16.54
+        block(X,3.34,Z,5.57,3.33,.12,iron)
+        const moonlight=r===0&&dx===0&&side<0
+        const tint=moonlight?0xd5f3ff:dx===0?0x607897:0x8098a8
+        part(plane,moonlight?northWindow:glass,tint,X,3.34,Z-side*.092,5.35,3.1,1,0,yaw)
+        for(let j=0;j<18;j++) {
+          const h=.11+.36*random()
+          part(newIcicle,solid,0xd6f5ff,X-2.52+j*.29,4.9-h*.5,Z-side*.184,.049,h,.049)
+        }
+        for(const col of [-1,0,1]) block(X+col*1.34,3.34,Z-side*.115,.079,3.19,.1,iron)
+        block(X,3.31,Z-side*.122,5.49,.09,.081,iron)
+        block(X,1.77,Z-side*.128,5.74,.166,.35,0x79818e)
+        block(X,1.88,Z-side*.144,5.52,.055,.24,0x98afbe)
       }
     }
-    if(r===0){
-      sentinel(-4.95,-1.93,1.65,red)
-      sentinel(5.05,-1.93,1.65,0x196355)
+    block(x,ceiling+.08,0,roomWidth,.16,roomDepth,0x423d3a)
+    for(let z=-15;z<16;z+=5) {
+      block(x,6.27,z,40,.46,.164,beam)
+      for(const h of [6.07,6.5]) block(x,h,z,40,.049,.309,iron)
       for(const side of [-1,1]){
-        const X=5*side
-        for(let i=0;i<5;i++)gift(X+side*.22*(i%2),1.65+i*.22,-3.6,.68,.22,.7)
-        for(let i=0;i<3;i++){
-          const h=2.6+i*.22
-          part(rod,solid,brass,side*(2.52+i*.56),(h+4.65)/2,-.6,.009,4.65-h,.009)
-          topper(side*(2.52+i*.56),h,-.6,.16+i*.028,solid,brass)
+        block(x+side*18.91,5.63,z,2.49,.167,.149,beam,side*.62)
+      }
+    }
+    for(const dx of [-15,-7.5,7.5,15]) {
+      part(rod,solid,dx<0?0x765145:0x69706a,x+dx,5.83,0,.143,34,.143,PI/2)
+      for(let z=-15;z<=15;z+=5) {
+        part(rod,solid,iron,x+dx,5.83,z,.185,.14,.185,PI/2)
+        block(x+dx,6.13,z,.065,.69,.065,iron)
+      }
+    }
+    for(const dx of [-15,-7.5,0,7.5,15]){
+      for(const z of [-12.5,-5,5,12.5]){
+        const X=x+dx,h=5.56
+        for(const s of [-1,1])part(tube,solid,iron,X+s*.79,6.05,z,.016,.89,.016)
+        curved(X,h,z,2.58,.203,.62,0x565553)
+        const working=(dx===0&&z<0&&r===0)||random()>.56
+        for(const k of [-1,1]){
+          part(tube,working?fluorescent:solid,working?cold:0x747473,X,h-.143,z+k*.147,.043,2.27,.043,0,0,PI/2)
+        }
+        if(working){
+          lamps.push([dx,z,4.67])
+          halo.add(X,h-.23,z,cold,1.65)
         }
       }
     }
-    const floor = texture(1024, 1024, g=>{
-      g.fillStyle='#252628'
-      g.fillRect(0,0,1024,1024)
-      for(let a=0;a<24;a++) for(let b=0;b<20;b++) {
-        const checker=(a+b)%2===0
-        g.fillStyle=[checker?'#8d7663':'#675954',checker?'#647470':'#505f5c',checker?'#5d6166':'#55595b'][r]
-        const X=a*1024/24,Z=b*51.2
-        g.fillRect(X+.5,Z+.5,41.8,50.4)
-        g.fillStyle='rgba(24,20,15,'+random()*.14+')'
-        g.fillRect(X+.5,Z+.5,41.8,50.4)
+    part(plane,tileFloor(r,lamps),0xffffff,x,0,0,40,34,1,-PI/2)
+    if(r===0){
+      for(const z of [-10.41,1.24,12.65]){
+        part(tube,solid,0x847459,0,5.86,z,.021,39.6,.021,0,0,PI/2)
+        for(let j=-8;j<=8;j++) if(Math.abs(j)>0){
+          paperToy(j*2.22,z,4.93+random()*.83,.79+random()*.45,j%2===0)
+        }
       }
-      if(r>0){
-        // The inspector tests |z| <= 2.3 m along the central aisle.
-        for(const s of [-1,1]) {
-          const y=512+2.3*51.2*s
-          g.fillStyle='#d8a257'
-          g.fillRect(0,y-4,1024,8)
-          g.fillStyle='#211911'
-          for(let j=0;j<1024;j+=16) {
-            g.beginPath()
-            g.moveTo(j,y-4)
-            g.lineTo(j+8,y-4)
-            g.lineTo(j+4,y+4)
-            g.lineTo(j-4,y+4)
-            g.fill()
+      for(const dx of [-12,-4,4,12])garland(dx,-.7,8,5.98,1.17)
+      for(const side of [-1,1]){
+        for(let i=0;i<3;i++){
+          const h=2.97+i*.246,X=side*(2.38+i*.568)
+          part(tube,solid,brass,X,(h+5.65)/2,-.61,.011,5.65-h,.011)
+          topper(X,h,-.61,.15+i*.033,solid,brass)
+        }
+      }
+      // Raised parcels on a looping overhead belt, above eye level and the aisle.
+      for(const dx of [-11,12]){
+        for(const s of [-1,1]) block(dx+s*.55,4.39,0,.134,.144,33,beam)
+        for(let j=-14;j<=14;j+=2){
+          part(tube,solid,iron,dx,4.36,j,.076,1.13,.076,0,0,PI/2)
+          if(j%4===0){
+            gift(dx,4.42,j,.8,.62,.97)
+            for(const s of [-1,1])part(tube,solid,iron,dx+s*.55,5.39,j,.039,2.21,.039)
           }
         }
-      } else {
-        // A carpet runner links the loading bench to the unlit tree.
-        g.fillStyle='#75292b'
-        g.fillRect(413,0,198,1024)
-        g.fillStyle='#bd8b50'
-        for(const a of [416,422,599,605]) g.fillRect(a,0,2,1024)
-        for(let i=0;i<20;i++) {
-          g.save()
-          g.translate(512,i*51.2)
-          g.rotate(PI/4)
-          g.fillStyle='#903b34'
-          g.fillRect(-14,-14,28,28)
-          g.restore()
-        }
-        rug(g)
       }
-      floorLight(g,r)
-      for (let i=0;i<240;i++) {
-        g.fillStyle='#20171d44'
-        g.fillRect(random()*1024,random()*1024,random()*36,1)
+    } else if(r===1){
+      for(const X of [27,42,53]){
+        // Large double-sided clocks provide orientation across the rows.
+        part(tube,solid,iron,X,5.71,0,.043,1.42,.043)
+        for(const s of [-1,1])clockFace(X+.127*s,0,4.54,s*PI/2,.724)
       }
-      const edge=g.createLinearGradient(0,0,0,1024)
-      edge.addColorStop(0,'#130c16ab')
-      edge.addColorStop(.15,'#09071500')
-      edge.addColorStop(.85,'#09071500')
-      edge.addColorStop(1,'#130c16ab')
-      g.fillStyle=edge
-      g.fillRect(0,0,1024,1024)
-      const pixels=g.getImageData(0,0,1024,1024)
-      for(let i=0;i<148000;i++){
-        const p=4*Math.floor(random()*1024*1024)
-        const tone=random()<.7?-15:21
-        for(let k=0;k<3;k++) pixels.data[p+k]+=tone
-      }
-      g.putImageData(pixels,0,0)
-    })
-    part(plane,new THREE.MeshPhongMaterial({map:floor,specular:r===0?0x49362e:0x48585e,shininess:18}),0xffffff,x,0,0,24,20,1,-PI/2)
-    block(x,5.09,0,24,.18,20,0x393637)
-    for (let j=-9;j<=9;j+=3) {
-      block(x,4.76,j,24,.32,.19,iron)
-      block(x,4.59,j,24,.04,.31,0x49454a)
+    } else {
+      for(const X of [67,92])garland(X,-8.3,11,5.63,.89)
     }
-    for (const dx of [-8,8]) {
-      part(rod,solid,0x6b4737,x+dx,4.49,0,.12,20,.12,PI/2)
-      for(const dz of [-8,-4,0,4,8]) part(rod,solid,iron,x+dx,4.49,dz,.16,.15,.16,PI/2)
-    }
-    for(const s of [-1,1]) {
-      for(const dx of [-6,0,6]) {
-        block(x+dx,4.41,s*4.5,2.35,.21,.71,iron)
-        const cold=[0xffc674,0xd6ffed,0x9ebaff][r]
-        const working=r===1||s*(dx||1)>0
-        block(x+dx,4.28,s*4.5,2.14,.065,.52,working?cold:0x3a393b,0,0,lit)
-        if(working)for(const p of [-.7,0,.7])halo.add(x+dx+p,4.16,s*4.5,cold,2.2)
-      }
-      light(x+5*s,3.8,s*4.5,[0xc28060,0x91b9ae,0x739dcc][r],[34,27,36][r],9)
-      const yaw = s===1 ? PI : 0
-      sign(x,3.46,s*9.53,5.3,1.20,yaw,names[r])
-      for(const dx of [-8,8]){
-        const X=x+dx,Z=s*9.61
-        block(X,2.78,Z,4.6,2.55,.1,iron)
-        part(plane,glass,r===2?0xe4fbff:0x9ec1d3,X,2.78,Z-s*.092,4.39,2.35,1,0,yaw)
-        block(X,1.65,Z-s*.12,4.44,.1,.34,0x94bdd5)
-        for(let j=0;j<22;j++) {
-          const h=.12+.26*random()
-          part(newIcicle,solid,0xd6f5ff,X-2.1+j*.199,3.95-h*.5,Z-s*.18,.047,h,.047)
-        }
-        for(const a of [-1,0,1]) block(X+a*1.1,2.78,Z-s*.105,.08,2.40,.06,iron)
-        block(X,2.78,Z-s*.105,4.43,.09,.08,iron)
-        block(X,1.55,Z-s*.115,4.75,.12,.22,0x86888b)
-      }
-    }
-    for (const dx of [-8,0,8]) garland(x+dx,-6.85,8,4.46,.93)
-    if (r===0) for(const dx of [-6,6]) garland(x+dx,3.2,11.6,4.41,1.16)
-  }
-  // A five-point brass silhouette, with a separate lit core once the tree is powered.
-  function topper(x:number,y:number,z:number,r:number,m:THREE.Material,c:number) {
-    const shape = new THREE.Shape()
-    for(let k=0; k<10; k++) {
-      const a = PI*.5 + PI*k/5, radius = k%2 ? .46 : 1
-      if(k===0) shape.moveTo(0,1)
-      else shape.lineTo(radius*Math.cos(a),radius*Math.sin(a))
-    }
-    shape.closePath()
-    const geo = new THREE.ExtrudeGeometry(shape, {depth:.175, bevelEnabled:false})
-    geo.center()
-    part(geo,m,c,x,y,z,r,r,r)
   }
   function christmasTree(x:number,z:number,r:number) {
     const room = root
@@ -356,7 +362,7 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
           part(ball,solid,[0x174436,0x1b573b,0x226044][j%3],x+Math.sin(a)*radius*.75,y+.13,z+Math.cos(a)*radius*.75,.155,.13,l,.39,a)
         }
         if(j%3===1) {
-          bead(X,y+dy-.08,Z,.106,pick([0xdc3936,0xffb654,0xb12023,0xf4e2d1]))
+          ellipsoid(X,y+dy-.08,Z,.114,.128,.114,pick([0xdc3936,0xffb654,0xb12023,0xf4e2d1]))
           bead(X+.014,y+dy-.02,Z+.052,.023,cream)
         } else if (j%3===2) {
           root=bulbs
@@ -370,8 +376,8 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
       const a=(j+.5)*PI/4
       gift(x+Math.sin(a)*r*.8,.40,z+Math.cos(a)*r*.8,.29+random()*.19,.17+random()*.27,.31)
     }
-    block(x,.5,z+r,.61,.76,.18,iron)
-    block(x,.51,z+r+.11,.49,.55,.053,brass)
+    curved(x,.5,z+r,.61,.76,.18,iron)
+    curved(x,.51,z+r+.11,.49,.55,.053,brass)
     topper(x,.51,z+r+.18,.21,solid,iron)
     part(rod,solid,brass,x,3.95,z,.045,.37,.045)
     root=star
@@ -381,37 +387,54 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
     root=room
   }
 
+
   for(const {x,z,w,d,kind} of boxes) {
-    const zone = Math.max(0,Math.min(2,Math.round(x/24)))
-    root = rooms[zone]
-    const wide = w>d
-    const length = Math.max(w,d)
-    const local = (u:number,v:number,h:number,W:number,D:number,H:number,c:number) =>
+    const zone=Math.max(0,Math.min(2,Math.round(x/roomWidth)))
+    root=rooms[zone]
+    const wide=w>d,length=Math.max(w,d)
+    const local=(u:number,v:number,h:number,W:number,D:number,H:number,c:number)=>
       block(x+(wide?u:v),h,z+(wide?v:u),wide?W:D,H,wide?D:W,c)
-    if(kind==='wall') {
-      block(x,2.5,z,w,5,d,[0x958472,0x85908b,0x6b797f][zone])
-      const width = Math.min(w,d)
-      local(0,0,.69,length,width+.04,1.38,[pine,0x325252,0x324456][zone])
-      local(0,0,.12,length,width+.10,.24,iron)
-      local(0,0,1.42,length,width+.10,.10,0x4a3737)
-      local(0,0,1.51,length,width+.05,.054,brass)
-      local(0,0,4.75,length,width+.23,.44,0x3a3133)
-      const spans = Math.max(1,Math.floor(length/3.8))
-      for(let j=1;j<spans;j++) {
-        const u=(j/spans-.5)*length
-        local(u,0,2.33,.25,width+.19,4.66,0x55453f)
-        local(u,0,2.33,.11,width+.22,4.66,0x735a4c)
-        local(u,0,.35,.34,width+.28,.70,iron)
+    if(kind==='wall'){
+      root=shell
+      // Break long facade textures into regular bays instead of stretching one large panel.
+      const width=Math.min(w,d),bays=Math.max(1,Math.round(length/4))
+      for(let j=0;j<bays;j++) {
+        const pos=(j+.5-bays/2)*length/bays
+        const room=Math.max(0,Math.min(2,Math.round((x+(wide?pos:0))/roomWidth)))
+        local(pos,0,ceiling/2,length/bays,width,ceiling,[0x958472,0x85908b,0x6b797f][room])
+        local(pos,0,.69,length/bays,width+.04,1.38,[pine,0x325252,0x324456][room])
+        local(pos,0,.12,length/bays,width+.10,.24,iron)
+        local(pos,0,1.42,length/bays,width+.10,.1,0x4a3737)
+        local(pos,0,1.51,length/bays,width+.05,.054,brass)
+        local(pos,0,6.26,length/bays,width+.155,.47,0x383135)
+        if(j>0){
+          const seam=pos-.5*length/bays
+          local(seam,0,3.19,.16,width+.122,6.38,iron)
+          local(seam,0,3.19,.044,width+.147,6.38,0x71655c)
+          local(seam,0,.42,.29,width+.167,.84,iron)
+        }
       }
       continue
     }
-    if(kind==='gate') {
-      const gate = x<24 ? 1 : 2
-      block(x,4.1,z,w+.26,1.8,d,iron)
+    if(kind==='gate'){
+      root=shell
+      const gate=x<40?1:2
+      block(x,4.9,z,w+.24,3.4,d,iron)
       for (const s of [-1,1]){
         block(x,1.65,z+s*(d/2+.02),w+.33,3.3,.18,0x695a47)
-        sign(x+s*(w/2+.15),3.84,z,3.55,.83,s*PI/2,s<0?names[gate]+'  ▸':'◂  '+names[gate-1])
-        block(x+s*(w/2+.13),3.27,z,.11,.08,d*.92,0xe09b56,0,0,lit)
+        curved(x+s*(w/2+.195),3.64,z,.32,.87,d+.11,0x6b4944)
+        block(x+s*(w/2+.37),3.27,z,.11,.056,d*.92,0xae7841,0,0,lit)
+        for(const t of [-1,1]){
+          part(rod,solid,red,x+t*.23,1.68,z+s*2.48,.107,3.32,.107)
+          part(rod,solid,brass,x+t*.23,2.89,z+s*2.48,.132,.12,.132)
+          bead(x+t*.66,3.62,z+s*1.87,.103,0xd98d42,lit)
+          halo.add(x+t*.74,3.62,z+s*1.87,0xd88b46,.95)
+        }
+        // Painted candy canes, recessed feet and a band of brass around each control gate.
+        part(handleArc,solid,red,x+s*.62,3.76,z,.36,.38,.39,0,PI/2)
+        for(const t of [-1,1]){
+          for(let k=0;k<3;k++)part(rod,solid,k%2?cream:red,x+s*.62,3.725-.134*k,z+t*.36,.053,.136,.053)
+        }
       }
       root=group()
       gates.push({root,stage:gate})
@@ -425,66 +448,85 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
     if(kind==='tree') {
       christmasTree(x,z,Math.min(w,d)*.5)
     } else if(kind==='locker') {
-      const face = z+d/2
-      block(x,1.19,z,w,2.36,d,0x253939)
-      block(x,1.20,face,w*.9,2.21,.055,0x488071)
-      block(x,2.37,z,w+.07,.09,d+.1,0x667265)
-      for (let j=0;j<5;j++) {
-        block(x,1.80-j*.098,face+.040,w*.66,.065,.03,0x192a28)
-        block(x,1.84-j*.098,face+.054,w*.7,.027,.069,0x6a9180)
-        block(x,.33+j*.081,face+.039,w*.6,.04,.03,0x1b3131)
-      }
-      const handle=x+.29*w
-      block(handle,1.03,face+.07,.1,.39,.16,brass)
-      for (const dy of [-.052,.052]) block(handle,1.03+dy,face+.16,.103,.027,.03,iron)
-      sign(x,2.1,face+.04,w*.83,.31,0,'躲 藏','#c6ebd5','#192e28')
+      // A scratched olive school locker. The metal vents remain readable from either side.
+      curved(x,1.18,z,w,2.36,d,0x354840)
+      curved(x,2.27,z,w+.049,.23,d+.074,0x617469)
       for(const s of [-1,1]){
-        sign(x+s*(w/2+.01),1.85,z,d*.87,.28,s*PI/2,'躲 藏','#c6ebd5','#192e28')
+        const f=z+s*d*.5
+        curved(x,1.19,f,w*.909,2.141,.059,0x516f65)
+        const h=x+.293*w*s
+        for(let j=0;j<5;j++){
+          part(box,solid,0x151e1e,x,1.875-j*.091,f+s*.039,w*.614,.059,.026)
+          part(box,solid,0x899b85,x,1.9-j*.091,f+s*.065,w*.667,.036,.07,-s*.46)
+          block(x,.277+j*.084,f+s*.045,w*.566,.043,.022,0x293739)
+          block(h-.095*s+random()*.122,1.1-.037*j,f+s*.039,.097+random()*.052,.014,.013,0x9d9270,.68*s)
+        }
+        part(plane,spill,0xeaba77,h,1.091,f+s*.047,.65,.78,1,0,s>0?0:PI)
+        part(handleArc,solid,brass,h,1.055,f+s*.057,.225,.116,.166,0,-s*PI/2,-PI/2)
+        for(const dy of [-.214,.214])bead(h,1.055+dy,f+s*.059,.038,brass)
+        block(h,1.29,f+s*.087,.081,.024,.046,0xd2ac70,0,0,lit)
+        halo.add(h,1.29,f+s*.103,0xccac72,.42)
+        for(let j=0;j<4;j++)block(x+w*.499*s,1.89-.074*j,z,.017,.034,d*.64,0x17231f)
       }
-    } else if(kind==='desk') {
-      block(x,.5,z,w*.98,.93,d*.98,pine)
-      block(x,.94,z,w,.12,d,0x9e744b)
-      block(x,.82,z,w,.055,d,brass)
-      for (const s of [-1,1]) {
-        for (const t of [-1,1]) block(x+s*(w/2-.08),.44,z+t*(d/2-.08),.16,.88,.16,0x483d35)
-        for (let i=0;i<3;i++) {
-          const dx=w*.25*s
-          block(x+dx,.24+i*.22,z,w*.4,.198,d+.02,0x335248)
-          block(x+dx,.24+i*.22,z,w*.22,.034,d+.09,brass)
+    } else if(kind==='desk'){
+      curved(x,.48,z,w*.977,.933,d*.98,pine)
+      curved(x,.929,z,w,.142,d,0x976d49)
+      block(x,.819,z,w,.046,d,brass)
+      const cols=Math.max(2,Math.round(w/1.37))
+      for(let i=0;i<cols;i++){
+        const X=x+(i+.5-cols/2)*w/cols
+        for(let k=0;k<3;k++){
+          block(X,.211+k*.232,z,.916*w/cols,.208,d+.01,0x385444)
+          block(X,.225+k*.232,z,.382*w/cols,.031,d+.085,0x977143)
         }
       }
-      if(zone===0) {
-        const tx=x-w*.37
-        part(rod,solid,iron,tx,1.3,z,.036,.6,.036)
-        part(rod,solid,iron,tx,1.04,z,.17,.074,.17)
-        part(new THREE.CylinderGeometry(.11,.26,.24,10),solid,red,tx,1.65,z,1,1,1)
-        bead(tx,1.51,z,.09,0xffcc7a,lit)
-        if(x===0) light(tx,1.45,z,0xffb250,5,3.4)
-        halo.add(tx,1.43,z,0xffa443,1.7)
-        if(x===0) sign(x,.6,z+.5*d+.07,1.61,.38,0,'备 件 台','#673034')
-        if(z>0) {
-          gift(x+w*.32,1,z,.55,.42,.5)
-          gift(x+w*.16,1,z+.11,.44,.28,.39)
-          block(x-.12,1.012,z,.48,.021,.32,cream,0,.15)
-          block(x-.08,1.04,z+.11,.31,.02,.025,red,0,.44)
+      const target=(zone===0&&x===0)||(zone===1&&Math.abs(z)===14)||(zone===2&&x===80)
+      if(target || zone===0){
+        const tx=x-.36*w
+        part(rod,solid,iron,tx,1.3,z,.031,.6,.031)
+        part(roller,solid,iron,tx,1.04,z,.163,.069,.163)
+        part(deskShade,solid,red,tx,1.484,z,1,1,1)
+        bead(tx,1.483,z,.079,target?0xffcb73:0x6d6260,target?lit:solid)
+        if(target){
+          halo.add(tx,1.41,z,0xffbe66,1.37)
+          part(plane,spill,0xffc174,tx,1.009,z,1.51,.93,1,-PI/2)
         }
+      }
+      if(target&&zone===1){
+        for(let j=0;j<4;j++)block(x+.67+random()*.046,1.037+j*.069,z,.45,.066,.56,j%2?pine:0x795348,0,random()*.18)
+      }
+      if(!target){
+        if(zone===0&&(x===6||x===-7||x===-10||x===16))bear(x+.41,1,z,.86)
+        else gift(x+.14*w,1,z,.76,.47,.58)
+        gift(x+w*.34,1,z,.49,.361,.46)
+        block(x-.473,1.012,z,.451,.021,.32,cream,0,.15)
+        block(x-.438,1.033,z+.093,.298,.017,.025,red,0,.44)
       }
     } else if(kind==='rack'){
-      const depth=Math.min(w,d), n=Math.max(1,Math.floor(length/.74)), slot=length/n
+      const depth=Math.min(w,d), n=Math.max(1,Math.floor(length/.826)), slot=length/n
       local(0,0,1.63,length,.1,3.24,0x373131)
       for(let j=0;j<=4;j++) local(0,0,.12+j*.76,length,depth,.11,0x755542)
       for(const s of [-1,1]) {
-        for(const t of [-1,1]) local(s*(length/2-.055),t*(depth/2-.055),1.68,.11,.11,3.36,0x36484b)
+        for(const t of [-1,1]) {
+          const X=x+(wide?t:s)*(w/2-.065),Z=z+(wide?s:t)*(d/2-.065)
+          part(tube,solid,0x495054,X,1.71,Z,.083,3.42,.083)
+          part(tube,solid,0x805c44,X,.16,Z,.128,.32,.128)
+          bead(X,3.45,Z,.091,0x96733c)
+        }
         for(let j=0;j<4;j++) {
           local(0,s*(depth/2-.017),.1+j*.76,length,.034,.06,brass)
           for(let i=0;i<n;i++) {
-            const pos=slot*(i+.5)-length/2
-            const side=s*depth*.262
-            const W=slot*(.82+random()*.135),D=depth*.415
-            const height=.32+random()*.34
-            gift(x+(wide?pos:side),.18+j*.76,z+(wide?side:pos),wide?W:D,height,wide?D:W)
-            if((i+j)%3===0){
-              for(const dir of [-1,1])part(ball,solid,brass,x+side,.19+j*.76+height,z+pos+dir*.082,.068,.048,.088,dir*.28)
+            const pos=slot*(i+.5)-length/2,side=s*depth*.262,y=.18+j*.76
+            const W=slot*(.74+random()*.218),D=depth*.415
+            const h=.36+random()*.291,X=x+(wide?pos:side),Z=z+(wide?side:pos)
+            if((i+j*2)%5===0){
+              const r=Math.min(W,D)*.46
+              part(rod,solid,pick([pine,red,0xb99a68,0x526383]),X,y+h*.5,Z,r,h,r)
+              part(rod,solid,brass,X,y+h-.046,Z,r+.016,.079,r+.016)
+            }else{
+              gift(X,y,Z,wide?W:D,h,wide?D:W)
+              if((i+j)%4===0)for(const dir of [-1,1])
+                part(ball,solid,brass,X,y+.036+h,Z+dir*.082,.068,.048,.088,dir*.28)
             }
             if((i+j)%2===0){
               local(pos+.12,side+s*D*.508,.34+j*.76,.146,.012,.096,cream)
@@ -492,88 +534,149 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
             }
           }
         }
-        const heading=wide?s*PI/2:s===1?0:PI
-        sign(x+(wide?s*(w/2+.02):0),2.83,z+(wide?0:s*(d/2+.02)),depth,.45,heading,
-          z<0?'姓名联':'住址联','#e0d5b8','#45353b')
-      }
-    } else if(kind==='crate'){
-      const nx=Math.max(1,Math.round(w/1.3)), nz=Math.max(1,Math.round(d/1.3))
-      const W=w/nx,D=d/nz
-      for(let a=0;a<nx;a++) for(let b=0;b<nz;b++){
-        const X=x-w/2+W*(a+.5),Z=z-d/2+D*(b+.5)
-        for(let j=0;j<2;j++){
-          const y=.415+j*.82
-          block(X,y,Z,W-.065,.80,D-.065,pick([0x845938,0x805438,0x926a4b]))
-          for(const s of [-1,1]) {
-            if(j===1&&a===0&&b===nz-1) {
-              block(X,y,Z+s*D/2,.4,.25,.02,0xd8b88b)
-              for(let l=0;l<4;l++)block(X-.063,y+.073-.046*l,Z+s*(D/2+.015),.17,.02,.009,0x674635)
-              block(X+.103,y,Z+s*(D/2+.015),.09,.15,.01,0x932c29)
-            }
-            for(const t of [-1,1]) block(X+s*(W/2-.07),y,Z+t*(D/2-.07),.128,.79,.128,0x5b4031)
-            block(X,y+s*.32,Z,W-.01,.12,D-.01,0x614637)
-            block(X,y,Z+s*(D/2-.014),Math.hypot(W*.86,.62),.084,.025,0xac7950,Math.atan2(.62,W*.86))
+        // Series of embossed covers at the end of each aisle.
+        const X=x+(wide?s*(w/2+.037):0),Z=z+(wide?0:s*(d/2+.037))
+        const a=wide?s*PI/2:s>0?0:PI
+        local(s*(length/2+.016),0,2.7,.034,depth*.60,.70,iron)
+        const faceTint=z<=0?0xc18c47:0x74aeaa
+        if(z<=0){
+          part(dial,lit,faceTint,X,2.792,Z,.115,.115,1,0,a)
+          part(dial,lit,faceTint,X,2.538,Z,.218,.107,1,0,a)
+        }else{
+          const out=.014*s
+          block(X,2.71,Z,.47,.285,.016,faceTint,0,a,lit)
+          for(const t of [-1,1]){
+            block(X+(wide?out:t*.116),2.769,Z+(wide?t*.116:out),.275,.027,.02,iron,s*t*.5,a)
           }
         }
       }
-    } else if(kind==='press') {
-      block(x,.49,z,w,.98,d,0x275352)
-      block(x,1.01,z,w,.12,d,iron)
-      for (const s of [-1,1]) {
-        block(x+s*w*.42,1.62,z,w*.135,1.18,d*.77,0x6e3432)
-        part(rod,solid,brass,x+s*w*.42,1.68,z+d*.37,.061,1.2,.061)
+      if(x===27||x===53)bear(x,3.219,z,.77)
+    } else if(kind==='crate'){
+      if(x===80&&z===0){
+        // The central baggage turntable, a corrugated skirt with brass tie-down points.
+        curved(x,.77,z,w,1.54,d,0x394348)
+        for(const s of [-1,1]){
+          for(let i=-7;i<=7;i++){
+            const u=i*.632
+            part(tube,solid,0x716457,x+u,.763,z+s*d*.496,.089,1.529,.089)
+            part(tube,solid,0x716457,x+s*w*.496,.763,z+u,.089,1.529,.089)
+          }
+          for(const y of [.19,1.431]){
+            block(x,y,z+s*d*.497,w*.923,.079,.13,brass)
+            block(x+s*w*.497,y,z,.13,.079,d*.924,brass)
+          }
+        }
+        for(let j=0;j<19;j++){
+          const a=j*2*PI/19
+          const X=x+Math.sin(a)*3.96,Z=z+Math.cos(a)*4.3
+          ellipsoid(X,2.054,Z,.76,.83,.761,0x77523e)
+          part(tube,solid,brass,X,2.75,Z,.181,.096,.181)
+          part(cone,solid,0x705046,X,2.877,Z,.22,.24,.22,PI)
+        }
+        // A giant unwrapped plush bear riding on the carousel.
+        bear(x,1.495,z,3.2)
+      }else{
+        const nx=Math.max(1,Math.round(w/1.46)),nz=Math.max(1,Math.round(d/1.46))
+        const W=w/nx,D=d/nz
+        for(let a=0;a<nx;a++)for(let b=0;b<nz;b++){
+          const X=x-w/2+W*(a+.5),Z=z-d/2+D*(b+.5)
+          if(a===nx-1&&b===0&&zone===0&&x!==-5&&x!==4){
+            const r=Math.min(W,D)*.476
+            part(roller,solid,0x43655f,X,.822,Z,r,1.644,r)
+            for(const y of [.082,.48,1.21,1.57])part(roller,solid,iron,X,y,Z,r*1.03,.077,r*1.03)
+            part(tube,solid,brass,X+.28,1.682,Z,.085,.068,.085)
+            continue
+          }
+          for(let j=0;j<2;j++){
+            const y=.411+j*.82
+            block(X,y,Z,W-.082,.80,D-.082,pick([0x775337,0x805438,0x926a4b]))
+            for(const s of [-1,1]) {
+              if(j===1&&a===0&&b===nz-1) {
+                block(X,y,Z+s*D/2,.4,.25,.02,0xd8b88b)
+                for(let l=0;l<4;l++)block(X-.063,y+.073-.046*l,Z+s*(D/2+.015),.17,.02,.009,0x674635)
+                block(X+.103,y,Z+s*(D/2+.015),.09,.15,.01,0x932c29)
+              }
+              for(const t of [-1,1])block(X+s*(W/2-.07),y,Z+t*(D/2-.07),.128,.79,.128,0x5b4031)
+              block(X,y+s*.32,Z,W-.01,.12,D-.01,0x614637)
+              block(X,y,Z+s*(D/2-.014),Math.hypot(W*.86,.62),.084,.025,0xac7950,Math.atan2(.62,W*.86))
+            }
+          }
+          if(zone===2)part(ball,solid,0xbbcbd9,X,1.641,Z,W*.681,.143,D*.614)
+        }
+        if(zone===0&&(x===4||x===-5)){
+          const side=Math.sign(x)
+          bear(x-side*w*.276,1.635,z+d*.218,1.083)
+          const X=x+side*w*.192
+          gift(X,1.636,z,.76,.46,.62)
+          gift(X-.081,2.098,z,.56,.53,.51)
+        }
       }
-      block(x,2.22,z,w,.38,d*.86,red)
-      sign(x,2.22,z+.43*d+.015,w*.88,.32,0,'压 签   1225')
+    } else if(kind==='press'){
+      curved(x,.468,z,w,.936,d,0x275352)
+      curved(x,.986,z,w,.153,d,0x33363b)
+      for(const s of [-1,1]){
+        curved(x+s*w*.424,1.61,z,w*.142,1.36,d*.82,0x813739)
+        for(const t of [-1,1]) {
+          part(rod,solid,brass,x+s*w*.421,1.68,z+t*d*.399,.076,1.26,.076)
+          part(rod,solid,iron,x+s*w*.421,1.147,z+t*d*.399,.104,.191,.104)
+        }
+      }
+      curved(x,2.26,z,w,.446,d*.921,red)
+      part(roller,solid,0x64383c,x,2.568,z,.37,.276,.37)
+      for(let i=-1;i<=1;i++) {
+        const X=x+.246*i
+        bead(X,2.262,z+.75,.069,i===0?0xdaa048:0x543428,i===0?lit:solid)
+      }
       root=stamp
-      part(rod,solid,0xaca19a,x,1.96,z,.18,.76,.18)
-      block(x,1.58,z,w*.56,.1,d*.58,iron)
+      part(roller,solid,0xaca19a,x,1.961,z,.21,.77,.21)
+      curved(x,1.592,z,w*.562,.124,d*.588,iron)
       root=rooms[zone]
       block(x,1.09,z,w*.43,.04,d*.52,cream)
-    } else if(kind==='lever') {
-      block(x,1.04,z,w,2.08,d,0x3e4348)
-      sign(x-w*.5-.025,1.81,z,d*.87,.37,-PI/2,'放 行 闸')
+    }else if(kind==='lever'){
+      curved(x,1.04,z,w,2.08,d,0x474c50)
       block(x-w*.5,1.12,z,.06,.88,d*.56,brass)
       block(x-w*.5-.04,1.12,z,.06,.82,d*.45,iron)
       root=handle
-      block(x-w*.5-.09,1.38,z,.12,.12,d*.42,red)
+      part(roller,solid,red,x-w*.5-.126,1.38,z,.097,d*.439,.097,PI/2)
       root=rooms[zone]
-      for (const s of [-1,1]) {
+      part(dial,lit,0x998b6f,x-w*.5-.032,1.784,z,.181,.181,1,0,-PI/2)
+      part(ring,solid,brass,x-w*.5-.037,1.784,z,.19,.19,.19,0,-PI/2)
+      block(x-w*.5-.048,1.849,z+.047,.026,.16,.026,iron,-.6,-PI/2)
+      for(const s of [-1,1]){
         block(x,1.26,z+s*d*.50,w*.81,1.05,.06,brass)
         block(x,1.26,z+s*d*.54,w*.58,.86,.058,iron)
         root=handle
-        block(x,1.48,z+s*d*.59,w*.64,.12,.16,red)
+        part(roller,solid,red,x,1.48,z+s*d*.59,.093,w*.64,.093,0,0,PI/2)
         root=rooms[zone]
-        sign(x,1.93,z+s*(d*.5+.05),w*.88,.26,s===1?0:PI,'放 行 闸')
       }
       root=ready
       bead(x,2.17,z,.16,0x8cffe4,lit)
-    } else if(kind==='fence'){
+    }else if(kind==='fence'){
       block(x,.91,z,w,1.82,d,0x392826)
-      for(let i=0;i<6;i++) block(x,.16+i*.3,z,w+.08,.26,d+.08,pick([0x805443,0x715240,0x61483b]))
-      for(const s of [-1,1]) for(const t of [-1,1]) block(x+s*(w/2-.04),1,z+t*(d/2-.04),.2,2,.2,0x44332a)
-      block(x,1.87,z,w+.16,.1,d+.16,0x9c8169)
-      // A motionless wooden reindeer peers over the closed stable door.
-      part(ball,solid,0x694331,x,2.07,z,.42,.76,.39)
-      part(ball,solid,0x966343,x,2.53,z+.16,.37,.42,.52)
-      part(ball,solid,0xbb9369,x,2.42,z+.50,.27,.22,.24)
-      bead(x,2.46,z+.69,.119,red)
-      for (const s of [-1,1]) {
-        bead(x+s*.2,2.63,z+.51,.058,0x1b1718)
-        bead(x+s*.2,2.65,z+.55,.018,cream,lit)
-        part(ball,solid,0x965a40,x+.38*s,2.81,z,.24,.106,.1,0,0,s*.6)
-        block(x+.39*s,3.13,z,.096,.87,.092,0xbc9a73,-s*.56)
-        block(x+.33*s,3.36,z,.062,.43,.081,0xe0c396,s*.12)
-        block(x+.62*s,3.38,z,.07,.37,.08,0xd5b98d,-s*.93)
-        block(x+.74*s,3.59,z,.07,.25,.08,0xe4c89a)
+      for(let i=0;i<6;i++)block(x,.16+i*.3,z,w+.08,.26,d+.08,pick([0x805443,0x715240,0x61483b]))
+      for(const s of [-1,1])for(const t of [-1,1])part(rod,solid,0x44332a,x+s*(w/2-.097),1,z+t*(d/2-.097),.153,2,.153)
+      curved(x,1.87,z,w+.16,.1,d+.16,0x9c8169)
+      const f=z>0?-1:1
+      ellipsoid(x,2.028,z,.41,.697,.347,0x72473b)
+      ellipsoid(x,2.564,z+f*.16,.414,.449,.46,0xb3764f)
+      ellipsoid(x,2.438,z+f*.43,.325,.258,.239,0xdab484)
+      ellipsoid(x,2.481,z+f*.641,.14,.124,.13,0xd1352b)
+      for(const s of [-1,1]){
+        bead(x+s*.181,2.669,z+f*.528,.054,0x18141b)
+        bead(x+s*.181,2.686,z+f*.569,.017,0xb28165,lit)
+        ellipsoid(x+s*.428,2.826,z,.254,.104,.092,0x965a40,s*.54)
+        for(const [dx,y,h,r,tilt] of [[.39,3.13,.87,.062,-.56],[.33,3.36,.43,.043,.12],[.62,3.38,.37,.057,-.93],[.74,3.59,.25,.047,0]]){
+          part(tube,solid,0xe0c396,x+dx*s,y,z,r,h,r,0,0,tilt*s)
+        }
+        bead(x+s*.74,3.711,z,.047,0xe0c396)
       }
-      block(x,2.06,z+.25,.62,.12,.26,red)
-      bead(x,1.99,z+.4,.11,brass)
-    } else if(kind==='sled') {
+      part(rod,solid,red,x,2.139,z,.423,.119,.423)
+      bead(x,2.053,z+f*.423,.11,brass)
+    }else if(kind==='sled'){
       const depth=Math.min(w,d)
-      local(0,0,.51,length*.87,depth*.85,.27,0x77262b)
-      local(0,0,.72,length*.67,depth*.74,.22,0x4d2527)
-      local(-length*.35,0,1.05,length*.13,depth*.86,.89,red)
+      curved(x,.518,z,length*.87,.289,depth*.85,0x77262b)
+      curved(x,.734,z,length*.666,.277,depth*.742,0x4d2527)
+      curved(x-length*.35,1.05,z,length*.139,.89,depth*.862,red)
       const back=x-length*.415
       for(const h of [.64,1.49])block(back,h,z,.085,.06,d*.89,brass)
       for(const s of [-1,1]){
@@ -596,109 +699,70 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
         const phi=(j+.5)*PI/5
         bead(back-.08,1.082+.248*Math.sin(phi),z+.248*Math.cos(phi),.015,brass)
       }
-      const emblem=new THREE.Shape()
-      for(let j=0;j<10;j++){
-        const phi=PI*2*j/10
-        const a=j%2?.094:.227
-        if(!j)emblem.moveTo(0,a)
-        else emblem.lineTo(Math.sin(phi)*a,Math.cos(phi)*a)
+
+      part(starGeo,solid,0xffce73,back-.09,1.082,z,.224,.224,.177,0,-PI/2)
+      const runner=new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+        [-1.4,.27],[-1.15,.108],[.8,.108],[1.26,.19],[1.42,.46],[1.33,.649],[1.16,.593]
+      ].map(([u,v])=>new THREE.Vector3(u,v,0))),22,.058,6,false)
+      const trim=new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+        [-1.126,1.451],[-.77,1.163],[-.242,.993],[.59,.892],[.872,.99],[1.18,1.212]
+      ].map(([u,v])=>new THREE.Vector3(u,v,0))),20,.043,5,false)
+      const body=new THREE.Shape()
+      body.moveTo(-1.126,1.457)
+      body.bezierCurveTo(-.55,.86,.66,.674,1.18,1.208)
+      body.lineTo(1.209,.57);body.lineTo(-1.153,.493);body.closePath()
+      const sill=new THREE.ExtrudeGeometry(body,{depth:.063,bevelEnabled:true,bevelSegments:1,bevelSize:.022,bevelThickness:.019,curveSegments:9})
+      for(const s of [-1,1]){
+        part(runner,solid,brass,x,0,z+s*depth*.39,1,1,1)
+        for(const t of [-1,1])local(t*length*.31,s*depth*.39,.31,.11,.11,.38,brass)
+        part(sill,solid,red,x,0,z+s*d*.395-.031,1,1,1)
+        part(trim,solid,brass,x,0,z+s*d*.395,1,1,1)
+        bead(x+1.18,1.203,z+s*d*.395,.093,brass)
       }
-      part(new THREE.ExtrudeGeometry(emblem,{bevelEnabled:false,depth:.02}),solid,0xffce73,back-.09,1.082,z,1,1,1,0,-PI/2)
-      for(const s of [-1,1]) {
-        local(0,s*depth*.39,.10,length,.11,.14,brass)
-        for(const t of [-1,1]) local(t*length*.31,s*depth*.39,.31,.11,.11,.38,brass)
-        local(-length*.06,s*depth*.42,.83,length*.74,.11,.42,red)
-        local(-length*.06,s*depth*.42,1.06,length*.75,.12,.066,brass)
-        for(let j=0;j<10;j++) {
-          const a=PI*j/10
-          local(length*.41+.17*Math.sin(a),s*depth*.39,.37-.27*Math.cos(a),.105,.11,.108,brass)
-        }
-      }
     }
   }
-  root=rooms[0]
-  for(const s of [-1,1]){
-    // Factory print is repeated on the dispatch envelopes.
-    block(s*3.85,3.08,-9.54,1.74,2.61,.075,red)
-    block(s*3.85,4.39,-9.54,1.98,.094,.11,brass)
-    block(s*3.85,1.87,-9.54,1.74,.105,.09,brass)
-    part(plane,posters[0],0xffffff,s*3.85,3.42,-9.485,1.43,1.68,1)
-    sign(s*3.85,2.47,-9.46,1.54,.51,0,'№ 1225')
-    sign(s*3.75,2.24,9.52,3.5,.87,PI,s>0?'◀  货架库':'备件台  ↑','#34453d')
-    for(const X of [2.7,6.6,9.8]) {
-      const drop=X===6.6?1.57:.97
-      part(rod,solid,brass,s*X,4.87-drop/2,-3,.018,drop,.018)
-      bead(s*X,4.8-drop,-3,.185,X===6.6?red:brass)
-      part(rod,solid,brass,s*X,4.98-drop,-3,.06,.08,.06)
-    }
-  }
-  for(const s of [-1,1]) {
-    root=rooms[1]
-    const z=8.5*s, x=s===1?27.5:22
-    sign(x,1.92,s*9.51,2,.58,s===1?PI:0,s===1?'住 址 联':'姓 名 联','#254842')
-    for(const dx of [-.68,.68]) for(let j=0;j<4;j++){
-      block(x+dx+random()*.065,1.04+j*.068,z,.45,.066,.59,j%2?pine:0x795348,0,random()*.18)
-    }
-    sign(24,3.81,s*2.1,3.32,.66,-PI/2,s===1?'住址 ↓':'姓名 ↓','#53302f')
-    sign(24.04,3.81,s*2.1,3.32,.66,PI/2,s===1?'住址 ↓':'姓名 ↓','#53302f')
-    for(const k of [-1,1]) block(24,4.53,s*2.1+k*1.4,.043,.93,.043,iron)
-    root=rooms[2]
-    const Z=s*6
-    part(rod,solid,0x524542,48,4.43,Z,.78,1.16,.78)
-    part(rod,solid,0x453a3d,48,3.71,Z,1.02,.43,1.02)
-    for(const h of [3.41,3.94]) part(rod,solid,iron,48,h,Z,1.11,.14,1.11)
-    part(rod,solid,0x120e12,48,3.32,Z,.93,.049,.93)
-    for(let j=0;j<16;j++){
-      const a=j*PI/8
-      block(48+Math.cos(a)*1.012,3.692,Z+Math.sin(a)*1.012,.15,.37,.05,j%2?brass:iron,.25,PI/2-a)
-    }
-    for(const k of [-1,1]) {
-      sign(48+k*1.10,3.69,Z,1.63,.48,k*PI/2,s>0?'鹿厩  02':'炉房  01','#34302b')
-      const X=48+k*2.78
-      block(X,4.22,Z,.1,1.12,.11,iron)
-      block(X,3.71,Z,.21,.28,.21,0xb14b28,0,0,lit)
-    }
-    part(rod,solid,0x54484a,48,4.25,Z,.21,6.6,.21,0,0,PI/2)
-    sign(59.55,3.66,s*4.16,5.6,.89,-PI/2,s>0?'02   鹿 厩':'01   炉 房','#304650')
-  }
-  root=rooms[2]
-  // Frost and freight ropes distinguish the low centre island from the indoor stock.
-  for(const side of [-1,1]){
-    for(let j=0;j<6;j++){
-      const X=45+j*1.09
-      part(ball,solid,0xbacde2,X,1.645,side*2.53,.72,.13,.42)
-      block(X,1.1,side*2.77,.09,1.24,.04,0x493830)
-    }
-    const X=48+side*3.02
-    for(let j=0;j<5;j++){
-      part(ball,solid,0xbacde2,X,1.65,-2.2+j*1.1,.38,.115,.75)
-    }
-    sign(X+side*.024,1.18,0,2.16,.56,side*PI/2,side<0?'← 炉房   鹿厩 →':'← 鹿厩   炉房 →','#21434c')
-  }
-  for(const x of [40.8,55.6])garland(x,-7.3,6.7,4.38,.98)
   root=rooms[1]
-  for(const x of [19,25,30]){
-    block(x,3.28,0,.22,.46,2.84,iron)
+  for(const x of [39,46,51,57]){
+    curved(x,3.56,0,.294,.42,2.46,iron)
+    for(const s of [-1,1])part(tube,solid,iron,x,5.102,s*.918,.027,2.86,.027)
     for(let k=0;k<3;k++){
-      block(x,3.28,(k-1)*.58,.245,.251,.48,0x58232a)
+      part(roller,solid,0x56232a,x,3.56,(k-1)*.67,.187,.331,.187,0,0,PI/2)
       root=checks[k]
-      block(x,3.28,(k-1)*.58,.26,.23,.45,0xff4224,0,0,lit)
+      part(roller,lit,0xff4224,x,3.56,(k-1)*.67,.136,.348,.136,0,0,PI/2)
       root=rooms[1]
     }
   }
-  sign(48,2.25,9.51,2.36,.68,PI,'存根回收处','#354747')
-  sign(59.55,3.66,0,2.54,.89,-PI/2,'放 行 闸')
+  root=rooms[2]
+  for(const s of [-1,1]){
+    const X=80,Z=s*10
+    part(roller,solid,0x524542,X,5.22,Z,.796,2.76,.796)
+    part(roller,solid,0x453a3d,X,3.71,Z,1.02,.43,1.02)
+    for(const h of [3.41,3.94])part(roller,solid,iron,X,h,Z,1.11,.14,1.11)
+    part(roller,solid,0x120e12,X,3.32,Z,.93,.049,.93)
+    for(let j=0;j<16;j++){
+      const a=j*PI/8
+      block(X+Math.cos(a)*1.012,3.692,Z+Math.sin(a)*1.012,.15,.37,.05,j%2?brass:iron,.25,PI/2-a)
+    }
+    for(const k of [-1,1]) {
+      part(rod,solid,iron,X+k*2.78,4.46,Z,.072,1.36,.072)
+      part(rod,lit,0x993b18,X+k*2.78,3.71,Z,.126,.227,.126)
+      halo.add(X+k*2.78,3.61,Z,0xb34720,.95)
+    }
+    part(rod,solid,0x54484a,X,4.86,Z,.221,39.7,.221,0,0,PI/2)
+  }
+  // Low recessed cat's eyes on both bypasses. No arrows over the play path.
   root=runway
-  for(const side of [-1,1]) for(let j=0;j<10;j++) {
-    const along=j<7
-    const x=along ? 54-2*j : 40
-    const z=side*(along?6.1:6.1-(j-7)*1.9)
-    for(const s of [-1,1]) {
-      block(x+(along?0:s*.13),.021,z+(along?s*.13:0),.08,.018,.39,0xffd382,0,
-        (along?s:-side*s)*.75,lit)
+  for(const side of [-1,1]){
+    const path=[[94,1.5],[87,2.6],[87,11],[83,11.5],[77,11.5],[74,9],[73.8,2.3],[69,1]]
+    for(let j=1;j<path.length;j++){
+      const [a,b]=path[j-1],[u,v]=path[j],count=Math.ceil(Math.hypot(u-a,v-b)/1.88)
+      for(let k=0;k<count;k++){
+        const x=a+(u-a)*k/count,z=side*(b+(v-b)*k/count)
+        part(tube,lit,0xc59752,x,.019,z,.083,.017,.083)
+        part(plane,spill,0xdaa655,x,.032,z,.9,.9,1,-PI/2)
+      }
     }
   }
-
   for(const [group,shapes] of batches) {
     for(const [geometry,paints] of shapes) for(const [material,parts] of paints){
       const batch=new THREE.InstancedMesh(geometry,material,parts.length)
@@ -710,32 +774,47 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
       group.add(batch)
     }
   }
-  const signs=new THREE.BufferGeometry()
-  signs.setAttribute('position', new THREE.Float32BufferAttribute(positions,3))
-  signs.setAttribute('uv', new THREE.Float32BufferAttribute(uvs,2))
-  printMap.needsUpdate=true
-  scene.add(new THREE.Mesh(signs,signMaterial))
 
   const power=halo.finish()
   let prevTime=0,prevMask=0,pressed=-10
-  function update(time:number,stage:number,mask:number,alarm=0) {
+  let eye:THREE.Camera|undefined
+  function update(time:number,stage:number,mask:number,alarm=0){
     const dt=Math.max(0,time-prevTime)
     prevTime=time
-    for(const gate of gates) {
-      gate.root.position.y=stage>=gate.stage ? Math.min(3.27,gate.root.position.y+dt*6.8) : 0
+    // Keep shell and gate jambs outside the room groups; closed doors occlude all props.
+    eye??=scene.children.find((node):node is THREE.Camera=>node instanceof THREE.Camera)
+    const cameraX=eye?.position.x??roomWidth*stage
+    for(let i=0;i<rooms.length;i++){
+      rooms[i].visible=i<=stage&&Math.abs(i*roomWidth-cameraX)<57
+    }
+    for(const gate of gates){
+      gate.root.position.y=stage>=gate.stage?Math.min(3.27,gate.root.position.y+dt*6.8):0
       gate.root.visible=gate.root.position.y<3.27
     }
-    bulbs.visible=star.visible=!!(mask&2)
+    bulbs.visible=star.visible=rooms[0].visible&&!!(mask&2)
     power(star.visible)
-    scanner.intensity=alarm*32
-    for(let k=0;k<3;k++)checks[k].visible=alarm*3>k
+    const warm=1-THREE.MathUtils.smoothstep(cameraX,19,26)
+    const cold=THREE.MathUtils.smoothstep(cameraX,26,33)
+    if(cameraX<26){
+      station(treeLight,0,2.45,1.9,0xffac3d,warm*(star.visible?9+Math.sin(time*3)*.74:1.55),7)
+      station(rim,-1.1,2.8,-1.9,0xf1733b,warm*(star.visible?15:8),7)
+      station(bench,5.2,3.46,5.27,0xffbd78,warm*11,7.4)
+      station(task,-.6,3.15,-13,0xeeac5c,warm*15,6.22)
+    }else{
+      station(treeLight,51,2.3,-.15,0xff3816,cold*alarm*24,10)
+      station(rim,56,3.06,3.95,0x85bbba,cold*12,6)
+      station(bench,66,2.71,-1.24,0x92b1da,cold*13,6)
+      station(task,94.95,2.9,0,0xd8864c,cold*12,6)
+    }
+    for(let k=0;k<3;k++)checks[k].visible=rooms[1].visible&&alarm*3>k
     if((mask&16)&&!(prevMask&16)&&time>0)pressed=time
+    stamp.visible=rooms[1].visible
     stamp.position.y=(mask&16)?-.42*Math.max(0,1-Math.abs(time-pressed-.22)/.22):0
+    handle.visible=rooms[2].visible
     handle.position.y=mask&32?Math.max(-.61,handle.position.y-dt*2.8):0
     prevMask=mask
-    rim.intensity=star.visible?29:13
-    treeLight.intensity=star.visible?14+Math.sin(time*3)*1.2:1.5
-    ready.visible=runway.visible=!!(mask&32)
+    ready.visible=runway.visible=rooms[2].visible&&!!(mask&32)
+    fluorescent.color.setScalar(.84+.029*Math.sin(time*11.4))
   }
   update(0,0,0)
   return update

@@ -5,11 +5,11 @@ import * as T from 'three'
 export function inspectionLight(camera:T.PerspectiveCamera){
   const hand=new T.Group()
   camera.add(hand)
-  const beam=new T.SpotLight(0xfff0d5,8,13,.405,.83,.89)
-  beam.position.set(0,0,-.188)
+  const beam=new T.SpotLight(0xffeed2,22,19,.345,.88,.95)
+  beam.position.set(.04,-.035,-.265)
   beam.target.position.set(0,-.12,-5)
   camera.add(beam,beam.target)
-  const black=0x1d191c,red=0x86222a,metal=0xb18452,brass=0xe8bd72
+  const black=0x1d191c,red=0x482524,metal=0x795840,brass=0xcfa569
   const materials=new Map<number,T.MeshPhongMaterial>()
   function part(geometry:T.BufferGeometry,x:number,y:number,z:number,col:number){
     if(!materials.has(col))materials.set(col,new T.MeshPhongMaterial({
@@ -49,7 +49,8 @@ export function inspectionLight(camera:T.PerspectiveCamera){
   part(grip,.015,.014,.028,0x9d3630).scale.set(.017,.014,.029)
   let sway=0
   return (on:boolean,visible:boolean,stride:number,moving:boolean,t:number,still:boolean,dt:number)=>{
-    beam.visible=on&&visible
+    // Keep the same shader variant when clicking the switch.
+    beam.intensity=on&&visible?22:0
     hand.visible=visible
     button.position.z=on?-.014:-.003
     const aspect=Math.min(camera.aspect,2.25)

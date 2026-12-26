@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {bride,paperDoll} from './haunts'
+import {portraitSister} from './actors'
 import {Floor,type Hunt} from './hunt'
 import type {Box} from './factory'
 import type {Foley} from './foley'
@@ -22,7 +23,7 @@ export function fright(scene:T.Scene,camera:T.PerspectiveCamera,sound:Foley,nigh
     return doll
   }):[]
   const stalker=night?paperDoll():null
-  const nightmare=night?bride():null
+  const nightmare=night?bride():portraitSister(0)
   if(ghost){scene.add(ghost);ghost.position.set(0,0,1.56);shadow(ghost)}
   if(stalker){scene.add(stalker);shadow(stalker)}
   const ambush=night?paperDoll():null
@@ -57,7 +58,7 @@ export function fright(scene:T.Scene,camera:T.PerspectiveCamera,sound:Foley,nigh
     }
   }
   function die(_t:number,still:boolean){
-    dying=still?0:night?.8:.37
+    dying=still?0:.8
     document.body.classList.toggle('caught',dying>0)
     document.body.classList.remove('stalked')
     sound.rasp(0)
@@ -158,10 +159,10 @@ export function fright(scene:T.Scene,camera:T.PerspectiveCamera,sound:Foley,nigh
         camera.rotation.set(0,0,0)
         nightmare.visible=true
         const k=dying/.8
-        const d=dying>0?.46+.48*k*k:.68
+        const d=dying>0?.54+.62*k*k:.69
         nightmare.position.set(dying===0&&camera.aspect>1.1?.27*camera.aspect*d:0,-1.765,-d)
         const head=nightmare.getObjectByName('head')!
-        head.rotation.z=-.27+(still?0:k*.6)
+        head.rotation.z=-.11+(still?0:k*.27)
         head.rotation.y=dying>0?0:-.12
       }
     }else if(nightmare)nightmare.visible=false
