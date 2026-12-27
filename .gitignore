@@ -9,6 +9,8 @@ test-results/
 playwright-report/
 .env*
 !.env.example
-./ref
-./*预览
-./*器.html
+/ref
+纸嫁夜预览/
+美术预览/
+夜班预览/
+*器.html
