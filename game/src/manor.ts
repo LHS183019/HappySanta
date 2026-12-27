@@ -366,6 +366,7 @@ export function createManor(scene:T.Scene, boxes:Box[]) {
         eave(x,4.06,Z,8.36,1.6,1.25)
         for(const side of [-1,1]){
           const X=x+side*1.99
+          if(boxes.some(b=>b.kind==='door'&&Math.abs(b.x-X)<1&&Math.abs(Z-b.z)<1))continue
           block(X,2.04,Z,3.32,2.14,.12,charcoal)
           draw(quad,walls,rand()>.26?0xb6ccc5:0x774451,X,2.14,Z-s*.075,3.1,1.76,1,yaw)
           block(X,1.12,Z,3.45,.17,.36,walnut)
@@ -534,6 +535,7 @@ export function createManor(scene:T.Scene, boxes:Box[]) {
   },12))
   waterMat.map!.wrapS=T.RepeatWrapping
   for(const {kind,x,z,w,d} of boxes){
+    if(kind==='scenery'||kind==='door'||kind==='opened')continue
     const zone=Math.max(0,Math.min(2,Math.round(x/24)))
     root=yards[zone]
     if(kind==='wall'){

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三姐妹 · 造型室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;color:#f4dfbe;background:radial-gradient(ellipse at 50% 44%,#403a35,#171717 60%,#0e0c0b);font:16px KaiTi,SimSun,serif;overflow:hidden}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer{position:absolute;left:4vw;right:4vw;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{top:4vh;border-top:1px solid #d3bc8966;padding-top:10px}footer{bottom:4vh}
+h1{font-size:clamp(17px,3vw,26px);letter-spacing:.14em;margin:0}small{font:13px Georgia,serif;letter-spacing:.1em;color:#bfaa86}
+button{min-height:42px;font:inherit;color:inherit;background:#15130fd9;border:1px solid #bea67666;cursor:pointer;padding:0 14px}
+button:hover,button[aria-pressed=true]{color:#fff0d3;background:#802a22}
+#guide{text-align:center;color:#dfcdb2;position:absolute;width:100%;bottom:12%;pointer-events:none;text-shadow:0 2px 4px black}
+@media(max-width:920px){header,footer{justify-content:center;top:auto}header{top:1vh}footer{bottom:2vh}#guide{bottom:19%;font-size:13px}button{font-size:13px;padding:0 8px}small{display:none}}
+#swatch{position:absolute;top:calc(4vh + 63px);left:4vw;color:#e3ceac;font-size:14px}
+#swatch input{width:112px;vertical-align:middle;accent-color:#be3f31}
+#swatch output{display:inline-block;min-width:27px;font-variant-numeric:tabular-nums}
+#swatch button{min-height:26px;padding:1px 6px;font-size:13px}
+@media(max-width:1100px){footer button{padding:0 7px;font-size:13px}}
+@media(max-width:640px){#swatch{top:calc(1vh + 98px);left:50%;transform:translateX(-50%);white-space:nowrap}#swatch input{width:84px}footer div{text-align:center}}
+footer{justify-content:center;bottom:2vh}
+#guide{top:calc(4vh + 72px);bottom:auto;text-align:right;right:4vw;width:auto}
+footer :is(nav,div){display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+footer button{font-size:clamp(12px,1.08vw,17px);padding:0 .65em}
+@media(max-width:880px){#guide{display:none}footer{gap:4px}footer button{min-height:34px}#swatch{top:calc(1vh + 68px)}}
+@media(max-height:460px){header,footer{left:1%;right:1%}button{min-height:30px}footer button{padding:0 4px;min-height:28px}}
+#fit{position:absolute;right:4vw;top:calc(4vh + 63px);color:#e7d0ad;background:#181411ea;max-height:54vh;overflow:auto;font:14px/1.6 system-ui;padding:9px 14px}
+#fit summary{cursor:pointer;letter-spacing:.1em}
+#fit label{display:grid;grid-template-columns:5em 106px 3.6em;gap:5px;padding:.35em 0;align-items:center}
+#fit input{accent-color:#bb503f;width:100%}
+#fit output{text-align:right;font-variant-numeric:tabular-nums}
+#fit button{min-height:30px;margin:.4em 3px 0 0}
+@media(max-width:880px){#fit{top:calc(1vh + 110px);right:2vw;max-height:42vh}}
+</style>
+<body>
+<canvas aria-label="可旋转的游戏角色模型"></canvas>
+<header><h1>造型室　／　三姐妹</h1><small id="stats"></small><div><button id="duelModels">终战造型</button> <button id="chapter">换装 · 纸嫁夜</button> <button id="zoom">查看面部</button></div></header>
+<div id="guide">左右拖动旋转　·　滚轮拉近　·　双击回正</div>
+<div id="swatch"><label for="red">Jane 绒面提亮</label> <input id="red" type="range" min="0" max="100"> <output for="red" id="level"></output> <button id="old">原色</button> <button id="current">游戏色</button></div>
+<details id="fit"><summary>三姐妹身材</summary><div id="measure"></div><button id="fit-default">恢复游戏比例</button><button id="fit-save">导出比例</button></details>
+<footer><nav><button>合照</button> <button>Jane · 笑声</button> <button>青蒸 · 木头人</button> <button>老周 · 哼唱</button></nav><div><button id="laugh" hidden>奶蛙大笑</button> <button id="stare">青蒸探头</button> <button id="smile">笑容对照</button> <button id="gift">老周开盒</button> <button id="strike">预览挥击</button> <button id="beard">摘下白胡子</button> <button id="hair">头发 · 贴图</button> <button id="side">侧面 / 背面</button> <button id="turn">自动旋转</button> <button id="reset">回正</button></div></footer>
+<script type="module" src="./src/showcase.ts"></script></body></html>

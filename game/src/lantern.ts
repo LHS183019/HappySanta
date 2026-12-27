@@ -5,7 +5,7 @@ import * as T from 'three'
 export function inspectionLight(camera:T.PerspectiveCamera){
   const hand=new T.Group()
   camera.add(hand)
-  const beam=new T.SpotLight(0xffeed2,22,19,.345,.88,.95)
+  const beam=new T.SpotLight(0xffeed2,22,24,.48,.84,.86)
   beam.position.set(.04,-.035,-.265)
   beam.target.position.set(0,-.12,-5)
   camera.add(beam,beam.target)

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>场地编辑室 · Happy Santa</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#273b38;background:#f4f1e9;font:14px system-ui,"Microsoft YaHei",sans-serif;--ink:#153f3c;--rule:#d5d6cb}
+button,select,input{background:#fdfbf6;color:inherit;border:1px solid #bdc7be;min-height:36px;border-radius:5px;font:inherit;padding:6px 11px;max-width:100%}button,select{cursor:pointer}button:hover,button.on{background:#dceade}button:disabled{opacity:.4;cursor:default}
+header,nav,.flex,footer{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+header{background:var(--ink);color:#fff5e5;padding:17px 3vw;gap:12px}header button,header select{background:#204e49;border-color:#62817a}option{color:#163830;background:#fff}header button:hover{background:#497069}b{font-weight:650}h1{font:600 21px system-ui;margin:0 14px 0 0}small{font:12px Consolas,monospace;letter-spacing:.15em;color:#afd4c8;display:block}#export{background:#ffce89;color:#352915;border-color:#ffce89;font-weight:bold}
+.push{margin-left:auto}main{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;padding:22px 3vw}
+nav{margin-bottom:14px}#frame{background:#e4e6da;overflow:hidden;position:relative;border:1px solid #bdc6b8;height:clamp(350px,61vh,850px);border-radius:8px}
+svg{display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none}
+svg text{pointer-events:none;text-anchor:middle;dominant-baseline:central;font:bold 14px Consolas,"Microsoft YaHei",sans-serif}
+[data-id]{cursor:move}[data-id]:hover{filter:brightness(1.2)}aside{border-left:1px solid var(--rule);padding-left:18px}aside>*{margin:0 0 14px}aside h2{font-size:21px;margin:14px 0 3px}
+aside select{width:100%}aside label{font-size:12px;color:#4d6661;flex:1}input[type=number]{display:block;width:100%;font:16px Consolas,monospace;margin-top:5px}
+footer{margin:13px 0;gap:15px}footer i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px}p{line-height:1.75;font-size:13px;color:#526860}#xy,#id,#status{font:13px Consolas,monospace}#status{color:#8d4b20;line-height:1.7;white-space:pre-line;max-height:148px;overflow:auto}
+#notice{min-height:20px;color:#963c28}#patrol{accent-color:#193e37;vertical-align:middle;min-height:18px}#grid{padding:4px}
+@media(max-width:930px){main{grid-template-columns:1fr}aside{padding:0;border:0}#frame{height:47vh;min-height:270px}header{gap:6px}h1{font-size:17px}small{display:none}}
+</style>
+<body>
+<header><h1><small>HAPPY SANTA / 01</small>场地编辑室</h1><select id="map"><option value="factory">圣诞工厂</option><option value="manor">纸嫁夜</option></select><div class="push" id="save"></div><button id="load">导入 JSON</button><input type="file" accept=".json" hidden id="file"><button id="export">导出配置 ↓</button></header>
+<main><section>
+<nav><button id="fit">全图</button><span id="rooms" class="flex"></span><button id="out">−</button><button id="in">＋</button><label class="push"><input type="checkbox" id="patrol">巡逻点</label>
+<select id="grid" aria-label="吸附间距"><option value=".1">0.1 m</option><option value=".5" selected>0.5 m</option><option value="1">1 m</option></select></nav>
+<div id="frame"><svg id="plan" aria-label="可拖动的场地图"></svg></div>
+<footer id="key"></footer><div class="flex"><span id="xy">X →　 Z ↓</span><span class="push" id="notice"></span></div>
+<p>拖动物件改变位置，拖动空地平移，滚轮缩放。方向键微调，按住 Shift 可按 0.1 米移动。道具连同承载它的桌台一起移动。墙体和门闸固定。导出的 JSON 只包含当前章节，可发回来继续调整。</p>
+</section>
+<aside>
+<div class="flex"><button id="undo">撤销</button><button id="redo">重做</button><button id="reset" class="push">重置</button></div>
+<select id="type" aria-label="对象类型"></select><select id="object" aria-label="选中对象"></select>
+<h2 id="title"></h2><p id="id"></p>
+<div class="flex"><label>X / 米<input id="x" type="number" step="0.1"></label><label>Z / 米<input id="z" type="number" step="0.1"></label></div>
+<button id="focus">定位</button> <button id="restore">恢复原位</button>
+<p id="desc"></p><b id="count"></b><p id="status"></p>
+</aside></main>
+<script type="module" src="./src/map-editor.ts"></script></body></html>

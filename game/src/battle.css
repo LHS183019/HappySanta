@@ -1,0 +1,23 @@
+.in-duel #hud :is(#list,#flash,#guide,#warning,#dot,#use,#prompt,#toast){display:none}
+.in-duel #hud #utilities{display:flex}
+#battle,#flash-hit{position:absolute;inset:0;pointer-events:none}
+#flash-hit{box-shadow:inset 0 0 16vmin 4vmin #bb100b}
+#fusion-line{position:absolute;bottom:21%;width:100%;text-align:center;letter-spacing:.16em;font:clamp(20px,4vw,46px) KaiTi,serif;color:#ffe3bb;text-shadow:0 0 15px black,0 2px 5px #1f0201}
+#enemy{position:absolute;top:5%;left:22%;width:56%;text-align:center;font-size:clamp(18px,1.8vw,31px);letter-spacing:.24em}
+.bar{height:10px;margin-top:7px;box-shadow:0 0 8px black,inset 0 0 0 1px #b89263;background:#250a0a;padding:2px;overflow:hidden;transform:skew(-14deg)}
+.bar i{display:block;height:100%;background:linear-gradient(#e54f39,#921c18);transform-origin:left}
+#vital{position:absolute;top:5%;left:2%;width:16%}
+#vital .bar{height:13px}
+#vital #hero-hp{background:#c1d6b9}
+#vital #anger{background:#ffbc53}
+#attacks{position:absolute;bottom:5%;right:4%;display:flex;gap:1vw}
+#hud #attacks button{display:flex;align-items:center;gap:7px;font-size:16px;padding:9px 14px;background:#120e10ba;color:#ebdabc;border-bottom:2px solid #bc8c56}
+#hud #attacks .charged{color:#ffe992;background:#831d11ca;box-shadow:0 0 17px #f672224d}
+#hud #attacks .waiting,#hud #skill:not(.charged){opacity:.55}
+@media(pointer:coarse),(max-width:660px){
+  #hud #attacks kbd{display:none}
+  #hud #attacks{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+  #hud #attacks button{min-height:52px}
+  #enemy{width:52%;left:24%;top:3%}
+  #vital{top:3%}
+}

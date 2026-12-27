@@ -1,7 +1,8 @@
+import {annex} from './annex.ts'
 export type Box = {x:number,z:number,w:number,d:number,kind:string}
 export const rooms = [0, 40, 80]
 export const doors = [20, 60]
-export const spawns = [{x:0,z:10}, ...doors.map(x=>({x:x+1.4,z:0}))]
+export const spawns = [{x:-12.5,z:22}, ...doors.map(x=>({x:x+1.4,z:0}))]
 export const boxes:Box[] = []
 function prop(kind:string,x:number,z:number,w:number,d:number) {
   const b = {x,z,w,d,kind}
@@ -37,12 +38,12 @@ prop('desk',5,14,6,1.4)
 
 // Three staggered aisles; cross the exposed inspection strip or duck out
 // through the outer bypasses around the two endcaps.
-const name = prop('desk',32,-14,2,1)
-const addr = prop('desk',48,14,2,1)
+const name = prop('desk',40.5,-21.55,2,1)
+const addr = prop('desk',33.5,21.05,2,1)
 const press = prop('press',56,3,2.3,1.6)
 for(const [x,z,d] of [
-  [27,-7,10],[27,5,6],[37,-12,5],[37,0,9],[37,11,7],
-  [44,-6,9],[44,7,10],[53,-9,7],[53,8,8],
+  [27,-7,6.2],[27,5,6],[37,-12,5],[37,0,9],[37,11,7],
+  [44,-6,9],[44,7,10],[53,-9,7],[53,8,6],
 ]) prop('rack',x,z,1.6,d)
 prop('crate',31,7,3,3)
 prop('crate',25,12,5,2)
@@ -55,7 +56,7 @@ prop('desk',56,-3.5,4,1.5)
 // into flanking pens and back corridors. Each route has a return path.
 const sled = prop('sled',66,0,3,1.8)
 const lever = prop('lever',96,0,1.6,1.5)
-const snip = prop('desk',80,14,2,1)
+const snip = prop('desk',83,-20.05,2,1)
 prop('crate',80,0,10,11)
 prop('crate',80,-15,4,3.4)
 prop('crate',80,15.7,4,1.8)
@@ -74,6 +75,7 @@ const cabinets=[
   [23,-5],[24,7],[35,-11],[35,9],[42,-4],[46,9],[51,-9],[57,7],
   [63,-7],[68,7],[74,-12],[85,8],[94,9],[87,-4],[96,-10],
 ].map(([x,z])=>prop('locker',x,z,1.4,1.1))
+export const sideDoors=annex(boxes,false)
 export const items = [
   {box:star,bit:1,label:'取走星灯',zone:0},
   {box:tree,bit:2,label:'点亮圣诞树',zone:0},
@@ -89,18 +91,18 @@ export const jobs=['去备件台拿星灯','点亮大厅的圣诞树','找齐姓
 export const flags=[1,2,12,16,32,128]
 export const notes:Record<number,string>={
   1:'精灵便笺　「先绕过箱子，别让她看见你躲进柜里。」',
-  2:'库门开启　·　老二开始查验，听到第三拍就停步。',
+  2:'库门开启　·　青蒸开始查验，听到第三拍就停步。',
   4:'旧名册　「三姐妹从前的名字，也都写在品名栏。」',
   8:'去年的运单　「地址是家，可为什么每年都寄回这里？」',
   16:'品名　1225 号　·　是你。装车站已开，当心烟灰！',
-  32:'雪橇已放行　·　鹿厩有把剪票钳，能剪去明年的存根。',
+  32:'雪橇已放行　·　维修间有把剪票钳，能剪去明年的存根。',
   64:'存根已剪　·　明年，他们找不到你了。'
 }
 export function distance(x:number,z:number,b:Box){
   return Math.hypot(Math.max(0,Math.abs(x-b.x)-b.w/2),Math.max(0,Math.abs(z-b.z)-b.d/2))
 }
 export function open(b:Box,stage:number){
-  return b.kind==='gate' && stage >= (b.x===12||b.x===doors[0]?1:2)
+  return b.kind==='opened'||b.kind==='gate' && stage >= (b.x===12||b.x===doors[0]?1:2)
 }
 export function ready(bit:number,mask:number){
   return !(bit&mask) && (bit!==2 || !!(mask&1)) && (bit!==16 || (mask&12)===12) && (bit!==128 || !!(mask&32))

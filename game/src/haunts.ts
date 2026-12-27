@@ -145,6 +145,7 @@ class Cut {
     this.uv.push(u,v,s,v,s,t,s,t,u,t,u,v)
   }
   loft(color:number,rows:Row[],n=12,folds=0,fray=0){
+    if(n>6)n=Math.max(6,2*Math.round(n*.34))
     let prev:Point[]=[]
     rows.forEach(([y,w,d,x=0,z=0],k)=>{
       const row:Point[]=[]
@@ -172,9 +173,11 @@ class Cut {
     }
   }
   flower(x:number,y:number,z:number,w:number,c:number){
-    for(let j=0;j<8;j++){
-      const a=j*PI/4
-      this.gem(c,x+w*.68*sin(a),y+w*.68*cos(a),z,w*.46,w*.45,w*.28,5)
+    // Embroidered petals sit flat. Only the centre bead stands proud.
+    for(let j=0;j<6;j++){
+      const a=j*PI/3
+      const petal=(b:number,r:number):Point=>[x+w*r*sin(b),y+w*r*cos(b),z+w*.12*r]
+      this.patch([x,y,z],petal(a-.48,.71),petal(a,1.12),petal(a+.48,.71),c,.92+.08*cos(a))
     }
     this.gem(gold,x,y,z+w*.25,w*.47)
   }
@@ -237,11 +240,11 @@ function hairAndCrown(head:T.Group,i:Kind){
     h.loft(black,[[-.31,.187,.117,0,-.08],[-.1,.172,.12,0,-.031],
       [.078,.18,.151,0,-.02],[.189,.124,.122],[.209,0,0]],14)
     for(const s of sides){
-      for(let j=0;j<8;j++){
-        const x=s*(.133+.009*j),z=.111-j*.024
+      for(let j=0;j<5;j++){
+        const x=s*(.142+.013*j),z=.098-j*.036
         h.loft(j%3===0?0x27232e:ink,[
           [-.63-.17*sin(j*4+s),0,0,x+.055*s,z+.07],
-          [-.42,.027,.019,x+.031*s,z+.064],[-.155,.028,.036,x,z+.009],
+          [-.42,.027,.019,x+.031*s,z+.064],[-.155,.032,.041,x,z+.009],
           [.08,.034,.048,x,z],[.182,.031,.032,x*.61,z-.024]],6)
       }
       for(let j=0;j<4;j++){
@@ -404,7 +407,12 @@ function arms(trunk:T.Group,i:Kind,s:number){
     if(!paper)fingers.loft(ink,[[y-.041,0,0,x*2,.071],[y,.011,.01,x*1.87,.033],[y+.023,.012,.009,x*1.83,.014]],5)
   }
   fingers.mount(wrist,'boneFingers')
-  shoulder.rotation.z=s*(paper?.14:.31)
+  if(!paper){
+    shoulder.position.y=.428
+    shoulder.scale.set(.79,.928,.81)
+    wrist.scale.setScalar(.76)
+  }
+  shoulder.rotation.z=s*(paper?.14:.19)
   elbow.rotation.x=paper?-.11:-.58
   return {shoulder,elbow,wrist,s}
 }
@@ -417,6 +425,11 @@ function rig(i:Kind) {
   hairAndCrown(head,i)
   robes(trunk,i)
   const limbs=sides.map(s=>arms(trunk,i,s))
+  if(i!==3){
+    trunk.scale.set(.89,.95,.87)
+    head.position.y=.727
+    head.scale.set(.91,.865,.92)
+  }
   // Bake the overhead falloff into each joint before posing or cloning it.
   root.updateMatrixWorld(true)
   const p=new T.Vector3()
@@ -440,8 +453,8 @@ export function paperDoll():T.Group {
   dollModel??=rig(3).root
   return dollModel.clone()
 }
-export function bride():T.Group {
-  return rig(0).root
+export function bride(i:Kind=0):T.Group {
+  return rig(i).root
 }
 
 function ash(scene:T.Scene){
@@ -513,14 +526,14 @@ export function createHaunts(scene:T.Scene):(time:number,girls:Girl[])=>void {
       const t=time-ghost.start
       const beat=i===1&&warn?Math.min(3,1+Math.floor(t/.8)):0
       const wave=check?0:sin(time*(run?16:2.4)+i)
-      trunk.position.y=1.074+(run?.031:.053)*wave+(block?.1:0)
+      trunk.position.y=1.024+(run?.017:.024)*wave+(block?.1:0)
       trunk.rotation.set(run?.393:warn&&i===0?.16:.039,run?.13*wave:0,run?.078*wave:.02*wave)
       head.rotation.x=-trunk.rotation.x+(warn?.13:run?-.021:.027)
       head.rotation.z=warn?(i===0?.64:.19*(beat-2)):run?.155+.094*sin(time*24):check?0:.079*wave
       head.rotation.y=warn||run||check?0:sin(time*1.14)*.21
       for(const {shoulder,elbow,wrist,s} of limbs){
         const lifted=check||(warn&&(s<0||beat===3))
-        shoulder.rotation.z=s*(block?1.28:lifted?.47:run?.38:.28+.065*wave)
+        shoulder.rotation.z=s*(block?1.28:lifted?.39:run?.29:.19+.043*wave)
         shoulder.rotation.x=run?-1.72+s*.19*wave:lifted?-1.49:warn?-.73:-.26+s*.13*wave
         elbow.rotation.x=run?-.37:lifted?-1.42:block?-.55:-.44
         wrist.rotation.x=run?.52+.22*wave:lifted?-.32:0
@@ -529,4 +542,3 @@ export function createHaunts(scene:T.Scene):(time:number,girls:Girl[])=>void {
     })
   }
 }
-

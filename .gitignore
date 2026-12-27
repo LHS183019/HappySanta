@@ -11,3 +11,4 @@ playwright-report/
 !.env.example
 ./ref
 ./*预览
+./*器.html

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>画面调节室 · Happy Santa</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eae3d3;background:#121616;font:14px system-ui,"Microsoft YaHei",sans-serif;display:grid;grid-template-columns:1fr 335px;height:100dvh;overflow:hidden;--br:#37403d;--gold:#f7c489;accent-color:var(--gold)}
+section{min-width:0;min-height:0;background:#080a0c;display:flex;flex-direction:column}header,footer,nav,.stack{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+header,footer{padding:13px 18px;background:#151918;border-bottom:1px solid var(--br)}
+footer{border-top:1px solid var(--br);border-bottom:none;color:#b7bdba;font-size:12px}
+button,select{min-height:35px;font:inherit;background:#232a28;color:#eae3d3;border:1px solid #43504c;padding:6px 11px;cursor:pointer;border-radius:5px}
+button:hover,button[aria-pressed=true]{background:#364440;border-color:#9db2aa}#export{background:var(--gold);color:#211c17;font-weight:bold}#box{flex:1;min-height:0;position:relative;overflow:hidden}
+canvas{position:absolute;width:100%;height:100%;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
+#box:after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 6vmin #0403076b;background:radial-gradient(ellipse,transparent 52%,#05030a57)}
+#divider{position:absolute;height:100%;top:0;width:1px;background:#ffedc4;pointer-events:none;z-index:1}
+#divider:before,#divider:after{font-size:12px;position:absolute;top:15px;padding:4px 9px;background:#080a0cbb;white-space:nowrap}#divider:before{content:'原始';right:12px}#divider:after{content:'调节后';left:12px}
+aside{background:#191e1d;min-height:0;border-left:1px solid var(--br);display:flex;flex-direction:column}
+h1{font-weight:600;font-size:20px;margin:0}small{display:block;font:11px Consolas;letter-spacing:.17em;color:var(--gold);margin-bottom:5px}
+.top{padding:20px 18px 13px;border-bottom:1px solid var(--br)}
+#preset{margin-top:14px;width:100%}#sliders{padding:0 18px 14px;flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:#626c69 transparent}
+h3{font-size:12px;letter-spacing:.13em;color:var(--gold);font-weight:500;border-bottom:1px solid var(--br);padding:0 0 8px;margin:18px 0 7px}
+.row{display:grid;align-items:center;grid-template-columns:95px 1fr 40px;font-size:13px;min-height:34px;gap:4px}
+input[type=range]{width:100%;min-width:20px;cursor:pointer;margin:0;height:22px}input[type=number]{font:13px Consolas;text-align:right;color:#ccd6d3;background:#111514;border:1px solid #323d39;border-radius:3px;padding:3px;width:100%;appearance:textfield}
+input::-webkit-inner-spin-button{appearance:none}nav{padding:14px 18px;border-top:1px solid var(--br)}
+nav button{flex:1;font-size:13px}#msg{width:100%;font-size:12px;color:#b3bcba;line-height:1.5}#clear{margin-left:auto}#compare{display:flex;align-items:center;gap:8px;margin-left:auto}#compare input{width:105px}
+@media(max-width:860px){body{grid-template-columns:1fr;grid-template-rows:50% 50%}.top{display:flex;align-items:center;justify-content:space-between;padding:7px 12px}small,#hint{display:none}h1{font-size:16px}#preset{margin:0;width:52%}header,footer,nav{padding:5px 8px;gap:4px}button,select{font-size:12px;padding:4px 7px}#sliders{padding:0 14px}}
+</style>
+<body>
+<section>
+<header><select id="shot" aria-label="选择镜头"><option>包装大厅</option><option>货架库</option><option>装车站</option><option>纸嫁夜 · 花轿堂</option><option>纸嫁夜 · 旧戏台</option><option>纸嫁夜 · 沉灯渡</option></select><button id="sheet">清单</button><button id="detail">放大清单</button><button id="actor">人物</button><button id="lit">手电</button><button id="stress">追逐</button><button id="freeze">定格</button></header>
+<div id="box"><canvas></canvas><div id="divider" hidden></div></div>
+<footer><span id="hint">拖动画面转头　·　滚轮调视角</span><label id="compare">原始对照<input id="cut" type="range" min="0" max="100" value="0"></label></footer>
+</section>
+<aside><div class="top"><h1><small>HAPPY SANTA / 02</small>画面调节室</h1><select id="preset" aria-label="风格预设"></select></div>
+<div id="sliders"></div>
+<nav><button id="load">导入</button><button id="clear">重置</button><button id="export">导出 JSON</button><input type="file" accept=".json" id="file" hidden><div id="msg">拖动滑杆即时预览，双击参数名称还原单项。</div></nav></aside>
+<script type="module" src="./src/style-lab.ts"></script></body></html>

@@ -128,8 +128,6 @@ body.steady *{animation:none!important;transition:none!important}
 
 #chapter{position:absolute;right:var(--right);top:var(--top);color:#ffe3b6;background:linear-gradient(90deg,#321414ec,#651b1bee);border:1px solid #b77952;box-shadow:inset 0 0 0 3px #25090999,0 4px 20px #0008;padding:0 18px;font:600 15px SimSun,serif;letter-spacing:.1em}
 #chapter:hover{background:#8a1a17}
-#overlay[data-mode=lost] #chapter{background:#120b0bed}
-#overlay[data-mode=list] #chapter{display:none}
 #gloom{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 18%,#00030b36 58%,#020407c9 99%);box-shadow:inset 0 0 12vh #060307a8}
 body.night{--ink:#ecd5ab;--amber:#e4c9a0;color:#ece1cd;background:#070708}
 .night #overlay{background:linear-gradient(90deg,#030505ac,transparent 69%),linear-gradient(0deg,#020405ce,transparent 42%)}
@@ -189,11 +187,6 @@ canvas{image-rendering:auto}
 #go{background:#211510db;box-shadow:inset 0 0 0 3px #241610,inset 0 0 0 4px #a78a5c80}
 #actions .options{flex-wrap:wrap;column-gap:3px;row-gap:0}
 #actions .options button{padding:0 8px;font-size:14px;min-height:44px}
-#overlay[data-mode=list] #actions{position:absolute;bottom:max(1vh,env(safe-area-inset-bottom));margin:0;left:50%;transform:translateX(-50%);display:flex;justify-content:center;align-items:center;width:90%;gap:18px}
-#overlay[data-mode=list] #actions #controls,#overlay[data-mode=list] .options button:not(#back){display:none}
-#overlay[data-mode=list] #actions .options{margin:0}
-#overlay[data-mode=list] #actions #go,#overlay[data-mode=list] #actions #back{background:none;border:none;box-shadow:none;min-height:44px;padding:0 9px;font:15px SimSun,serif;width:auto;color:#eedfc3;text-shadow:0 1px 7px #000}
-#overlay[data-mode=list] #go:before{display:none}
 #hud{background:none}
 body:not(.guided) #guide,body:not(.guided) #prompt,body:not(.guided) #toast,body:not(.guided) #cue,body:not(.guided) #list kbd,body:not(.guided) #count,body:not(.guided) #utilities kbd{display:none}
 body:not(.guided) #warning{background:none;top:8%;pointer-events:none}
@@ -233,4 +226,38 @@ body:not(.guided) #utilities #flash[aria-pressed=false]{opacity:.22}
  #overlay #actions .options button{padding:0 3px;font-size:11px;min-width:40px}
  #overlay #actions #controls{line-height:1.3;font-size:11px}
 }
+/* Ink, paper edges and the two stamp colours follow the held document. */
+body{--seal:#84271f;--print:#1b3f37;--slip:#e0ceab;--type:KaiTi,STKaiti,SimSun,serif}
+body.night{--seal:#661213;--print:#551f16;--slip:#d1ad84}
+#overlay,#hud,#audio-edit{font-family:var(--type)}
+#overlay #go,#overlay #chapter{border:0;box-shadow:none;font-family:var(--type);background:var(--stock),var(--slip);color:var(--print);clip-path:polygon(0 3%,95% 0,100% 19%,99.5% 97%,1% 100%)}
+#overlay #go{transform:rotate(-1deg);background:var(--stock),var(--seal);color:#ffe7be;outline:1px solid #d8a67b;outline-offset:-5px}
+#overlay #go:before{content:none}
+#overlay #go:hover,#overlay #chapter:hover{filter:brightness(1.16)}
+#overlay button:focus-visible{outline:2px dashed currentColor;outline-offset:-5px}
+#overlay #chapter{transform:rotate(1.5deg);font-weight:bold;border-left:6px solid var(--seal)}
+#overlay #controls,#overlay .options button,#overlay #fresh{font-family:var(--type);color:#ebdcc2;font-weight:normal;text-shadow:0 1px 4px #050404,1px 0 5px #080404}
+#controls kbd,#hud kbd{border:none;padding:0 2px;color:#eac39f;font:bold 1em Georgia,serif}
+#hud #list kbd{color:inherit;white-space:nowrap}
+#overlay #controls:empty{display:none}
+#list:disabled,#slats:not([hidden])~#hud #dot{visibility:hidden}
+#hud #dot.near{width:13px;height:13px;border:1px solid #f4e9cd;box-shadow:0 0 4px #080503}
+#hud #beats i{width:4px;height:13px;transform:rotate(14deg);background:#c8af8733}
+#hud #beats i.on{background:#ebd9b5}
+#hud #prompt,#hud #toast,#hud #warning{border:none;background:radial-gradient(ellipse,#0a0706cc,transparent 75%);color:#ecd9b7;font-weight:normal}
+#hud #use,#hud #touch-stick,#hud #compass{background:#11100d4a;color:#f2e3c6;border:1px dashed #e7d5b990;box-shadow:none}
+#audio-edit{background:var(--stock),linear-gradient(115deg,#251816,#110e0d);border:1px solid #ada487;outline:1px dashed #ac876688;outline-offset:-6px}
+#audio-edit h2{color:#ead6af;border-bottom:1px solid #ae8469;padding-bottom:10px}
 
+
+#overlay[data-mode=pause]:not([data-mode=lost]):not([data-mode=won]){justify-content:center;background:radial-gradient(ellipse,#100b09aa,#030204ee)}
+#overlay[data-mode=pause]:not([data-mode=lost]):not([data-mode=won]) #actions{align-self:center;margin:0;width:min(96vw,500px)}
+#overlay[data-mode=pause] #actions:before{content:"暂 停";font:26px var(--type);display:block;letter-spacing:.25em;margin:0 auto 2vh;color:#ebdcc2}
+body.checking #list{opacity:1}
+@media(max-height:450px){#overlay[data-mode=pause] #actions:before{display:none}}
+
+#overlay:not([data-mode=pause]) #grade-actions{display:none}
+#grade-actions{font:14px var(--type);color:#eedabd;margin:0 0 1vh}
+#grade-actions button:hover{text-decoration:underline}
+#grade-msg:not(:empty){display:block;margin-bottom:5px}
+@media(max-height:480px){#grade-actions button{min-height:30px}#overlay[data-mode=pause] #chapter{right:5px;top:5px;font-size:12px;min-height:32px}}

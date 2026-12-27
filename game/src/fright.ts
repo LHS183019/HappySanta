@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {bride,paperDoll} from './haunts'
-import {portraitSister} from './actors'
+import {impactTime,portraitSister} from './actors'
 import {Floor,type Hunt} from './hunt'
 import type {Box} from './factory'
 import type {Foley} from './foley'
@@ -23,7 +23,9 @@ export function fright(scene:T.Scene,camera:T.PerspectiveCamera,sound:Foley,nigh
     return doll
   }):[]
   const stalker=night?paperDoll():null
-  const nightmare=night?bride():portraitSister(0)
+  const portraits=([0,1,2] as const).map(i=>night?{root:bride(i),strike:null}:portraitSister(i))
+  let sister=0
+  let nightmare=portraits[0]
   if(ghost){scene.add(ghost);ghost.position.set(0,0,1.56);shadow(ghost)}
   if(stalker){scene.add(stalker);shadow(stalker)}
   const ambush=night?paperDoll():null
@@ -31,23 +33,21 @@ export function fright(scene:T.Scene,camera:T.PerspectiveCamera,sound:Foley,nigh
     camera.add(ambush);ambush.visible=false
     ambush.getObjectByName('head')!.rotation.z=.32
   }
-  if(nightmare){camera.add(nightmare);nightmare.visible=false}
-  let shown=true,black=0,shock=0,next=3.8,breath=0,beat=0,area=-1,delay=0,recoil=0
+  for(const {root} of portraits){camera.add(root);root.visible=false}
+  let shown=true,black=0,shock=0,breath=0,beat=0,area=-1,delay=0,recoil=0
   let dying=0,wasWatching=true
-  function reset(at:number){
-    area=-1;shown=at===0;black=shock=dying=delay=recoil=beat=breath=0;next=3.8
+  function reset(at:number,preview=false){
+    area=-1;shown=!preview&&at===0;black=shock=dying=delay=recoil=beat=breath=0
     wasWatching=true
     document.body.classList.remove('stalked','caught')
-    if(nightmare)nightmare.visible=false
+    nightmare.root.visible=false
     if(ambush)ambush.visible=false
     if(stalker)stalker.visible=false
     if(ghost)ghost.visible=shown
-    for(const a of attendants){a.visible=true;a.getObjectByName('head')!.rotation.set(0,0,0)}
+    for(const a of attendants){a.visible=!preview;a.getObjectByName('head')!.rotation.set(0,0,0)}
   }
-  function take(bit:number,t:number){
-    next=t+4
+  function take(bit:number,_t:number){
     if(bit===1||bit===16||bit===32){
-      sound.rasp(bit===1?-1:1)
       sound.hit(68,1.7,.27,0,false,25)
       black=.31
       if(night&&bit===1)recoil=.38
@@ -57,7 +57,10 @@ export function fright(scene:T.Scene,camera:T.PerspectiveCamera,sound:Foley,nigh
       sound.hit(282,.72,.15,.08,false,57)
     }
   }
-  function die(_t:number,still:boolean){
+  function die(reason:string,still:boolean){
+    nightmare.root.visible=false
+    sister=reason.startsWith('第三拍')?1:reason.startsWith('灰圈')?2:0
+    nightmare=portraits[sister]
     dying=still?0:.8
     document.body.classList.toggle('caught',dying>0)
     document.body.classList.remove('stalked')
@@ -70,14 +73,6 @@ export function fright(scene:T.Scene,camera:T.PerspectiveCamera,sound:Foley,nigh
       const d=Math.hypot(hunter.x-p.x,hunter.z-p.z)
       breath=t+.4+Math.min(.47,d*.038)
       sound.hit(82,.2,.125,0,false,38);sound.hit(72,.16,.085,.135,false,37)
-    }
-    if(t>next){
-      next=t+8+Math.sin(t)*2
-      if(!h.warning){
-        const side=Math.sin(t*1.27)>0?1:-1
-        sound.rasp(side)
-        for(const a of [0,.21,.79])sound.hit(night?316:158,.26,.072,a,false,96)
-      }
     }
     black=Math.max(0,black-dt);recoil=Math.max(0,recoil-dt)
     if(!night||!ghost||!stalker)return
@@ -151,21 +146,30 @@ export function fright(scene:T.Scene,camera:T.PerspectiveCamera,sound:Foley,nigh
       if(ambush.visible)ambush.position.set(-.056,-1.765,-.405-.56*Math.pow((shock-.23)/.45,3))
     }
     if(mode==='lost'){
-      dying=Math.max(0,dying-dt)
+      const prev=1-dying/.8
+      dying=still?0:Math.max(0,dying-dt)
       document.body.classList.toggle('caught',dying>0)
-      if(nightmare){
+      {
         // Separate portrait space so doors and props cannot obscure the face.
         camera.position.set(-90,5,0)
         camera.rotation.set(0,0,0)
-        nightmare.visible=true
+        const {root,strike}=nightmare
+        root.visible=true
         const k=dying/.8
-        const d=dying>0?.54+.62*k*k:.69
-        nightmare.position.set(dying===0&&camera.aspect>1.1?.27*camera.aspect*d:0,-1.765,-d)
-        const head=nightmare.getObjectByName('head')!
+        const t=1-k
+        const d=dying===0?.79:night?.65+.56*k*k:1+.32*k*k-.21*T.MathUtils.smoothstep(t,.9,1)
+        root.position.set(dying===0&&camera.aspect>1.1?.27*camera.aspect*d:0,-1.68,-d)
+        strike?.(t,true)
+        if(strike&&!still&&prev<impactTime&&t>=impactTime){
+          sound.hit(115,.19,.48,0,false,32)
+          sound.hit([1750,440,2450][sister],.21,.27,0,true)
+          if(sister===0)sound.hit(1490,.45,.14,0,false,1370)
+        }
+        const head=root.getObjectByName('head')!
         head.rotation.z=-.11+(still?0:k*.27)
-        head.rotation.y=dying>0?0:-.12
+        if(!strike||!dying)head.rotation.y=dying>0?0:-.12
       }
-    }else if(nightmare)nightmare.visible=false
+    }else nightmare.root.visible=false
     if(ghost?.visible&&!still)ghost.getObjectByName('head')!.rotation.z=.06+.38*Math.min(1,t/4)
     if(mode==='active'&&!still&&recoil>0)camera.rotation.z+=.047*Math.sin(recoil*18)
   }

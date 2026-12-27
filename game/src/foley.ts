@@ -12,13 +12,6 @@ export class Foley {
       this.noise=c.createBuffer(1,c.sampleRate,c.sampleRate)
       const data=this.noise.getChannelData(0)
       for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1
-      for(const f of [39,41.08,77.5]){
-        const o=c.createOscillator(), g=c.createGain()
-        o.frequency.value=f
-        g.gain.value=.021
-        o.connect(g).connect(this.bus)
-        o.start()
-      }
     }
     this.volume()
     void this.ctx?.resume()

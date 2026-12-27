@@ -1,3 +1,5 @@
+import {portals,suites,westEdge} from './plant.ts'
+import {within,wings} from './annex.ts'
 type Point = { x: number; z: number }
 type Box = Point & { w: number; d: number; kind: string }
 type Player = Point & { moving: boolean; running: boolean; hidden: boolean }
@@ -7,12 +9,13 @@ const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 const copy = (p: Point) => ({ x: p.x, z: p.z })
 const face = (g: Girl, p: Point) => { g.yaw = Math.atan2(p.x - g.x, p.z - g.z) }
 const girl = (x: number, z: number): Girl => ({ x, z, yaw: 0, visible: false, action: 'idle' })
+export const chaseSpeed=5.5
 const RADIUS = 3.2
 // A half-metre lattice covering both chapters. Each floor clips its own
 // boundary so a path can never leave the manor via the wider factory grid.
-const WIDTH = 241
-const SIZE = WIDTH * 69
-const point = (i: number) => ({ x: (i % WIDTH) / 2 - 20, z: Math.floor(i / WIDTH) / 2 - 17 })
+const WIDTH = (100-westEdge)*2+1
+const SIZE = WIDTH * 125
+const point = (i: number) => ({ x: (i % WIDTH) / 2 + westEdge, z: Math.floor(i / WIDTH) / 2 - 31 })
 const factoryMap = (boxes: Box[]) => boxes.some(b => b.kind === 'gate' && b.x === 20)
 
 // A segment clipped against an expanded box. Use zero margin for sight,
@@ -41,11 +44,11 @@ export class Floor {
 
   rebuild(boxes: Box[], stage: number) {
     const wide = factoryMap(boxes)
-    const left = wide ? -20 : -12, right = wide ? 100 : 60, depth = wide ? 17 : 10
-    this.walls = boxes.filter(b => b.kind !== 'gate' || stage < (b.x < 24 ? 1 : 2))
+    const left = wide ? westEdge : -12, right = wide ? 100 : 60
+    this.walls = boxes.filter(b => b.kind!=='opened' && (b.kind !== 'gate' || stage < (b.x < 24 ? 1 : 2)))
     for (let i = 0; i < SIZE; i++) {
       const p = point(i)
-      this.open[i] = +(p.x > left && p.x < right && Math.abs(p.z) < depth && this.clear(p, p, .32))
+      this.open[i] = +(p.x > left && p.x < right && within(p.x,p.z,!wide) && this.clear(p, p, .32))
     }
   }
 
@@ -54,7 +57,7 @@ export class Floor {
   }
 
   nearest(p: Point) {
-    const index = Math.round((p.z + 17) * 2) * WIDTH + Math.round((p.x + 20) * 2)
+    const index = Math.round((p.z + 31) * 2) * WIDTH + Math.round((p.x - westEdge) * 2)
     if (this.open[index]) return index
     let best = -1, gap = Infinity
     for (let i = 0; i < SIZE; i++) {
@@ -128,26 +131,33 @@ export class Floor {
   }
 }
 
-const manorPatrol = [
+export const manorPatrol = [
   [{ x: -8, z: -7 }, { x: 5, z: -7 }, { x: 8, z: 6 }, { x: -8, z: 5 }],
   [{ x: 16, z: 0 }, { x: 30, z: 0 }, { x: 29, z: -7 }, { x: 18, z: 7 }],
   [{ x: 39, z: 0 }, { x: 44, z: 6 }, { x: 55, z: 6 }, { x: 54, z: -6 }],
 ]
-const factoryPatrol = [
+export const factoryPatrol = [
   [{x:-14,z:-9}, {x:9,z:-11}, {x:16,z:3}, {x:0,z:9}, {x:-10,z:6}],
   [{x:25,z:0}, {x:32,z:-10}, {x:40,z:-7}, {x:40,z:6}, {x:26,z:9}],
   [{x:63,z:3}, {x:73,z:11}, {x:87,z:12}, {x:93,z:0}, {x:83,z:-9}],
 ]
 
+export const ghostStarts={
+  factory:[[-15,-8],[51,-1],[80,10],[80,-10]],
+  manor:[[-9,0],[32,-1],[48,6],[48,-6]]
+}
 export class Hunt {
   get beats(){
     if(this.count<=0)return 0
     return this.count>3.2?1:this.count>2.4?2:3
   }
   // The rack at x=30 masks a window at z=-2. Its inner edge is z=-1.4.
-  girls = [girl(-9, 0), girl(32, -1), girl(48, 6)]
+  girls:Girl[]
   warning = ''
   freeze = false
+  reaching=false
+  reach=0
+  giftTime=-1
   private floor = new Floor()
   private stage = -1
   private entered = 0
@@ -158,6 +168,8 @@ export class Hunt {
   private waypoint: Point | undefined
   private pathWait = 0
   private patrolIndex = 0
+  private previousDoor?:Box
+  private crossing:Point[]=[]
   private huntTime = 0
   private firstBell = 0
   private search = 0
@@ -182,10 +194,11 @@ export class Hunt {
     this.boxes = boxes
     this.wide = factoryMap(boxes)
     this.patrol = this.wide ? factoryPatrol : manorPatrol
-    if (this.wide) this.girls = [girl(-15, -8), girl(51, -1), girl(80, 10)]
+    this.girls=ghostStarts[this.wide?'factory':'manor'].slice(0,3).map(([x,z])=>girl(x,z))
   }
 
   private cancelSmoke() {
+    this.giftTime=-1
     this.smoke = 0
     this.girls[2].visible = false
     this.girls[2].action = 'idle'
@@ -194,13 +207,21 @@ export class Hunt {
 
   private resetThreats() {
     this.girls[0].action = this.girls[1].action = 'idle'
-    this.saw = this.freeze = false
+    this.saw = this.freeze = this.reaching = false
+    this.reach=0
     this.count = this.caughtHiding = this.release = this.search = 0
     this.quiet = 0
     this.waypoint = undefined
     this.cancelSmoke()
   }
 
+  doorNoise(p:Box){
+    this.crossing=[]
+    this.floor.rebuild(this.boxes,this.stage)
+    this.previousDoor=undefined
+    this.waypoint=undefined
+    if(this.girls[0].action==='walk'&&dist(this.girls[0],p)<17)this.target=p.kind==='door'?copy(this.girls[0]):p.d>p.w?{x:p.x-2.1,z:p.z}:{x:p.x,z:p.z+Math.sign(p.z)*2.1}
+  }
   private walk(to: Point, speed: number, dt: number) {
     const g = this.girls[0]
     this.pathWait -= dt
@@ -235,6 +256,7 @@ export class Hunt {
       return ''
     }
     if (sees) {
+      this.crossing=[]
       this.target = copy(p)
       this.search = 0
       if (!alert) {
@@ -246,16 +268,16 @@ export class Hunt {
     }
     if (g.action === 'warn') {
       face(g, this.target)
-      this.warning = '双铃 · 老三发现你了！绕过拐角再躲'
+      this.warning = '双铃 · Jane发现你了！绕过拐角再躲'
       this.huntTime -= dt
       if (this.huntTime <= 0) g.action = 'chase'
       return ''
     }
     if (g.action === 'chase') {
       this.warning = sees ? '快跑！切断视线再进柜' : '她追丢了 · 藏好'
-      const moving = this.walk(this.target, 5.5, dt)
+      const moving = this.walk(this.target, chaseSpeed, dt)
       if (!p.hidden && sees && dist(g, p) <= .85 && this.floor.clear(g, p)) {
-        return '老三追上了你。直跑甩不掉她，绕过障碍再藏起来。'
+        return 'Jane追上了你。直跑甩不掉她，绕过障碍再藏起来。'
       }
       if (!sees && (!moving || dist(g, this.target) < .55)) {
         g.action = 'idle'
@@ -277,6 +299,7 @@ export class Hunt {
     }
     const hearing = this.wide ? (p.running ? 7 : 2.5) : (p.running ? 10 : 4)
     if (this.quiet <= 0 && !p.hidden && ((press && d < 14) || (this.ear <= 0 && p.moving && d < hearing))) {
+      this.crossing=[]
       this.target = copy(p)
       this.ear = 1.8
       this.waypoint = undefined
@@ -284,7 +307,42 @@ export class Hunt {
     g.action = 'walk'
     if (dist(g, this.target) < .6 || !this.walk(this.target, this.wide ? 1.7 : 1.95, dt)) {
       const route = this.patrol[this.stage]
-      this.target = route[this.patrolIndex++ % route.length]
+      if(this.crossing.length){
+        this.target=this.crossing.shift()!
+        this.waypoint=undefined
+        return ''
+      }
+      const options=route.filter((v,i)=>i!==this.patrolIndex&&dist(g,v)>3)
+      const doors=this.boxes.filter(b=>b.kind==='opened'&&b!==this.previousDoor&&dist(g,b)<30&&dist(g,b)>3)
+      if(doors.length&&Math.random()<.47){
+        const door=doors[Math.floor(Math.random()*doors.length)]
+        this.target={x:door.x,z:door.z+Math.sign(door.z)*2}
+        if(this.wide){
+          const entry=portals.find(([x,z])=>x===door.x&&z===door.z)
+          if(entry){
+            const [first,...rest]=entry[3]
+            this.target=copy(suites[first])
+            this.crossing.push(...rest.map(i=>copy(suites[i])))
+            const exit=portals.find(o=>o!==entry&&o[3][0]===entry[3].at(-1))
+            if(exit&&this.boxes.some(b=>b.x===exit[0]&&b.z===exit[1]&&b.kind==='opened'))
+              this.crossing.push(exit[0]===-20?{x:exit[0]+1.1,z:exit[1]}:{x:exit[0],z:exit[1]-Math.sign(exit[1])*1.1})
+          }
+        }
+        const room=wings(!this.wide).find(r=>r.z===door.z&&(r.a===door.x||r.b===door.x))
+        if(room){
+          const other=room.a===door.x?room.b:room.a
+          const exit=doors.find(b=>b.z===room.z&&b.x===other)
+          // Investigate the blind side even with only one door open. If both
+          // are open, leave through the other and resume the hall patrol.
+          this.crossing.push({x:room.x,z:room.z+room.s*room.d*.69})
+          if(exit)this.crossing.push({x:exit.x,z:exit.z+room.s*1.6},{x:exit.x,z:exit.z-room.s*1.2})
+        }
+        this.previousDoor=door
+      }else{
+        this.previousDoor=undefined
+        this.target=options[Math.floor(Math.random()*options.length)]??route[0]
+      }
+      this.patrolIndex=route.indexOf(this.target)
       this.waypoint = undefined
     }
     return ''
@@ -299,10 +357,12 @@ export class Hunt {
     const g = this.girls[1]
     this.count -= dt
     if (this.count > 1.6) {
+      if(p.moving&&!p.hidden)this.reaching=true
       g.action = 'warn'
-      this.warning = '老二 · ' + (this.count > 3.2 ? '三' : this.count > 2.4 ? '二' : '一') + '  快松开移动！'
+      this.warning = '青蒸 · ' + (this.count > 3.2 ? '三' : this.count > 2.4 ? '二' : '一') + '  快松开移动！'
       return ''
     }
+    this.reaching=false
     if (!this.freeze && !this.onStripe(p)) this.count = 0
     if (this.count > 0) {
       this.freeze = true
@@ -339,7 +399,8 @@ export class Hunt {
     const g = this.girls[2]
     if (this.smoke <= 0) {
       if (this.chimneyWait > 0 || p.hidden || p.x < (this.wide ? 60 : 36)) return ''
-      g.z = this.side * (this.wide ? 10 : 6)
+      const mark=ghostStarts[this.wide?'factory':'manor'][this.side===1?2:3]
+      g.x=mark[0];g.z=mark[1]
       this.side *= -1
       if (!this.viable(p, mask)) { this.cancelSmoke(); return '' }
       this.smoke = 6
@@ -348,13 +409,14 @@ export class Hunt {
       face(g, p)
     }
     this.smoke -= dt
+    this.giftTime=6-this.smoke
     if (this.smoke <= 0 || (g.action === 'ash' && this.smoke <= 4 && !this.viable(p, mask))) {
       this.cancelSmoke()
       if (this.wide) this.quiet = 8
       return ''
     }
     if (this.smoke > 4) {
-      this.warning = '老大 · 烟囱落灰，换另一条路'
+      this.warning = '老周 · 烟囱落灰，换另一条路'
     } else {
       g.action = 'block'
       this.warning = '绕行 · 别进灰圈'
@@ -364,6 +426,8 @@ export class Hunt {
   }
 
   update(dt: number, p: Player, stage: number, mask: number): string {
+    if(p.hidden)this.reaching=false
+    this.reach=Math.max(0,Math.min(1,this.reach+(this.reaching?2.25:-3.4)*dt))
     const [hunter, inspector] = this.girls
     const door = (stage - .5) * (this.wide ? 40 : 24)
     const press = !!(mask & 16) && !(this.lastMask & 16)
@@ -378,13 +442,14 @@ export class Hunt {
         hunter.x = door - (this.wide ? 12 : 7)
         hunter.z = this.wide ? -9 : -6
       }
+      this.crossing=[]
       this.stage = stage
       this.floor.rebuild(this.boxes, stage)
       if (!hunter.visible) Object.assign(hunter, point(this.floor.nearest(hunter)))
       Object.assign(inspector, point(this.floor.nearest(inspector)))
       this.resetThreats()
       this.target = this.patrol[stage][0]
-      this.patrolIndex = 1
+      this.patrolIndex = 0
       this.safe = stage ? (this.wide ? 5 : 2) : 0
       this.chimneyWait = 0
       this.demo = stage < 2
@@ -420,7 +485,7 @@ export class Hunt {
     // First the bell behind the shelves, then the sound of approaching boots.
     if (this.wide && !stage && this.firstBell > 0) {
       this.firstBell -= dt
-      this.warning = '铃声响起 · 老三开始巡逻'
+      this.warning = '铃声响起 · Jane开始巡逻'
       return ''
     }
     this.quiet -= dt
@@ -435,7 +500,7 @@ export class Hunt {
     if (death || hunter.action === 'warn' || hunter.action === 'chase' || this.caughtHiding > 0) return death
     if (!stage && this.firstBell > 0) {
       this.firstBell -= dt
-      this.warning = '铃声响起 · 老三开始巡逻'
+      this.warning = '铃声响起 · Jane开始巡逻'
     }
     if (this.quiet > 0) return ''
     if (stage >= 1 && this.cooldown <= 0 && this.smoke <= 0 && this.onStripe(p)) {

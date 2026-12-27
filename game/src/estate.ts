@@ -1,3 +1,4 @@
+import {annex} from './annex.ts'
 import type { Box } from './factory'
 
 export const zones = ['花轿堂', '旧戏台', '沉灯渡']
@@ -23,10 +24,10 @@ for (const x of [-5, 5]) {
   prop('screen', x, -3.6, .55, 4)
 }
 
-// 旧戏台挡住老二的视线。两件戏服可任意顺序收集，绕到台后才能见到纸人。
+// 旧戏台挡住青蒸的视线。两件戏服可任意顺序收集，绕到台后才能见到纸人。
 prop('stage', 24, 0, 4, 5)
-const red = prop('desk', 20, -8.5, 2, 1)
-const white = prop('desk', 28, 8.5, 2, 1)
+const red = prop('desk', 29.3, -12.55, 2, 1)
+const white = prop('desk', 25.8, 12.05, 2, 1)
 const figures = prop('altar', 34, 0, 1.8, 2)
 prop('screen', 18, 4, .55, 4)
 prop('screen', 30, -4, .55, 4)
@@ -39,13 +40,14 @@ for (const x of [43, 53.5]) {
   prop('fence', x, 4, 2.7, 1.4)
   prop('crate', x, -4, 2, 2)
 }
-const contract = prop('desk', 48, 8.5, 2, 1)
+const contract = prop('desk', 48.8, 11.55, 2, 1)
 const cabinets = [
   [-3, -6], [6, 7], [-9, 1], [9, -3],
   [16, -5], [22, 5], [32, -5],
   [38, -6], [55, 6], [51, -8],
 ].map(([x, z]) => prop('locker', x, z, 1.4, 1.1))
 
+export const sideDoors=annex(boxes,true)
 export const items = [
   { box: shoes, bit: 1, label: '取走绣花鞋', zone: 0 },
   { box: palanquin, bit: 2, label: '将绣花鞋放进花轿', zone: 0 },
@@ -71,6 +73,6 @@ export const notes: Record<number, string> = {
   4: '红衣袖口缝着戏单。三姐妹轮着演新娘，今晚该轮到谁了？',
   8: '白衣里藏着一封信。「小妹，咱们明明都上了船，怎么还在台上？」',
   16: '纸人齐声叫出你的名字。渡口开了，纸灰落在哪边，就绕另一边走。',
-  32: '水闸升起，船底传来叩门声。「烧了池边的婚书，我们才能下船。」',
+  32: '水闸升起，船底传来叩门声。「烧了白事铺的婚书，我们才能下船。」',
   64: '火苗舔过你的名字。三双湿脚印从船边一直延伸到岸上。',
 }

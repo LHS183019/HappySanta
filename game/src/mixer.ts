@@ -3,13 +3,21 @@ import type { Hunt } from './hunt'
 
 const files=import.meta.glob<string>('../audio/*.{mp3,wav}',{eager:true,query:'?inline',import:'default'})
 const slots = {
-  score:['环境配乐',.18],laugh:['老三 · 笑声',.92],hum:['老大 · 哼唱',.44],
-  three:['老二 · 三',1],two:['老二 · 二',1],one:['老二 · 一',1],freeze:['老二 · 木头人',1],
-  paper:['清单纸响',.29],hinge:['衣柜',.51],press:['机械碰撞',.44]
+  score:['环境配乐',.18],laugh:['Jane · 笑声',.92],hum:['老周 · 哼唱',.44],
+  three:['青蒸 · 三',1],two:['青蒸 · 二',1],one:['青蒸 · 一',1],freeze:['青蒸 · 木头人',1],
+  giggle:['青蒸探头',.7],lid:['老周开盒',.58],
+  walk:['自己的脚步',.32],boot:['Jane 长靴',.69],heel:['青蒸鞋跟',.52],drag:['老周拖步',.6],
+  hinge:['进柜',.51],leave:['出柜',.5],door:['推门',.5],gate:['闸门开启',.48],
+  paper:['展开清单',.29],fold:['收起清单',.39],light:['手电开关',.36],
+  star:['拿星灯',.41],tree:['点亮圣诞树',.44],
+  name:['拿姓名联',.53],address:['拿住址联',.54],
+  press:['压印礼签',.44],lever:['拉下放行闸',.49],
+  cut:['剪存根',.4],boat:['乘雪橇',.4],
+  blade:['拔剑',.5],egg:['投掷奶蛋',.45],slam:['重击',.55],roar:['奶娃大笑',1]
 } as const
 type Slot=keyof typeof slots
 const keys=Object.keys(slots) as Slot[]
-const url=(id:Slot)=>files['../audio/'+id+(['three','two','one','freeze','laugh'].includes(id)?'.wav':'.mp3')]
+const url=(id:Slot)=>files['../audio/'+id+(['score','hum','paper','hinge','press'].includes(id)?'.mp3':'.wav')]
 const builtIn=(id:Slot)=>{
   const raw=atob(url(id).split(',')[1])
   return Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer
@@ -86,7 +94,8 @@ export function mixer(audio:Foley,night:boolean){
     g.connect(wall).connect(low).connect(tail).connect(audio.bus)
     s.start()
   }
-  function reset(){previous='';lastBeat=laughAfter=humAfter=0;oldFreeze=oldAsh=false}
+  let peek=false,opened=false
+  function reset(){peek=opened=false;previous='';lastBeat=laughAfter=humAfter=0;oldFreeze=oldAsh=false}
   function step(clock:number,p:{x:number,z:number,hidden:boolean},yaw:number,h:Hunt){
     const [a,b,c]=h.girls
     const gap=(g:typeof a)=>Math.hypot(g.x-p.x,g.z-p.z)
@@ -98,7 +107,13 @@ export function mixer(audio:Foley,night:boolean){
         laughAfter=clock+(alert?3.1:8.9)
       }
     }
+    if(h.reaching&&!peek&&!night)play('giggle',.31,.92,1.06)
+    peek=h.reaching
+    if(h.giftTime<0)opened=false
+    if(h.giftTime>=.64&&!opened){play('lid',side(c),.92);opened=true}
+    if(!oldAsh&&c.visible)play('drag',side(c))
     if(h.beats&&h.beats!==lastBeat){
+      play('heel',side(b),.78)
       play((['three','two','one'] as const)[h.beats-1],side(b)*.7,1.08,.96)
     }
     if(h.freeze&&!oldFreeze)play('freeze',side(b)*.7,1.05,.89)
@@ -132,17 +147,24 @@ export function mixer(audio:Foley,night:boolean){
   const rows=dialog.querySelector('#tracks')!
   function refresh(){
     rows.replaceChildren()
+    const sections:Partial<Record<Slot,string>>={score:'配乐与人声',walk:'脚步',hinge:'柜子和门',paper:'随身物品',star:'任务道具',blade:'终战'}
     for(const id of keys){
+      if(sections[id]){
+        const title=document.createElement('h3')
+        title.textContent=sections[id]!
+        rows.append(title)
+      }
       const row=document.createElement('div'),listen=document.createElement('button'),load=document.createElement('button'),undo=document.createElement('button')
       const input=document.createElement('input'),file=local.get(id)
-      row.dataset.track=id;listen.textContent='▷  '+slots[id][0]
+      row.dataset.track=id;const names:Partial<Record<Slot,string>>={boot:'新娘脚步',heel:'戏伶脚步',drag:'纸娘脚步',star:'拿绣花鞋',tree:'送入花轿',name:'拿红戏服',address:'拿白戏服',press:'纸人换装',cut:'烧婚书',boat:'登船',lid:'纸钱落地'}
+      listen.textContent=(night&&names[id])||slots[id][0]
       load.textContent=file?.name||'替换';undo.textContent='还原';undo.disabled=!file
       load.title=file?.name||'选择本地音频';input.type='file';input.hidden=true;input.accept='audio/*'
       listen.onclick=async()=>{
         if(!demo.paused&&demo.dataset.track===id){stop();return}
         stop();demo.dataset.track=id
         demo.src=file?(objectURL=URL.createObjectURL(new Blob([file.bytes]))):url(id)
-        demo.volume=.48;note.textContent='试听 · '+slots[id][0]
+        demo.volume=.48;note.textContent='正在试听 '+listen.textContent
         try{await demo.play()}catch{note.textContent='此浏览器无法播放该文件。'}
       }
       async function change(val?:RecordFile){

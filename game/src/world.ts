@@ -13,7 +13,7 @@ function texture(width: number, height: number, paint: (g: CanvasRenderingContex
   paint(canvas.getContext('2d')!)
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
-  map.magFilter = THREE.NearestFilter
+  map.magFilter = THREE.LinearFilter
   return map
 }
 
@@ -389,6 +389,7 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
 
 
   for(const {x,z,w,d,kind} of boxes) {
+    if(kind==='scenery'||kind==='door'||kind==='opened')continue
     const zone=Math.max(0,Math.min(2,Math.round(x/roomWidth)))
     root=rooms[zone]
     const wide=w>d,length=Math.max(w,d)
@@ -480,16 +481,16 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
           block(X,.225+k*.232,z,.382*w/cols,.031,d+.085,0x977143)
         }
       }
-      const target=(zone===0&&x===0)||(zone===1&&Math.abs(z)===14)||(zone===2&&x===80)
+      const target=(zone===0&&x===0)||Math.abs(z)>17
       if(target || zone===0){
-        const tx=x-.36*w
+        const tx=x-Math.max(0,w*.5-Math.min(.66,w*.23))
         part(rod,solid,iron,tx,1.3,z,.031,.6,.031)
         part(roller,solid,iron,tx,1.04,z,.163,.069,.163)
         part(deskShade,solid,red,tx,1.484,z,1,1,1)
         bead(tx,1.483,z,.079,target?0xffcb73:0x6d6260,target?lit:solid)
         if(target){
-          halo.add(tx,1.41,z,0xffbe66,1.37)
-          part(plane,spill,0xffc174,tx,1.009,z,1.51,.93,1,-PI/2)
+          halo.add(tx,1.41,z,0xffbe66,.81)
+          part(plane,spill,0xffc174,tx,1.009,z,Math.min(1.26,w*.43),Math.min(.91,d*.92),1,-PI/2)
         }
       }
       if(target&&zone===1){

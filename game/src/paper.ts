@@ -1,11 +1,11 @@
 import * as T from 'three'
-import { flags, jobs as factoryJobs, notes as factoryNotes } from './factory'
-import { jobs as manorJobs, notes as manorNotes } from './estate'
+import { flags, jobs as factoryJobs } from './factory'
+import { jobs as manorJobs } from './estate'
 
 type Pen=CanvasRenderingContext2D
 const W=1000,H=1260,ratio=W/H, tau=2*Math.PI
 const {sin,cos,abs}=Math
-const pen='#292521',green='#17483e',pencil='#404b50',red='#9a2923'
+const pen='#292521',green='#14432e',pencil='#403126',red='#9a2923'
 const roman='Georgia,"Times New Roman","Songti SC",SimSun,serif'
 const sans='"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif'
 const script='"Kaiti SC",KaiTi,"STKaiti",'+sans
@@ -17,6 +17,7 @@ function surface(w:number,h:number){
   const texture=new T.CanvasTexture(page)
   texture.colorSpace=T.SRGBColorSpace
   texture.anisotropy=4
+  if(w===W)texture.minFilter=T.LinearMipmapLinearFilter
   return {c,texture}
 }
 
@@ -102,12 +103,12 @@ function stamp(c:Pen,x:number,y:number,night:boolean,complete:boolean){
   c.restore()
 }
 
-function heading(c:Pen,night:boolean,back:boolean,complete:boolean){
+function heading(c:Pen,night:boolean,complete:boolean){
   stamp(c,850,158,night,complete)
   const accent=night?red:green
   write(c,night?'沉 灯 渡   /   送 亲 簿':'NORTH POLE    /    № 1225',84,107,31,accent,roman,540)
-  write(c,back?(night?'遗落的纸条':'清单背面的字'):(night?'纸嫁夜 · 迎亲单':'Good Kids TODOs'),
-    78,205,79,accent,roman,602,night||back?'bold':'italic bold')
+  write(c,night?'纸嫁夜 · 迎亲单':'Good Kids',
+    78,205,79,accent,roman,602,night?'bold':'italic bold')
   line(c,'M80 251H920 M80 259H920',accent,3)
 }
 
@@ -122,105 +123,105 @@ function sketch(c:Pen,night:boolean) {
   c.restore()
 }
 
+// Loose strokes laid down separately from the two-colour press run.
+function handwrite(c:Pen,text:string,x:number,y:number,size:number,width:number,ink=pen){
+  c.save()
+  c.font='600 '+size+'px '+script
+  c.fillStyle=ink
+  c.translate(x,y)
+  c.scale(Math.min(1,width/(c.measureText(text).width+7)),1)
+  c.transform(1,-.013,-.085,1,0,0)
+  let cursor=0
+  for(const ch of text){
+    const t=ch.charCodeAt(0)+y
+    c.save()
+    c.translate(cursor,sin(t)*3+cos(t*.41)*2)
+    c.rotate(.057*sin(t*2.33))
+    c.globalAlpha=.86+.12*cos(t)
+    c.fillText(ch,0,0)
+    c.restore()
+    cursor+=c.measureText(ch).width+sin(t*.9)*2
+  }
+  c.restore()
+}
 function front(c:Pen,night:boolean,mask:number){
   const jobs=night?manorJobs:factoryJobs
-  const regions=night?['花轿堂','旧戏台','沉灯渡']:['包装厅','货架库','装车站']
+  const regions=night?['轿堂','戏台','渡口']:['大厅','货库','车站']
   const accent=night?red:green
-  for(let zone=0;zone<3;zone++){
-    const y=285+zone*193
-    c.fillStyle=night?'#9a292311':'#17483e12';c.fillRect(76,y,84,167)
-    c.textAlign='center'
-    write(c,(night?'壹贰叁':'ABC')[zone],118,y+82,57,accent,roman)
-    write(c,regions[zone],118,y+132,24,accent,sans,79)
-    c.textAlign='left'
-    for(let j=0;j<2;j++){
-      const i=zone*2+j,f=flags[i],checked=(mask&f)===f
-      const top=y+24+j*91
-      c.strokeStyle=accent;c.lineWidth=4;c.strokeRect(203,top,43,43)
-      if(checked){
-        c.save();c.translate(202,top)
-        line(c,'M-4 12 Q10 21 17 42 Q37 1 62 -14',red,9)
-        c.restore()
-      }
-      write(c,jobs[i],284,top+42,51,checked?'#605647':pen,sans,i===2?500:628)
-      if(checked){
-        const w=Math.min(c.measureText(jobs[i]).width,620)
-        line(c,'M280 '+(top+25)+'l'+w+' -12',red,4)
-      }
-      if(i===2){
-        const n=Number(!!(mask&4))+Number(!!(mask&8))
-        write(c,n+' / 2',810,top+39,42,red,roman,107)
-      }
-      c.setLineDash([3,8])
-      line(c,'M182 '+(top+65)+'h736','#766b576e',2)
-      c.setLineDash([])
-    }
+  c.save()
+  c.globalCompositeOperation='multiply'
+  c.globalAlpha=.77
+  // A faint second impression and missing ink keep the rules off the pixel grid.
+  function rule(x:number,y:number,X:number,Y:number,w=3){
+    const path='M'+x+' '+y+'Q'+((x+X)/2+2*sin(y))+' '+((y+Y)/2+2*cos(x))+' '+X+' '+Y
+    line(c,path,accent,w)
+    c.save();c.translate(1.5,.9);c.globalAlpha=.24;line(c,path,accent,3);c.restore()
+  }
+  for(const x of [52,180,818,951])rule(x,279,x-1,848,x===52||x===951?5:3)
+  rule(52,279,951,279,4)
+  for(let i=0;i<=6;i++)rule(52,332+86*i,951,332+86*i,i%2?2:4)
+  c.textAlign='center'
+  for(const [x,s] of [[115,'区域'],[498,night?'迎 亲 事 项':'派 送 明 细'],[881,'核对']] as const)
+    write(c,s,x,317,33,accent,roman,122+(x===498?240:0))
+  for(let i=0;i<6;i++){
+    const y=397+86*i
+    write(c,regions[i>>1],115,y-5,32,accent,roman,106)
+  }
+  c.textAlign='left'
+  c.restore()
+  for(let i=0;i<6;i++){
+    const y=397+i*86,checked=(mask&flags[i])===flags[i]
+    handwrite(c,jobs[i],203,y,55,595,checked?'#665244':pen)
+    if(checked){
+      line(c,'M195 '+(y-18)+'q260 -11 574 -9',red,4)
+      c.save();c.translate(852,y-33)
+      line(c,'M-3 9 Q11 15 21 32 Q44 -8 74 -28',red,9)
+      c.restore()
+    }else if(i===2)handwrite(c,(Number(!!(mask&4))+Number(!!(mask&8)))+'/2',843,y,46,92,red)
   }
   const clue=mask&32?(night?'沿池边回渡口，找乌篷船':'循灯回装车口，找雪橇'):
     mask&16?(night?'绕过水池，拉起尽头的闸':'绕开货箱，闸在车站尽头'):
     (mask&12)===12?(night?'绕到戏台后给纸人换衣':'两联齐了，去库房尽头压签'):
-    mask&2?(night?mask&4?'还差白戏服，找戏台另一侧':mask&8?'还差红戏服，找戏台另一侧':'两件戏服分放在戏台两侧':
-      mask&4?'还差住址联，找另一头的桌子':mask&8?'还差姓名联，找另一头的桌子':'两联分放在库房两边的长桌上'):
+    mask&2?(night?mask&4?'白戏服在缝衣房':mask&8?'红戏服在梳头间':'推开梳头间和缝衣房的门':
+      mask&4?'住址联在打单室':mask&8?'姓名联在退信处':'推开退信处和打单室的门'):
     mask&1?(night?'把鞋送回花轿':'带着星灯回到树下'):
     (night?'绕过花轿，去后面的桌边':'绕过圣诞树，去后面的备件台')
   c.save();c.translate(169,938);c.rotate(-.023)
-  write(c,clue,0,0,41,pencil,script,735)
+  handwrite(c,clue,0,0,42,730,pencil)
   line(c,'M1 13Q218 6 504 12',pencil,2)
   c.restore()
   sketch(c,night)
   const warnings=['听到笑声，绕过拐角再藏柜','倒数到一，停步等铃响','听到哼声，换一条路']
   warnings.forEach((s,j)=>{
     write(c,String(j+1),168,1027+j*56,30,red,roman)
-    write(c,s,211,1027+j*56,37,pen,script,467)
+    handwrite(c,s,211,1027+j*56,39,490)
   })
   c.textAlign='right'
   write(c,night?(mask&64?'婚书已焚':'吉 时 已 到'):(mask&64?'存根已剪':'好孩子请签收'),922,1193,29,red,roman,276)
   c.textAlign='left'
 }
 
-function back(c:Pen,night:boolean,mask:number){
-  const notes=night?manorNotes:factoryNotes
-  const found=Object.keys(notes).map(Number).filter(f=>mask&f)
-  if(!found.length){
-    write(c,night?'轿帘后面夹了一张纸。':'纸上只有一行铅笔字。',99,370,51,pen,script,790)
-    write(c,night?'别让她看见你进衣柜。':'绕过大厅的树，去后面的备件台。',99,458,48,pencil,script,795)
-    write(c,'找到的线索会记在这里。',104,594,39,pencil,sans,760)
-    sketch(c,night)
-  }
-  const spacing=Math.min(162,888/Math.max(found.length,1))
-  for(let j=0;j<found.length;j++){
-    const y=321+j*spacing
-    const note=notes[found[j]]
-    write(c,'0'+(j+1),109,y,35,red,roman,48)
-    const lines:string[]=[]
-    let row=''
-    for(const ch of note){
-      if(row.length>=17&&!/^[！」。？、，]/.test(ch)){lines.push(row);row=''}
-      row+=ch
-    }
-    lines.push(row)
-    lines.forEach((text,i)=>write(c,text,183,y+i*51,42,pen,script,724))
-    line(c,'M97 '+(y+75)+'h808','#61472e50',2)
-  }
-  write(c,(night?'夜渡拾遗':'夜班拾遗')+'    '+found.length+' / '+Object.keys(notes).length,635,1190,32,red,roman,274)
-}
-
-function paint(c:Pen,night:boolean,isBack:boolean,mask:number){
+function paint(c:Pen,night:boolean,mask:number,receipt:HTMLImageElement){
   c.save()
-  stock(c,night)
-  heading(c,night,isBack,!!(mask&128))
-  if(isBack)back(c,night,mask)
-  else front(c,night,mask)
+  if(receipt.complete&&receipt.naturalWidth){
+    if(!night)c.drawImage(receipt,0,0,W,H)
+    else{
+      const y=receipt.naturalHeight*.216
+      c.drawImage(receipt,0,y,receipt.naturalWidth,receipt.naturalHeight-y,0,0,W,H)
+      heading(c,night,!!(mask&128))
+    }
+  }else{stock(c,night);heading(c,night,!!(mask&128))}
+  front(c,night,mask)
   // Creases match the bent vertices below, including the central spine.
   for(const y of [H/3,2*H/3]){
     const g=c.createLinearGradient(0,y-29,0,y+34)
     g.addColorStop(0,'#4b341100');g.addColorStop(.43,'#4b341113');g.addColorStop(.5,'#4b34112b')
-    g.addColorStop(.53,'#fffcecca');g.addColorStop(1,'#fffcec00')
+    g.addColorStop(.53,'#fffcec36');g.addColorStop(1,'#fffcec00')
     c.fillStyle=g;c.fillRect(0,y-29,W,63)
   }
   const fold=c.createLinearGradient(455,0,543,0)
   fold.addColorStop(0,'#40281200');fold.addColorStop(.49,'#40281224')
-  fold.addColorStop(.51,'#fffdf6a1');fold.addColorStop(1,'#fffdf600')
+  fold.addColorStop(.51,'#fffdf634');fold.addColorStop(1,'#fffdf600')
   c.fillStyle=fold;c.fillRect(455,0,88,H)
   const contact=c.createRadialGradient(39,956,10,39,956,177)
   contact.addColorStop(0,'#28160bcc');contact.addColorStop(1,'#28160b00')
@@ -228,22 +229,23 @@ function paint(c:Pen,night:boolean,isBack:boolean,mask:number){
   c.restore()
 }
 
-// A single sheet with reversed UVs on the back. The curled corners and two
-// cross folds have real depth when the page turns.
-function sheet(reverse:boolean,texture:T.CanvasTexture){
+// Radius is in paper coordinates. UVs stay inside the printed bleed.
+function sheet(texture:T.CanvasTexture){
   const pos:number[]=[],uv:number[]=[],colors:number[]=[],idx:number[]=[]
-  const cols=36, rows=45
-  for(let j=0;j<=rows;j++)for(let k=0;k<=cols;k++){
-    const u=k/cols,v=j/rows
-    const x=u-.5,y=v-.5,corner=Math.max(0,x+y-.911)
-    const edge=k===0||k===cols, top=j===0||j===rows
-    const z=.075*x*x-.015*abs(x)-.005*abs(sin(v*3*Math.PI))
-      +.008*sin(6*x+2*y)+.034*sin(y*3.2)*x+.44*corner
-    pos.push(x*ratio+(edge?.0011*sin(j*42):0)-corner*.26,
-      y+(top?.0014*sin(k*31):0)-corner*.4,z)
-    uv.push(reverse?1-u:u,v)
-    const b=.985-.1*Math.max(0,-x)-.06*abs(y)-3.1*corner
-    colors.push(b,b,b)
+  const steps=(n:number)=>[0,.003,.008,.016,...Array.from({length:n-1},(_,j)=>(j+1)/n),.984,.992,.997,1]
+  const us=steps(20),vs=steps(24),cols=us.length-1
+  for(let j=0;j<vs.length;j++)for(let k=0;k<=cols;k++){
+    const u=us[k],v=vs[j],x=(u-.5)*ratio,y=v-.5
+    const a=Math.max(0,abs(x)-ratio*.5+.018),b=Math.max(0,abs(y)-.5+.018)
+    const r=Math.hypot(a,b),cut=r>.018?1-.018/r:0
+    const px=x-Math.sign(x)*cut*a,py=y-Math.sign(y)*cut*b
+    const curl=Math.max(0,px+py-.77)
+    const z=.114*px*px-.019*abs(px)-.008*abs(sin(v*3*Math.PI))
+      +.009*sin(6*px+2*py)+.048*sin(py*3.2)*px+.17*curl
+    pos.push(px,py,z)
+    uv.push(.5+px/ratio*.985,.5+py*.987)
+    const tone=.98-.16*Math.max(0,-x)-.09*abs(y)-1.2*curl
+    colors.push(tone,tone,tone)
     if(j&&k){
       const p=j*(cols+1)+k
       idx.push(p-cols-2,p-cols-1,p,p,p-1,p-cols-2)
@@ -254,9 +256,10 @@ function sheet(reverse:boolean,texture:T.CanvasTexture){
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   g.setIndex(idx)
-  const m=new T.MeshBasicMaterial({map:texture,vertexColors:true,side:reverse?T.BackSide:T.FrontSide,toneMapped:false})
+  g.computeVertexNormals()
+  const m=new T.MeshLambertMaterial({map:texture,vertexColors:true})
   const page=new T.Mesh(g,m)
-  page.name=reverse?'fieldNotes':'taskSheet'
+  page.name='taskSheet'
   return page
 }
 
@@ -287,7 +290,7 @@ function glove(night:boolean) {
   // Build one continuous tube per finger so the grip rounds the left edge.
   function tube(name:string,mat:T.Material,path:Stitch[],depth=1,wales=0) {
     const pos:number[]=[],uv:number[]=[],idx:number[]=[]
-    const n=wales?48:16
+    const n=wales?24:10
     let v=0
     const circumference=Math.max(...path.map(p=>p[3]))*tau
     path.forEach(([x,y,z,r],k)=>{
@@ -334,56 +337,50 @@ function glove(night:boolean) {
   return hand
 }
 
-export function heldPaper(night:boolean) {
+export function heldPaper(night:boolean,receipt:HTMLImageElement) {
   const scene=new T.Scene()
   const camera=new T.OrthographicCamera(-1,1,.5,-.5,.05,8)
   camera.position.z=3
   const root=new T.Group(),page=new T.Group()
   const hand=glove(night)
-  const a=surface(W,H),b=surface(W,H)
-  page.add(sheet(false,a.texture),sheet(true,b.texture))
+  const a=surface(W,H)
+  page.add(sheet(a.texture))
   root.add(page,hand)
   const light=new T.DirectionalLight(0xffeed7,2.5)
-  light.position.set(.64,1.12,1.8)
-  scene.add(root,light,new T.HemisphereLight(0xfff4de,0xbca399,1.29))
-  let printed=-1,previousAspect=0
-  function draw(renderer:T.WebGLRenderer,aspect:number,lift:number,menu:boolean,flip:number,
-    mask:number,time:number,still:boolean) {
+  light.position.set(.86,1.1,1.85)
+  const sky=new T.HemisphereLight(night?0xa4c5cd:0xcbd2ec,0x8c6653,1.4)
+  scene.add(root,light,sky)
+  let printed=-1,previousAspect=0,sourceWidth=0
+  function draw(renderer:T.WebGLRenderer,aspect:number,lift:number,detail:boolean,
+    mask:number,time:number,still:boolean,lit:boolean,stride:number) {
     if(lift<=0||aspect<=0)return
-    if(printed!==mask){
-      paint(a.c,night,false,mask);paint(b.c,night,true,mask)
-      a.texture.needsUpdate=b.texture.needsUpdate=true
+    if(printed!==mask||sourceWidth!==receipt.naturalWidth){
+      sourceWidth=receipt.naturalWidth
+      paint(a.c,night,mask,receipt)
+      a.texture.needsUpdate=true
       printed=mask
     }
     if(aspect!==previousAspect){
       camera.left=-aspect/2;camera.right=aspect/2;camera.updateProjectionMatrix()
       previousAspect=aspect
     }
-    const wide=menu&&aspect>1.1
-    const x=wide ? .30 : menu ? .5 : .48
-    const y=wide ? .48 : menu ? .31 : .46
-    // Reserve the projected margin swept by the corners, including slant.
-    const size=Math.min(wide ? .80 : menu ? .526 : .772,
-      (wide ? .48 : .88)*aspect/(ratio+.071))
-    const rise=T.MathUtils.clamp(lift,0,1),rest=1-rise
-    const angle=T.MathUtils.clamp(flip,0,1)*Math.PI
-    const reach=sin(angle),breath=still ? 0 : sin(time*1.71)
+    const wide=aspect>1.1,portrait=aspect<.86
+    const size=detail?Math.min(.913,aspect*.93/(ratio+.085)):
+      Math.min(1.15*(wide?.515:.478),aspect*(portrait?.88:.575)/(ratio+.085))
+    const x=detail?.51:.061+size*.47/aspect
+    const y=detail?.5:(portrait?.755:.954)-size*.532
+    const rest=1-T.MathUtils.clamp(lift,0,1)
+    const breath=still?0:sin(time*1.71)
+    const bob=still||!stride?0:sin(stride*4)
+    light.intensity=(lit?1.94:.78)+breath*.035+bob*.07
+    sky.intensity=lit?1.42:1.05
     root.scale.setScalar(size)
-    root.position.set((x-.5)*aspect-.18*rest*size,.5-y-1.42*rest+.002*breath,0)
-    root.rotation.set(-.052-.51*rest,.032+.29*rest,.044+.004*breath+.178*rest)
-    page.rotation.y=angle
-    // Rotate the sheet, loosen at the narrow midpoint, regrip the new edge.
-    hand.position.set(-ratio*.5*abs(cos(angle))-.025*reach,-.285-.066*reach-.06*rest,
-      ratio*.5*reach-.012)
-    hand.rotation.set(-.16*rest,-.21*reach,.06+.17*rest-.24*reach)
-    const oldClear=renderer.autoClear
-    try{
-      renderer.autoClear=false
-      renderer.clearDepth()
-      renderer.render(scene,camera)
-    }finally{
-      renderer.autoClear=oldClear
-    }
+    root.position.set((x-.5)*aspect-.16*rest*size,.5-y-(.72)*rest+.002*breath+.004*bob,0)
+    root.rotation.set((detail?-.05:-.145)-.44*rest+.015*bob,detail?.04:-.16+.13*rest,
+      (detail?.043:.085)+.006*breath+.11*rest+.006*bob)
+    hand.position.set(-ratio*.5,-.285-.06*rest,-.012)
+    hand.rotation.set(-.16*rest,0,.06+.16*rest)
+    renderer.render(scene,camera)
   }
   return {draw}
 }

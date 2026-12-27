@@ -1,4 +1,10 @@
 import './styles.css'
+import './title.css'
+import './battle.css'
+import './search.css'
+import {keepsakes} from './keepsakes'
+import {finalBattle} from './finale'
+import type {Action} from './duel'
 import * as T from 'three'
 import { distance, flags, open, ready } from './factory'
 import * as factory from './factory'
@@ -8,12 +14,16 @@ import { createHaunts } from './haunts'
 import { rites } from './rites'
 import { fright } from './fright'
 import { createActors } from './actors'
+import {sideRooms} from './side-rooms'
 import { createWorld } from './world'
-import { Hunt, Floor, blocked } from './hunt'
+import { Hunt, Floor, blocked, chaseSpeed } from './hunt'
 import { Foley } from './foley'
+import {wings} from './annex'
 import { parcels } from './parcels'
 import { inspectionLight } from './lantern'
+import tickURL from './holiday.webp?inline'
 import { paperFibre } from './printworks'
+import {defaults,original,preset,parseGrade,savedGrade,encodeGrade} from './grade'
 import { tape } from './tape'
 import { mixer } from './mixer'
 import { heldPaper } from './paper'
@@ -21,17 +31,15 @@ import { heldPaper } from './paper'
 const el=(id:string)=>document.getElementById(id)!
 const canvas=el('game-canvas') as HTMLCanvasElement
 const night=location.hash==='#manor'||(location.hash!=='#factory'&&document.body.dataset.start==='manor')
-const {boxes,items,jobs,notes}=night?estate:factory
+const {boxes,items,notes,sideDoors}=night?estate:factory
 const doors=night?[12,36]:factory.doors
-const zones=night?['花轿堂','旧戏台','沉灯渡']:['包装大厅','货架库','装车站']
 if(night){
   document.body.classList.add('night')
   document.title='纸嫁夜 · 中国篇'
   canvas.setAttribute('aria-label','第一人称民俗恐怖游戏 · 纸嫁夜')
-  el('chapter').textContent='返回圣诞工厂　→'
-  document.querySelector('.head')!.innerHTML='<em>囍</em><div>沈 宅<small>婚　仪　簿</small></div><span>岁末 · 子时<b>生人一位</b></span>'
-  document.querySelector('.receipt')!.innerHTML='沈 宅　／　婚 书 <span>丙字 · 第四人</span>'
-  document.querySelector('.trail')!.textContent='忌　回　头'
+  el('chapter').textContent='圣诞工厂'
+  el('masthead').innerHTML='<small>THE PAPER BRIDE</small><h1>纸嫁夜</h1>'
+  document.querySelector('.receipt')!.innerHTML='沈 宅　婚 书 <span>丙字 第四人</span>'
 }
 el('chapter').onclick=()=>{location.hash=night?'factory':'manor'}
 window.addEventListener('hashchange',()=>location.reload())
@@ -45,19 +53,103 @@ scene.background=new T.Color(0x151522)
 scene.fog=new T.FogExp2(0x090d14,.056)
 const camera=new T.PerspectiveCamera(68,1,.055,65)
 const world=night?createManor(scene,boxes):createWorld(scene,boxes)
-const actors=night?createHaunts(scene):createActors(scene)
+const roomUpdate=sideRooms(scene,sideDoors,night)
+const pack=night?null:keepsakes(scene)
+type Pickup=NonNullable<typeof pack>['active'][number]
+let preview=false,inspecting=false,arrival=false
+let entryPack='',entryStage=-1
+const actors=night?createHaunts(scene):createActors(scene,camera)
 const labels=night?rites(scene):parcels(scene)
 const sound=new Foley()
 const dread=fright(scene,camera,sound,night,boxes)
 const torch=new T.PointLight(0x919da7,.085,3,.98)
 scene.add(torch,camera)
 const light=inspectionLight(camera)
-const cameraFeed=tape(renderer)
-const sheet=heldPaper(night)
+const preferences={...defaults}
+const gradeKey='hs-grade-v3'
+try{
+  const current=localStorage.getItem(gradeKey)
+  const raw=current??localStorage.getItem('hs-grade-v2')
+  if(raw)Object.assign(preferences,savedGrade(raw,current===null))
+}catch{}
+const activeGrade={...preferences}
+const cameraFeed=tape(renderer,activeGrade)
+let pixels=true
+try{pixels=localStorage.getItem('santa-pixels')!=='off'}catch{}
+function applyLook(enabled:boolean){
+  pixels=enabled
+  if(enabled)Object.assign(activeGrade,preferences)
+  else Object.assign(activeGrade,original,preset['旧电视'])
+  el('stylize').textContent=enabled?'像素风格 开':'像素风格 关 · 旧电视'
+  el('stylize').setAttribute('aria-pressed',String(enabled))
+  try{localStorage.setItem('santa-pixels',enabled?'on':'off')}catch{}
+}
+applyLook(pixels)
+el('stylize').onclick=()=>{applyLook(!pixels);resizeNeeded=true;el('grade-msg').textContent=''}
+const file=el('style-json') as HTMLInputElement
+el('load-style').onclick=()=>file.click()
+file.onchange=async()=>{
+  const data=file.files?.[0];if(!data)return
+  try{
+    Object.assign(preferences,parseGrade(await data.text()))
+    applyLook(true)
+    resizeNeeded=true
+    el('grade-msg').textContent='已导入画面'
+    try{localStorage.setItem(gradeKey,encodeGrade(preferences))}catch{}
+  }catch{el('grade-msg').textContent='请选画面调节器导出的 JSON'}
+  file.value=''
+}
+el('default-style').onclick=()=>{
+  Object.assign(preferences,defaults)
+  applyLook(true)
+  try{localStorage.removeItem(gradeKey);localStorage.removeItem('hs-grade-v2')}catch{}
+  el('grade-msg').textContent='已恢复默认画面'
+  resizeNeeded=true
+}
+const receipt=new Image()
+receipt.src=tickURL
+const sheet=heldPaper(night,receipt)
 const mix=mixer(sound,night)
+let arena:ReturnType<typeof finalBattle>|undefined
+let fighter:'bull'|'sigma'='bull'
+try{if(localStorage.getItem('santa-hero')==='sigma')fighter='sigma'}catch{}
+function showFighter(){
+  el('champion').hidden=night
+  el('champion').textContent='终战角色　'+(fighter==='bull'?'牛来':'奶格玛')
+  arena?.selectHero(fighter)
+}
+showFighter()
+el('champion').onclick=()=>{
+  fighter=fighter==='bull'?'sigma':'bull'
+  showFighter();resizeNeeded=true
+  try{localStorage.setItem('santa-hero',fighter)}catch{}
+}
+let battling=false,resumeDuel=false
+const touch=matchMedia('(pointer:coarse)').matches
+const practice=!night&&(document.body.dataset.start==='duel'||location.hash==='#duel')
+const controlsFight=touch?'左手移动，右手攻击或闪避。<br>杀气够时，点大笑打断周静怡。':'WASD 移动　空格闪避<br>J 或左键挥打　K 或右键投掷<br>L 奶娃大笑，消耗六成杀气并打断攻击'
+function beginDuel(retry=false){
+  reading=false;lift=lower=0
+  resetInput()
+  el('shade').classList.remove('danger')
+  document.body.classList.remove('checking')
+  el('battle').hidden=false
+  document.body.classList.add('in-duel')
+  hunt=new Hunt(boxes)
+  battling=true;resumeDuel=false
+  arena??=finalBattle(sound,mix)
+  arena.selectHero(fighter)
+  arena.reset(retry)
+}
+const attacks:Record<string,Action>={KeyJ:'bat',KeyK:'throw',KeyL:'roar',Space:'roll'}
+for(const a of Object.values(attacks))el(a==='roar'?'skill':a).onpointerdown=e=>{
+  e.preventDefault()
+  if(battling&&mode==='active')arena!.act(a)
+}
+canvas.oncontextmenu=e=>{if(battling)e.preventDefault()}
 let assist=false
-let lift=0,lower=0,flip=0,reverse=false,menu=true,elapsed=0
-let reading=false,lookDown=false,holdTime=0
+let lift=0,lower=0,elapsed=0
+let reading=false,holdTime=0
 paperFibre()
 const nav=new Floor()
 let navStage=-1,routeKey='',waypoint={x:0,z:0},origin={x:0,z:0}
@@ -67,11 +159,11 @@ try{
   sound.muted=localStorage.getItem('santa-mute')==='on'
   assist=localStorage.getItem('santa-help')==='on'
 }catch{/* Private mode */}
-const touch=matchMedia('(pointer:coarse)').matches
 function resize(){
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix()
-  const scale=Math.min(1,(touch?380:540)/innerHeight,1100/innerWidth)
+  // Keep the ink and glove at display resolution. Bound the largest canvases.
+  const scale=Math.min(devicePixelRatio||1,touch?2:1.5,Math.sqrt((touch?1440000:2600000)/(innerWidth*innerHeight)))
   renderer.setSize(Math.floor(innerWidth*scale),Math.floor(innerHeight*scale),false)
 }
 resize()
@@ -79,7 +171,7 @@ window.addEventListener('resize',resize)
 
 let hunt=new Hunt(boxes)
 let mask=0,stage=0,clock=0,frame=0,toastTime=0,walkTime=0,stepTime=0
-let mode:'intro'|'active'|'list'|'pause'|'lost'|'won'='intro'
+let mode:'intro'|'active'|'pause'|'lost'|'won'='intro'
 let yaw=0,pitch=-.04,stickX=0,stickY=0,stickId=-1,lookId=-1,lastX=0,lastY=0
 const keys=new Set<string>()
 const p={x:0,z:7,hidden:false,moving:false,running:false}
@@ -88,34 +180,69 @@ const knob=stick.firstElementChild as HTMLElement
 const status=el('cue')
 const prompt=el('prompt')
 const hud=el('hud')
-const guide=el('objective')
 const compass=el('compass').firstElementChild as SVGSVGElement
 const toast=el('toast')
 const overlay=el('overlay')
 const result=el('outcome')
 const go=el('go')
-let hadLock=false
+let hadLock=false,notePointer=-1
 let lastCue='',boots=0
 let cabinetAngle=0
 const slot=night?'happy-santa-manor-v1':'happy-santa-mvp-v1'
+let debugging=false
 function save(v:number){
-  try{localStorage.setItem(slot,String(v))}catch{/* session checkpoint is still in memory */}
+  if(debugging)return
+  if(practice)return
+  if(pack&&v<3){
+    entryStage=v
+    entryPack=JSON.stringify({stage:v,state:pack.state})
+  }
+  try{
+    localStorage.setItem(slot,String(v))
+    if(pack&&v<3)localStorage.setItem(slot+'-pack',entryPack)
+  }catch{/* session checkpoint is still in memory */}
 }
 function read(){
-  try{const n=Number(localStorage.getItem(slot));return n===1||n===2?n:0}catch{return 0}
+  if(practice)return 3
+  try{const n=Number(localStorage.getItem(slot));return n===1||n===2||(!night&&(n===3||n===4))?n:0}catch{return 0}
 }
 function resetInput(){
   keys.clear()
+  notePointer=-1
   lookId=stickId=-1
   stickX=stickY=0
   knob.style.transform=''
   stick.classList.remove('sprint')
   p.running=p.moving=false
 }
-function spawn(at:number){
-  dread.reset(at)
+function spawn(at:number,retry=false){
+  inspecting=false
+  el('evidence').hidden=true
+  el('tour').hidden=!preview
+  arrival=!night&&!debugging&&at===0&&!retry
+  el('arrival').hidden=!arrival
+  el('provisions').hidden=night
+  if(pack){
+    if(!retry){
+      entryStage=at;entryPack=''
+      if(!debugging&&at>0)try{entryPack=localStorage.getItem(slot+'-pack')||''}catch{}
+    }
+    if(entryPack&&entryStage===at)pack.restore(entryPack,at)
+    else pack.reset()
+    if(!entryPack||entryStage!==at){
+      entryStage=at;entryPack=JSON.stringify({stage:at,state:pack.state})
+    }
+  }
+  battling=false;resumeDuel=at>=3
+  const secret=at===4
+  if(resumeDuel)at=2
+  document.body.classList.remove('in-duel')
+  el('battle').hidden=true
+  roomUpdate.reset()
+  navStage=-1
+  dread.reset(at,preview)
   mix.reset()
-  mask=[0,3,31][at];stage=at
+  mask=resumeDuel?(secret?255:191):[0,3,31][at];stage=at
   const start=night?{x:[0,13.4,37.4][at],z:at?0:7}:factory.spawns[at]
   p.x=start.x;p.z=start.z
   yaw=at?Math.PI/2:0;pitch=-.04
@@ -123,35 +250,54 @@ function spawn(at:number){
   walkTime=stepTime=toastTime=clock=0
   hunt=new Hunt(boxes)
   lastCue='';boots=0;routeKey=''
-  lit=true
-  el('flash').setAttribute('aria-pressed','true')
+  lit=!pack||pack.state.charge>0
+  el('flash').setAttribute('aria-pressed',String(lit))
   el('shade').classList.remove('danger')
   resetInput()
   el('slats').hidden=true
   status.textContent=toast.textContent=prompt.textContent=''
 }
-const instructions=touch?'左手移动，推到底奔跑　·　右手转头<br>靠近后点互动　·　点纸签看清单':'<kbd>WASD</kbd> 移动　鼠标转头　<kbd>Shift</kbd> 跑<br><kbd>E</kbd> 互动 / 躲藏　<kbd>Q</kbd> 清单　<kbd>F</kbd> 手电　<kbd>Esc</kbd> 暂停'
+const instructions=(touch? '左手移动，推到底奔跑　右手转头<br>靠近后点互动　按住纸签看清单':'<kbd>WASD</kbd> 移动　鼠标转头　<kbd>Shift</kbd> 跑<br><kbd>E</kbd> 互动或躲藏　按住 <kbd>空格</kbd> 看清单　<kbd>F</kbd> 手电　<kbd>Esc</kbd> 暂停')+(night?'':touch?'<br>点饮料加速 5 秒　电池耗尽自动换电':'<br><kbd>1</kbd> 喝饮料加速 5 秒　电池耗尽自动换电<br><kbd>E</kbd> 开关侧门、捡补给或查看线索')
+let sub=''
+function page(name=''){
+  sub=name
+  const intro=mode==='intro',end=mode==='lost'||mode==='won'
+  el('menu-heading').textContent=name==='controls'?'操作说明':name==='settings'?'游戏设置':name==='exit'?'夜班结束':mode==='pause'?'暂停':''
+  el('jump').hidden=name!=='jump'
+  if(name==='jump')el('menu-heading').textContent='调试跳关 · 不写入存档'
+  el('routes').hidden=!!name
+  el('prefs').hidden=name!=='settings'
+  el('back').hidden=!name
+  el('masthead').hidden=!intro
+  el('controls').innerHTML=name==='controls'||(!name&&mode==='pause')?((battling||resumeDuel)?controlsFight:instructions):name==='exit'?'现在可以关闭游戏窗口了。':''
+  el('fresh').hidden=practice||!intro||!stage
+  el('chapter').hidden=el('quit').hidden=!intro
+  el('title-screen').hidden=intro
+  el('guidebook').hidden=!intro
+  el('preferences').hidden=el('tapes').hidden=end
+  result.hidden=!end
+  overlay.dataset.page=name
+}
+el('preferences').onclick=()=>page('settings')
+el('guidebook').onclick=()=>page('controls')
+el('back').onclick=()=>page()
+el('quit').onclick=()=>{if(window.opener)window.close();page('exit')}
+el('title-screen').onclick=()=>{preview=debugging=false;spawn(read());panel('intro')}
+el('fresh').onclick=()=>{if(confirm('清除当前进度并重新开始？')){preview=debugging=false;spawn(0);save(0);play()}}
 function panel(next:typeof mode,reason=''){
   resizeNeeded=true
-  const wasReading=reading
+  if(inspecting)putAway()
   mode=next;resetInput()
-  reading=next==='intro'||next==='list'||next==='pause'
-  menu=next!=='list';lookDown=next==='intro'
-  if(!wasReading)holdTime=0
-  reverse=false
-  if(!reading)lift=lower=flip=0
+  reading=false
+  holdTime=0
+  document.body.classList.remove('checking')
+  if(!reading)lift=lower=0
   overlay.dataset.mode=mode
   overlay.hidden=false;hud.hidden=true
   if(document.pointerLockElement)document.exitPointerLock()
   hadLock=false
-  const end=mode==='lost'||mode==='won'
-  el('back').hidden=end||mode==='intro'
-  el('back').textContent='翻面'
-  document.querySelector('h1')!.textContent=night?'纸 嫁 夜':'Good Kids TODOs'
-  result.hidden=!end;el('paper').hidden=end
-  el('controls').innerHTML=end?'':instructions
-  if(next==='list')el('controls').innerHTML=''
-  if(end){
+  page()
+  if(mode==='lost'||mode==='won'){
     const won=mode==='won'
     el('stamp').textContent=won?'签 收':'退 件'
     result.querySelector('h2')!.textContent=won?(mask&64?'不再投递':'已送达家门'):'你没能离开工厂'
@@ -159,26 +305,19 @@ function panel(next:typeof mode,reason=''){
     if(night){
       el('stamp').textContent=won?(mask&64?'断 契':'礼 成'):'留 客'
       result.querySelector('h2')!.textContent=won?(mask&64?'只有你上了岸':'船里多了一双鞋'):'你成了第四个纸人'
-      result.querySelector('p')!.textContent=won?(mask&64?'婚书化成灰。天亮后，河面漂过三件空嫁衣。':'上岸时，脚下响了两声铃。你低下头，绣花鞋已经穿在了自己脚上。'):reason.replace('老三','新娘')
+      result.querySelector('p')!.textContent=won?(mask&64?'婚书化成灰。天亮后，河面漂过三件空嫁衣。':'上岸时，脚下响了两声铃。你低下头，绣花鞋已经穿在了自己脚上。'):reason.replace('Jane','新娘')
     }
-    go.textContent=won?'再玩一局　↵':'从本区重试　↵'
-  }else{
-    el('rows').innerHTML=jobs.map((job,i)=>{
-      const f=flags[i],done=(mask&f)===f
-      return '<div class="row '+(done?'done':'')+'"><b>'+(night?'壹壹贰贰叁叁':'AABBCC')[i]+'</b><i>'+(done?'✓':'')+'</i>'+job+(i===2?'<strong>'+(Number(!!(mask&4))+Number(!!(mask&8)))+'/2</strong>':'')+'</div>'
-    }).join('')
-    go.textContent=mode==='intro'?(stage?'继续夜班　↵':'收起清单　↵'):'继续游戏　↵'
-    el('motto').textContent=stage===1?'三声木拍后停步，听到「通过」再走。':stage===2?'烟灰封路时，绕到货箱另一侧。':'好孩子要在指定的位置等人来领。'
-    if(night){
-      if(mode==='intro')go.textContent=stage?'继续赴宴　↵':'推 门 入 宅　↵'
-      el('motto').textContent=['看住纸人。你一转身，它就会走。','三拍停步，等台上的人放行。','纸钱落在桥上时，换另一条路。'][stage]
+    if(battling){
+      result.querySelector('h2')!.textContent=won?(mask&64?'最后一张存根':'派送完成'):'你倒在了周静怡的剑下'
+      result.querySelector('p')!.textContent=won?(mask&64?'你剪过的存根在她手里碎成了灰。这次，门外终于没有脚步了。':'雪停了。奶娃的肚子里传来第四个人的笑声。'):'红圈收满前闪避，或靠近后用大笑打断她。'
     }
-    if(mode==='intro'&&stage){
-      el('controls').innerHTML+='<button id="fresh">从头开始</button>'
-      el('fresh').onclick=()=>{if(confirm('要清除本次任务进度吗？')){save(0);spawn(0);panel('intro')}}
+    if(preview&&won){
+      el('stamp').textContent='预 览'
+      result.querySelector('h2')!.textContent='地图预览完成'
+      result.querySelector('p')!.textContent='已完成所有区域的任务。本次预览没有改动存档。'
     }
-  }
-  if(next==='list')mix.play('paper')
+    go.textContent=won?'再玩一局':battling?'重试终战':'从本区重试'
+  }else go.textContent=mode==='intro'?(resumeDuel?(practice?'预览终战':'继续终战'):stage?'继续游戏':'开始游戏'):'继续游戏'
   mix.hush()
   if(next==='pause'||next==='intro')void sound.ctx?.suspend()
 }
@@ -188,23 +327,90 @@ function lock(){
   }
 }
 function play(){
-  if(mode==='lost')spawn(stage)
-  if(mode==='won')spawn(0)
+  const retry=battling&&mode==='lost'
+  if(mode==='lost'&&!retry)spawn(stage,true)
+  if(mode==='won')spawn(practice&&!preview?3:0)
   if(mode==='active')return
-  const paperWasUp=reading
   reading=false
   resetInput()
   mode='active';overlay.hidden=true;hud.hidden=false
-  updateUI()
   sound.start();mix.start()
-  if(paperWasUp)mix.play('paper',-.32,.85,1.08)
+  if(arrival&&clock===0){
+    mix.play('drag',-.4,.74,.76);mix.play('door',.45,.9,.68)
+  }
+  if(retry||resumeDuel)beginDuel(retry)
+  if(!battling)updateUI()
   sound.click();lock()
 }
-function message(s:string){
+function message(s:string,important=false){
   toastTime=5;toast.textContent=s
+  toast.classList.toggle('stock-message',important)
+}
+function putAway(){
+  inspecting=false;el('evidence').hidden=true
+  resetInput();mix.play('fold')
+}
+el('put-away').onclick=putAway
+function collect(m:Pickup){
+  if(!pack)return
+  const letter=pack.take(m)
+  if(!letter){
+    mix.play('light',0,.8,1.28)
+    if(m.kind==='cell'&&!pack.state.charge){
+      pack.state.cells--;pack.state.charge=100
+      if(!lit)toggleLight()
+      message('装入电池，手电重新亮了。',true)
+    }else message(m.kind==='cell'?'备用电池 +1':'提神饮料 +1　·　'+(touch?'点饮料':'按 1')+' 加速 5 秒',true)
+    return
+  }
+  checkPaper(false);resetInput();lift=lower=0
+  inspecting=true;mix.play('paper')
+  el('e-title').textContent=letter.title
+  el('e-date').textContent=letter.date
+  el('e-body').textContent=letter.text
+  el('e-photo').replaceChildren(...(letter.photo?[letter.photo]:[]))
+  el('put-away').textContent=(touch?'收起':'E　收起')+'　 ·　线索 '+pack.count+' / 6'
+  el('evidence').hidden=false
+}
+function drink(){
+  if(!pack||battling||mode!=='active'||p.hidden||inspecting||hunt.freeze||pack.state.boost>0)return
+  if(!pack.state.sodas){message('没有饮料了。找找侧室里的红罐。',true);return}
+  pack.state.sodas--;pack.state.boost=5
+  mix.play('light',0,.9,1.66);sound.hit(391,.22,.12,.075)
+}
+el('drink').onclick=drink
+function moveSpeed(){
+  return pack&&pack.state.boost>0?(p.running?7.3:chaseSpeed):(p.running?4.6:2.5)
+}
+function tickGear(dt:number){
+  if(!pack)return
+  const gear=pack.state
+  gear.boost=Math.max(0,gear.boost-dt)
+  if(preview||!lit||p.hidden||dread.dark)return
+  gear.charge=Math.max(0,gear.charge-dt*100/105)
+  if(!gear.charge){
+    if(gear.cells){
+      gear.cells--;gear.charge=100;mix.play('light')
+      message('已自动换电　·　备用电池 '+gear.cells,true)
+    }else{
+      toggleLight();message('手电没电了。去侧室找电池。',true)
+    }
+  }
 }
 function focusItem(){
   if(p.hidden||hunt.freeze)return undefined
+  if(pack)for(const mark of pack.active){
+    const {box:b,normal}=mark,dx=p.x-b.x,dz=p.z-b.z
+    if(mark.root.visible&&mark.zone<=stage&&Math.hypot(dx,dz)<1.86&&
+      normal.x*dx+normal.z*dz>0&&Math.cos(yaw)*dz-Math.sin(yaw)*dx>.49*Math.hypot(dx,dz)&&
+      !boxes.some(o=>!open(o,stage)&&blocked(p,b,o,0)))
+      return {box:b,zone:mark.zone,bit:-2,label:mark.label,mark}
+  }
+  for(const b of sideDoors){
+    if(distance(p.x,p.z,b)<1.5&&
+       Math.cos(yaw)*(p.z-b.z)+Math.sin(yaw)*(b.x-p.x)>0&&
+       !boxes.some(o=>o!==b&&!open(o,stage)&&blocked(p,b,o,0)))return {box:b,zone:stage,bit:-1,label:b.kind==='opened'?'关门':'开门'}
+  }
   let best:typeof items[number]|undefined,near=Infinity
   for(const i of items){
     if(i.zone>stage||!ready(i.bit,mask))continue
@@ -219,14 +425,32 @@ function focusItem(){
   return best
 }
 function interact(){
-  if(mode!=='active'||hunt.freeze)return
+  if(mode!=='active')return
+  if(inspecting){putAway();return}
+  if(hunt.freeze)return
   const item=focusItem()
   if(!p.hidden&&!item)return
-  sound.click()
+  if(item&&'mark' in item){collect(item.mark);return}
+  if(item?.bit===-1){
+    const b=item.box,closing=b.kind==='opened'
+    if(closing&&(distance(p.x,p.z,b)<.38||hunt.girls.some(g=>g.visible&&distance(g.x,g.z,b)<.38))){
+      message('门口被挡住了，退开一步再关。',true)
+      return
+    }
+    if(!roomUpdate.toggle(b))return
+    navStage=-1;routeKey=''
+    if(closing&&!preview)hunt.doorNoise(b)
+    if(arrival){arrival=false;el('arrival').hidden=true}
+    mix.play('door',0,.83,closing?.83:1.08)
+    return
+  }
   if(p.hidden||item!.bit===0){
     p.hidden=!p.hidden
-    mix.play('hinge',0,.8,p.hidden?.86:1.15)
+    mix.play(p.hidden?'hinge':'leave',0,.8,p.hidden?.86:1.05)
     if(p.hidden){
+      reading=false
+      document.body.classList.remove('checking')
+      lift=lower=0
       const box=item!.box
       cabinetAngle=Math.atan2(p.x-box.x,box.z-p.z)
       // The cabinet face would otherwise fill the entire view on entry.
@@ -237,38 +461,39 @@ function interact(){
     return
   }
   mask|=item!.bit
-  mix.play([2,16,32].includes(item!.bit)?'press':'paper',0,.81)
+  mix.play((['star','tree','name','address','press','lever','cut','boat'] as const)[Math.log2(item!.bit)],0,.91)
+  if(item!.bit===2||item!.bit===16||item!.bit===32)mix.play('gate',.1,.65)
   el('list').classList.remove('hit')
   void el('list').offsetWidth
   el('list').classList.add('hit')
   if(item!.bit===128){
-    save(0);panel('won');return
+    if(night||preview){save(0);panel('won')}
+    else{save(mask&64?4:3);beginDuel()}
+    return
   }
   if(item!.bit===2||item!.bit===16){stage++;save(stage)}
   if(item!.bit===1)sound.alarm(0)
-  dread.take(item!.bit,clock)
-  message(notes[item!.bit])
+  if(!preview)dread.take(item!.bit,clock)
+  if(!preview)message(notes[item!.bit])
+  else message(['','','货架库已开','','','装车站已开'][Math.log2(item!.bit)+1]||item!.label+'　✓',true)
 }
 
 go.onclick=play
-el('back').onclick=()=>{
-  resizeNeeded=true
-  mix.play('paper',-.2,.87)
-  if(el('back').textContent==='正面'){panel(mode);return}
-  reverse=true
-  el('back').textContent='正面'
-  document.querySelector('h1')!.textContent=night?'残 页':'夜班存根'
-  const bits=[1,2,4,8,16,32,64].filter(bit=>bit&mask)
-  el('rows').innerHTML=bits.length?bits.map(bit=>'<div class="fragment">'+notes[bit]+'</div>').join(''):'<p>纸上只有一行铅笔字。<br>绕过大厅的树，去后面的备件台。</p>'
-  el('motto').textContent='双铃躲藏　·　三拍停步　·　落灰绕路'
-  if(night&&!bits.length)el('rows').innerHTML='<p>喜帖背面，指甲划出两行字。<br>「鞋在轿后。<br>听见双铃，先绕影壁，再躲进衣柜。」</p>'
+// The checklist is an in-world action. It never touches the pause state,
+// held movement keys, audio timeline, or mouse capture.
+function checkPaper(show:boolean){
+  if(battling||mode!=='active'||p.hidden||show===reading)return
+  if(show)holdTime=0
+  reading=show
+  document.body.classList.toggle('checking',show)
+  mix.play(show?'paper':'fold',-.24,.85,show?.96:1.08)
 }
 function settings(){
   sound.volume()
-  el('assist').textContent=assist?'引导 开':'引导 关'
+  el('assist').textContent=assist?'指南针引导 开':'指南针引导 关'
   document.body.classList.toggle('guided',assist)
   el('sound').textContent=sound.muted?'声音 关':'声音 开'
-  el('steady').textContent=still?'动态 关':'动态 开'
+  el('steady').textContent=still?'镜头晃动 关':'镜头晃动 开'
   document.body.classList.toggle('steady',still)
   el('steady').title='切换脚步晃动、冲刺变焦和界面动画'
   try{
@@ -284,32 +509,77 @@ el('steady').onclick=()=>{still=!still;settings();resizeNeeded=true}
 function toggleLight(){
   if(p.hidden||mode!=='active')return
   lit=!lit
-  sound.click()
+  mix.play('light')
   el('flash').setAttribute('aria-pressed',String(lit))
 }
 el('flash').onclick=toggleLight
 el('pause').onclick=()=>panel('pause')
-el('list').onclick=()=>panel('list')
+const noteButton=el('list')
+noteButton.onpointerdown=e=>{
+  if(notePointer!==-1||mode!=='active'||p.hidden)return
+  e.preventDefault()
+  notePointer=e.pointerId
+  noteButton.setPointerCapture(notePointer)
+  checkPaper(true)
+}
 el('use').onpointerdown=e=>{e.preventDefault();interact()}
+const destinations=night?[...estate.zones]:['包装大厅','货架库','装车站','终战 · 合体','终战 · 直接战斗']
+destinations.forEach((name,i)=>{
+  const jump=document.createElement('button')
+  jump.textContent=(i+1)+'　'+name
+  jump.onclick=()=>{
+    debugging=true
+    spawn(Math.min(3,i));panel('pause')
+    if(i===4){resumeDuel=false;beginDuel(true)}
+    play()
+  }
+  el('jump').appendChild(jump)
+})
 window.addEventListener('keydown',e=>{
+  if(!mix.dialog.open&&!e.repeat&&e.shiftKey&&e.code==='F2'){
+    e.preventDefault()
+    if(sub==='jump'){page();return}
+    if(mode!=='intro')panel('pause')
+    page('jump');return
+  }
+  if(sub==='jump'&&!e.repeat&&/^Digit[1-5]$/.test(e.code)){
+    el('jump').querySelectorAll('button')[Number(e.code.slice(-1))-1]?.click()
+    return
+  }
+  if(mode==='active'&&!mix.dialog.open&&e.code==='Space')e.preventDefault()
   if(e.repeat||mix.dialog.open)return
   if(mode!=='active'){
-    if(mode==='list'&&e.code==='KeyE'){el('back').click();return}
-    if(mode==='list'&&e.code==='Escape'){play();return}
-    if(e.code==='Enter'||((mode==='list'||mode==='pause')&&e.code==='KeyQ')){
+    if(sub&&e.code==='Escape'){page();return}
+    if(sub)return
+    if(e.code==='ArrowDown'||e.code==='ArrowUp'){
+      const list=Array.from(document.querySelectorAll<HTMLButtonElement>('#routes button:not([hidden])'))
+      const at=list.indexOf(document.activeElement as HTMLButtonElement)
+      list[(at+(e.code==='ArrowUp'?-1:1)+list.length)%list.length]?.focus()
+      e.preventDefault();return
+    }
+    if(mode==='pause'&&e.code==='Escape'){play();return}
+    if(e.code==='Enter'){
       if(e.code==='Enter' && document.activeElement instanceof HTMLButtonElement && document.activeElement!==go)return
       e.preventDefault();play()
     }
     return
   }
   keys.add(e.code)
+  if(battling){
+    if(e.code==='Escape')panel('pause')
+    else if(attacks[e.code])arena!.act(attacks[e.code])
+    return
+  }
   if(e.code==='KeyE')interact()
   if(e.code==='KeyF')toggleLight()
-  if(e.code==='KeyQ')panel('list')
+  if(e.code==='Space')checkPaper(true)
   if(e.code==='KeyH'){assist=!assist;settings()}
   if(e.code==='Escape')panel('pause')
 })
-window.addEventListener('keyup',e=>keys.delete(e.code))
+window.addEventListener('keyup',e=>{
+  keys.delete(e.code)
+  if(e.code==='Space'&&notePointer===-1)checkPaper(false)
+})
 function pause(){if(mode==='active')panel('pause')}
 window.addEventListener('blur',pause)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
@@ -318,6 +588,7 @@ document.addEventListener('pointerlockchange',()=>{
   hadLock=document.pointerLockElement===canvas
 })
 function look(dx:number,dy:number,k:number){
+  if(battling)return
   yaw+=dx*k;pitch=T.MathUtils.clamp(pitch-dy*k,-1.25,1.25)
   if(p.hidden){
     yaw=T.MathUtils.clamp(yaw,cabinetAngle-1.15,cabinetAngle+1.15)
@@ -329,6 +600,10 @@ document.addEventListener('mousemove',e=>{
 })
 canvas.onpointerdown=e=>{
   if(mode!=='active')return
+  if(battling){
+    if(e.pointerType==='mouse')arena!.act(e.button===2?'throw':'bat')
+    return
+  }
   if(e.pointerType==='mouse' && document.pointerLockElement===canvas){
     if(e.button===0)interact()
     return
@@ -356,6 +631,7 @@ stick.onpointermove=joystick
 for(const event of ['pointerup','pointercancel','lostpointercapture']){
   document.addEventListener(event,e=>{
     const id=(e as PointerEvent).pointerId
+    if(id===notePointer){notePointer=-1;if(!keys.has('Space'))checkPaper(false)}
     if(id===lookId)lookId=-1
     if(id===stickId){stickId=-1;stickX=stickY=0;knob.style.transform='';stick.classList.remove('sprint')}
   })
@@ -366,6 +642,12 @@ function free(x:number,z:number){
 const held=(k:string)=>Number(keys.has(k))
 function simulate(dt:number){
   clock+=dt
+  if(battling){
+    mix.step(clock,p,yaw,hunt)
+    const result=arena!.tick(dt,held('KeyD')-held('KeyA')+stickX,held('KeyW')-held('KeyS')+stickY)
+    if(result){if(result==='won')save(0);panel(result)}
+    return
+  }
   yaw+=dt*2.35*(held('ArrowRight')-held('ArrowLeft'))
   look(0,held('ArrowDown')-held('ArrowUp'),dt*1.4)
   const sx=held('KeyD')-held('KeyA')+stickX,sy=held('KeyW')-held('KeyS')+stickY
@@ -382,10 +664,10 @@ function simulate(dt:number){
     const travelled=Math.hypot(p.x-ox,p.z-oz)
     p.moving=travelled>.0001
     walkTime+=travelled;stepTime-=dt
-    if(p.moving&&stepTime<=0){sound.step();stepTime=p.running?.31:.5}
+    if(p.moving&&stepTime<=0){mix.play('walk',0,1,p.running?1.14:1);stepTime=p.running?.31:.5}
   }
   const dead=hunt.update(dt,p,stage,mask)
-  if(dead){sound.alarm(3);dread.die(clock,still);panel('lost',dead);return}
+  if(dead){sound.alarm(3);el('slats').hidden=true;dread.die(dead,still);panel('lost',dead);return}
   dread.step(dt,clock,p,stage,mask,hunt,yaw,still)
   mix.step(clock,p,yaw,hunt)
   const cue=hunt.warning
@@ -396,14 +678,13 @@ function simulate(dt:number){
     boots=hunter.action==='chase'?.26:.59
     if(gap<15){
       const volume=(1-gap/15)*(p.hidden?.11:.27)
-      sound.hit(132,.27,volume,0,false,46)
-      sound.hit(1130,.14,volume*.42,.03,true)
+      const pan=((hunter.x-p.x)*Math.cos(yaw)+(hunter.z-p.z)*Math.sin(yaw))/Math.max(1,gap)
+      mix.play('boot',pan,volume*3.2,hunter.action==='chase'?1.17:.94)
     }
   }
   if(cue!==lastCue){
     el('shade').classList.toggle('danger',hunter.action==='chase'||hunter.action==='warn'||hunt.freeze)
     if(cue.includes('进柜了'))sound.hit(77,.4,.22)
-    if(cue.startsWith('老大'))sound.hit(560,1.2,.15,0,true)
     lastCue=cue
   }
   toastTime-=dt
@@ -415,36 +696,30 @@ function updateUI(){
   const item=focusItem()
   const text=p.hidden?'离开藏柜':item?.label
   label(prompt,text?(touch?'':'[ E ]  ')+text:'')
+  el('dot').hidden=p.hidden
   el('dot').classList.toggle('near',!!item)
+  prompt.classList.toggle('door',item?.bit===-1)
   if(touch){
     const button=el('use') as HTMLButtonElement
     button.disabled=!text||hunt.freeze
     button.setAttribute('aria-label',text||'互动')
   }
+  ;(el('list') as HTMLButtonElement).disabled=p.hidden
   ;(el('flash') as HTMLButtonElement).disabled=p.hidden
   const alert=el('warning')
   const safe=hunt.warning.startsWith('通过')||hunt.warning.includes('追丢')
-  alert.hidden=!hunt.warning
+  alert.hidden=!hunt.beats
   alert.classList.toggle('safe',safe)
   const beats=hunt.beats
   el('beats').hidden=!beats
   if(beats)for(let j=0;j<3;j++)el('beats').children[j].classList.toggle('on',j<beats)
-  const hunter=hunt.girls[0],smoke=hunt.girls[2]
-  const showingHunter=hunter.action==='chase'||hunter.action==='warn'
-  const threat=smoke.visible?smoke:showingHunter?hunter:undefined
-  let bearing=''
-  if(threat&&!safe){
-    const a=Math.atan2(threat.x-p.x,p.z-threat.z)-yaw
-    bearing=['前方','右前','右侧','右后','身后','左后','左侧','左前'][(Math.round(a*4/Math.PI)%8+8)%8]+'　'
-  }
-  const warning=night?hunt.warning.replace('老三','新娘').replace('老二','戏伶').replace('老大','纸娘').replace('烟囱落灰','桥上飘纸钱').replace('木头人','三拍已落'):hunt.warning
-  label(status,bearing+warning)
+  const smoke=hunt.girls[2]
+  label(status,hunt.freeze?'停步':beats?['三','二','一'][beats-1]:'')
   toast.hidden=toastTime<=0 || !!hunt.warning || p.hidden
   label(el('count'),flags.filter(f=>(mask&f)===f).length+' / 6')
   const room=p.x<doors[0]?0:p.x<doors[1]?1:2
-  label(el('zone'),(night?'壹贰叁':'ABC')[room]+'　'+zones[room])
   el('compass').hidden=p.hidden
-  if(p.hidden){label(guide,'已藏身 · 听脚步');return}
+  if(p.hidden)return
   let dest:typeof items[number]|undefined,closest=Infinity
   for(const i of items){
     if(!i.bit||i.bit===64||i.zone>stage||!ready(i.bit,mask))continue
@@ -453,9 +728,12 @@ function updateUI(){
   }
   if(dest){
     const door=room<dest.zone
-    const target=door?{x:doors[room]+.6,z:0,w:0,d:0,kind:'exit'}:dest.box
-    if(navStage!==stage){nav.rebuild(boxes,stage);navStage=stage}
-    const key=room+'-'+dest.bit+'-'+(smoke.visible?smoke.z:0)
+    const wing=wings(night).find(r=>Math.abs(dest!.box.x-r.x)<r.w/2&&dest!.box.z*r.s>Math.abs(r.z))
+    const entrances=wing?sideDoors.filter(d=>d.z===wing.z&&(d.x===wing.a||d.x===wing.b)):[]
+    const entrance=entrances.some(d=>d.kind==='opened')?undefined:entrances.sort((a,b)=>distance(p.x,p.z,a)-distance(p.x,p.z,b))[0]
+    const target=door?{x:doors[room]+.6,z:0,w:0,d:0,kind:'exit'}:entrance??dest.box
+    if(navStage!==stage){nav.rebuild(night?boxes:boxes.filter(b=>b.kind!=='door'),stage);navStage=stage}
+    const key=room+'-'+dest.bit+'-'+target.x+'-'+(smoke.visible?smoke.z:0)
     if(routeKey!==key||Math.hypot(origin.x-p.x,origin.z-p.z)>.31){
       routeKey=key
       origin.x=p.x;origin.z=p.z
@@ -463,11 +741,10 @@ function updateUI(){
     }
     const focus=closest<1.56?dest.box:waypoint
     compass.style.transform='rotate('+(Math.atan2(focus.x-p.x,p.z-focus.z)-yaw)+'rad)'
-    const hint=door?'进入'+zones[room+1]:mask===0&&p.z>0?(night?'绕到轿后取绣花鞋':'绕到树后取星灯'):dest.label
-    label(guide,hint)
   }
 }
 let resizeNeeded=true
+receipt.onload=()=>{resizeNeeded=true}
 spawn(read());panel('intro')
 let last=performance.now(),acc=0
 let sprint=0
@@ -479,39 +756,55 @@ function draw(now:number){
   const ease=(v:number)=>v*v*(3-2*v)
   // The wrist follows the gaze down. On closing, the paper leaves before
   // the eyes settle on the room again. Never overwrite the player's aim.
-  const raising=reading&&(still||holdTime>(lookDown?.28:.055))
-  const oldLift=lift,oldFlip=flip,oldLower=lower
-  lower=toward(lower,reading?1:0,reading?(lookDown?1.14:3):lookDown?1.56:3.4)
-  lift=toward(lift,raising?1:0,reading?(lookDown?1.38:2.5):3.3)
-  flip=toward(flip,reverse?1:0,3.1)
-  const changing=oldLift!==lift||oldFlip!==flip||oldLower!==lower
+  const raising=reading&&(still||holdTime>.055)
+  const oldLift=lift,oldLower=lower
+  lower=toward(lower,reading?1:0,reading?3:3.4)
+  lift=toward(lift,raising?1:0,reading?2.5:3.3)
+  const changing=oldLift!==lift||oldLower!==lower
   if(mode==='active'){
     acc+=dt
     while(acc>=1/60 && mode==='active'){simulate(1/60);acc-=1/60}
-    if(mode==='active')updateUI()
-  }else if(frame>2 && canvas.width>0 && !resizeNeeded&&!dread.dying&&!changing){return}
+    if(mode==='active'&&!battling)updateUI()
+  }else if(mode!=='intro'&&frame>2 && canvas.width>0 && !resizeNeeded&&!dread.dying&&!changing){return}
   resizeNeeded=false
+  if(battling&&arena){
+    arena.render(camera.aspect,dt,still)
+    const f=arena.state
+    cameraFeed(arena.scene,arena.eye,elapsed,dt,hunt,0,0,still)
+    frame++
+    window.__THREE_GAME_DIAGNOSTICS__={frame,elapsed:f.time,score:f.maxLife-f.life,targetScore:f.maxLife,complete:mode==='won',
+      shot:{mode,hidden:false,lift:0,inclination:0,pressure:0,lit:false,assist,boss:f.life,hp:f.hp,phase:f.state},mix:mix.stats(),player:{position:{x:f.player.x,y:0,z:f.player.z},speed:0},
+      renderer:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},
+      canvas:{width:canvas.width,height:canvas.height,clientWidth:innerWidth,clientHeight:innerHeight,dpr:devicePixelRatio}}
+    return
+  }
   sprint+=((!still&&p.running&&p.moving?1:0)-sprint)*(1-Math.exp(-dt*10))
   const fov=68+(still?0:sprint*3)
   if(Math.abs(fov-camera.fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}
   camera.position.set(p.x,1.6+(still?0:Math.sin(walkTime*4)*.018),p.z)
-  const gaze=lookDown?-1.46:Math.max(-1.43,pitch-.29)
+  const gaze=Math.max(-1.43,pitch-.19)
   const inclination=T.MathUtils.lerp(pitch,gaze,ease(lower))
   camera.rotation.set(inclination,-yaw,-.035*ease(lift),'YXZ')
   camera.position.y-=.075*ease(lower)
+  if(mode==='intro'){ // Keep the lit tree clear of menu labels.
+    camera.position.set(night?-2.9:-3.35,1.49,night?6:7.7)
+    camera.rotation.set(-.03,.026+(still?0:.041*Math.sin(elapsed*.15)),.026,'YXZ')
+  }
   torch.position.copy(camera.position)
-  torch.intensity=lower*.68+.074
+  torch.intensity=.11*lower+.074
   light(lit&&!dread.dark,(mode==='active'||reading)&&!p.hidden,walkTime,p.moving,clock,still,dt)
-  world(clock,stage,mask,hunt.beats/3)
-  actors(clock,hunt.girls)
+  roomUpdate(dt,clock,p,still)
+  world(mode==='intro'?elapsed:clock,stage,mask,hunt.beats/3)
+  actors(clock,hunt.girls,p.hidden?0:hunt.reach,hunt.giftTime)
   labels(clock,mask,stage,p.x,p.z,still)
   dread.draw(dt,mode,clock,still)
-  const pressure=cameraFeed(scene,camera,elapsed,dt,hunt,p.x,p.z,still)
-  sheet.draw(renderer,camera.aspect,ease(lift),menu,ease(flip),mask,elapsed,still)
+  const pressure=cameraFeed(scene,camera,elapsed,dt,hunt,p.x,p.z,still,lift>0?()=>{
+    sheet.draw(renderer,camera.aspect,ease(lift),false,mask,elapsed,still,lit&&!dread.dark,p.moving?walkTime:0)
+  }:undefined)
   frame++
   const info=renderer.info
   window.__THREE_GAME_DIAGNOSTICS__={
-    shot:{lift,flip,inclination,pressure,lit,mode,assist},mix:mix.stats(),
+    shot:{hidden:p.hidden,lift,inclination,pressure,lit,mode,assist},mix:mix.stats(),
     frame,elapsed:clock,score:flags.filter(f=>(mask&f)===f).length,targetScore:6,complete:mode==='won',
     player:{position:{x:p.x,y:1.6,z:p.z},speed:p.moving?(p.running?4.6:2.5):0},
     renderer:{calls:info.render.calls,triangles:info.render.triangles,geometries:info.memory.geometries,textures:info.memory.textures},

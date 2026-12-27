@@ -1,72 +1,85 @@
 import * as T from 'three'
-import { sisterPhoto } from './sister-photo'
+import photoURL from './face.webp?inline'
 
-const faces = new Map<number,T.Mesh>()
-let photoMaterial:T.MeshBasicMaterial | undefined
-
-function material() {
-  if (photoMaterial) return photoMaterial
-  const texture = new T.TextureLoader().load(sisterPhoto)
-  texture.name = '三胞胎 · three photographic crops'
-  texture.colorSpace = T.SRGBColorSpace
-  texture.magFilter = T.NearestFilter
-  texture.minFilter = T.LinearMipMapLinearFilter
-  photoMaterial = new T.MeshBasicMaterial({map:texture,side:T.DoubleSide})
-  return photoMaterial
-}
-
-// Coordinates in each original 160px tile. The front surface follows the
-// brow, cheeks and chin. Preserve the source expressions, glasses and skin.
-// Each row holds local height, width radius, centre depth and image row.
-const sections = [
-  [.125,.129,.133,13], [.073,.149,.154,14],
-  [.042,.153,.162,22], [.019,.155,.16,33],
-  [0,.156,.155,42], [-.026,.155,.161,54],
-  [-.052,.152,.164,66], [-.072,.147,.162,76],
-  [-.086,.143,.161,83], [-.104,.136,.159,91],
-  [-.127,.122,.162,102], [-.146,.106,.157,111],
-  [-.162,.087,.148,114], [-.177,.057,.127,115],
-  [-.186,.018,.096,116]
+// Continuous head rings, including the occiput, close under the chin and cap.
+// y, half-width, frontal depth, back depth, corresponding row in the photo
+const rings=[
+  [.171,0,0,0,0],[.115,.132,.123,-.133,.01],
+  [.061,.153,.153,-.161,.08],[.025,.158,.158,-.171,.235],
+  [0,.158,.154,-.173,.336],[-.031,.156,.159,-.169,.45],
+  [-.058,.15,.162,-.155,.56],[-.078,.144,.153,-.144,.63],
+  [-.105,.135,.157,-.129,.731],[-.136,.118,.149,-.107,.85],
+  [-.163,.086,.136,-.067,.941],[-.181,.049,.113,.008,.987],
+  [-.188,0,.067,.067,.998]
 ]
-function buildFace(tile:number) {
-  const positions:number[]=[], uv:number[]=[], indices:number[]=[]
-  const steps=22
-  sections.forEach(([y,w,d,v],row)=>{
-    for(let j=0;j<=steps;j++){
-      const a=(j/steps-.5)*Math.PI
-      const q=Math.sin(a),x=q*w
-      const nose=.033*Math.exp(-((x/.021)**2)-(((y+.068)/.04)**2))
-      const bridge=.012*Math.exp(-((x/.014)**2)-(((y+.017)/.053)**2))
-      const z=.025+(d-.025)*Math.pow(Math.max(0,Math.cos(a)),.65)+nose+bridge
-      positions.push(x,y,z)
-      const u=80+x*448
-      uv.push((tile*160+u)/480,1-v/160)
-      if(!j||!row)continue
-      const p=row*(steps+1)+j
-      indices.push(p-1,p,p-steps-1,p-steps-1,p-steps-2,p-1)
-    }
-  })
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  geometry.setIndex(indices)
-  geometry.computeVertexNormals()
-  const mesh=new T.Mesh(geometry,material())
-  mesh.name='photographicFace'
-  return mesh
-}
-
-/** Eye pivot at local y=0, facing positive Z. Works with either costume rig. */
-export function sisterFace(index:number):T.Group {
-  // Left hat, right hat, central pointed hat.
-  const tile=[0,2,1][index]??0
-  let mesh=faces.get(tile)
-  if(!mesh){
-    mesh=buildFace(tile)
-    faces.set(tile,mesh)
+const skin=new T.TextureLoader().load(photoURL)
+skin.colorSpace=T.SRGBColorSpace
+skin.name='眼镜 · 无帽正面'
+const cloth=new T.MeshLambertMaterial({map:skin,emissiveMap:skin,emissive:0x898989,vertexColors:true,side:T.DoubleSide})
+const hair=new T.MeshBasicMaterial({color:0x21191f,vertexColors:true,side:T.DoubleSide})
+function hairPrint(){
+  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=192
+  const c=canvas.getContext('2d')!
+  c.fillStyle='#221a21';c.fillRect(0,0,256,192)
+  for(let i=-12;i<273;i++){
+    c.beginPath();c.moveTo(i,0);c.quadraticCurveTo(i+17,94,i-8,192)
+    c.strokeStyle=i%7?'#09090d42':'#9b716532';c.stroke()
   }
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+  return new T.MeshBasicMaterial({map,vertexColors:true,side:T.DoubleSide})
+}
+const painted=hairPrint()
+const front=14,back=8,total=front+back
+function point(row:number,j:number,extra=0){
+  const [y,w,d,b,v]=rings[row]
+  if(!w)extra=0
+  const a=Math.PI*(j<=front?j/front-.5:.5+(j-front)/back)
+  const x=Math.sin(a)*w,side=Math.cos(a)
+  const seam=(b+d)*.5
+  const nose=side<=0?0:.024*Math.exp(-((x/.026)**2)-(((y+.056)/.038)**2))
+  const z=seam+(side>0?Math.pow(side,.72):side)*(d-b)*.5+nose
+  const u=.5+Math.sin(a)*.497*Math.min(1,w/.145)
+  return {pos:[x+extra*Math.sin(a),y,z+extra*side],u,v,shade:.59+.42*Math.max(0,side)}
+}
+function shell(kind:'head'|'cap'|'printed'){
+  const p:number[]=[],uv:number[]=[],rgb:number[]=[],idx:number[]=[]
+  const geometry=new T.BufferGeometry()
+  const scalp=kind!=='head',mesh=kind==='cap'
+  for(let row=0;row<rings.length;row++)for(let j=0;j<=total;j++){
+    const {pos,u,v,shade}=point(row,j,scalp?(mesh?.009:.0015):0)
+    const col=scalp?(.77+.17*Math.cos(j*3.4)+.13*Math.sin(row)) :shade
+    p.push(...pos);rgb.push(col,col,col)
+    // The nape samples the unmarked edge below the chin, never the eyes.
+    uv.push(...(scalp?[j/total,1-row/12]:[u,j>front&&j<total?.003:1-v]))
+    if(!row||!j)continue
+    if(scalp){
+      const edge=Math.min(j-1,front-j)
+      const stop=edge<0?9:edge===0?7:edge===1?4:edge===2?3:2
+      if(row>stop)continue
+    }
+    const i=row*(total+1)+j
+    idx.push(i-1,i,i-total-1,i-total-1,i-total-2,i-1)
+  }
+  geometry.setAttribute('position',new T.Float32BufferAttribute(p,3))
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+  geometry.setIndex(idx)
+  geometry.computeVertexNormals()
+  return new T.Mesh(geometry,scalp?(mesh?hair:painted):cloth)
+}
+const face=shell('head'),cap=shell('cap'),print=shell('printed')
+face.name='photographicFace';cap.name='meshHair';print.name='inkHair'
+export function sisterFace(index:number){
   const group=new T.Group()
   group.name='sisterFace'
-  group.add(mesh.clone())
+  group.add(face.clone(),cap.clone(),print.clone())
+  group.children[1].visible=false
+  group.scale.x=[1,.972,1.025][index]??1
   return group
+}
+export function selectHair(root:T.Object3D,ink:boolean){
+  root.traverse(m=>{
+    if(m.name==='meshHair')m.visible=!ink
+    if(m.name==='inkHair')m.visible=ink
+  })
 }

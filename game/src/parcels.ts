@@ -1,26 +1,6 @@
 import * as T from 'three'
 import { items,ready } from './factory'
 
-function tag(optional:boolean){
-  const c=document.createElement('canvas')
-  c.width=c.height=96
-  const g=c.getContext('2d')!
-  g.translate(48,48)
-  g.fillStyle=optional?'#a9ffdd':'#ffda8a'
-  g.strokeStyle='#321615'
-  g.lineWidth=4
-  g.beginPath()
-  for(let i=0;i<8;i++){
-    const radius=i%2?14:41,a=i*Math.PI/4
-    g.lineTo(radius*Math.cos(a),radius*Math.sin(a))
-  }
-  g.closePath();g.stroke();g.fill()
-  g.beginPath();g.arc(0,0,5,0,7);g.fillStyle='#8c2f24';g.fill()
-  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
-  const sprite=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false}))
-  sprite.scale.setScalar(.46)
-  return sprite
-}
 function starLamp(){
   const star=new T.Group()
   const s=new T.Shape()
@@ -52,10 +32,16 @@ function letter(name:boolean){
   g.strokeRect(6,6,244,164)
   g.beginPath();g.moveTo(6,8);g.lineTo(128,86);g.lineTo(250,8);g.stroke()
   g.fillStyle=name?'#ac3026':'#1b685d'
-  g.beginPath();g.arc(128,76,29,0,7);g.fill()
-  g.fillStyle='#ffe8b2';g.textAlign='center';g.font='bold 34px serif';g.fillText('★',128,86)
-  g.fillStyle='#49251b';g.font='bold 39px Microsoft YaHei,sans-serif'
-  g.fillText(name?'姓 名 联':'住 址 联',128,149)
+  g.beginPath();g.arc(128,82,34,0,7);g.fill()
+  g.strokeStyle='#fde4a8';g.lineWidth=2
+  g.beginPath();g.arc(128,82,29,0,7);g.stroke()
+  g.fillStyle='#ffe8b2'
+  if(name){
+    g.beginPath();g.arc(128,73,9,0,7);g.fill()
+    g.fill(new Path2D('M111 98 Q128 69 145 98Z'))
+  }else g.fill(new Path2D('M107 81L128 62L149 81H143V99H132V86H124V99H113V81Z'))
+  g.strokeStyle='#99633999'
+  for(let i=0;i<3;i++)g.stroke(new Path2D('M162 '+(126+i*9)+'q18 -8 34 0t34 0'))
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
   return new T.Mesh(new T.BoxGeometry(.71,.49,.042),new T.MeshBasicMaterial({map}))
 }
@@ -75,27 +61,21 @@ function shears(){
 }
 export function parcels(scene:T.Scene){
   const signs=items.filter(i=>i.bit).map(i=>{
-    const sprite=tag(i.bit===64)
-    scene.add(sprite)
     const parcel=i.bit===1 ? starLamp():i.bit===64?shears():[4,8].includes(i.bit)?letter(i.bit===4):null
     if(parcel)scene.add(parcel)
-    return {i,sprite,parcel,collected:-10}
+    return {i,parcel,collected:-10}
   })
   let previous=0
   return (t:number,mask:number,stage:number,x:number,z:number,still:boolean)=>{
     for(const entry of signs){
-      const {i,sprite,parcel}=entry
+      const {i,parcel}=entry
       const {bit,box}=i
       const show=i.zone<=stage && ready(bit,mask)
       if(t===0||!(mask&bit))entry.collected=-10
       else if(!(previous&bit))entry.collected=t
       // Uncollected items stay at full scale, even with reduced motion.
       const progress=show?0:still?1:T.MathUtils.clamp((t-entry.collected)/.29,0,1)
-      const dist=Math.hypot(box.x-x,box.z-z)
       const bob=still?0:Math.sin(t*2.8)*.046
-      sprite.visible=show && dist>3.2
-      const y=bit===2?4.36:bit===16?2.69:bit===32?2.45:2.1
-      sprite.position.set(box.x,y+bob,box.z)
       if(!parcel)continue
       parcel.visible=show||progress<1
       if(!parcel.visible)continue

@@ -10,7 +10,7 @@ function paint(w:number,h:number,draw:(g:Brush)=>void){
   draw(canvas.getContext('2d')!)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
-  map.magFilter=T.NearestFilter
+  map.magFilter=T.LinearFilter
   return map
 }
 function speckle(g:Brush,n:number,seed=41){

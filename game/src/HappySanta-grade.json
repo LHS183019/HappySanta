@@ -1,0 +1,24 @@
+{
+  "format": "HappySanta.grade.1",
+  "effects": {
+    "exposure": 14,
+    "contrast": 8,
+    "sat": 89,
+    "warm": 0,
+    "edge": 35,
+    "curve": 5,
+    "lines": 15,
+    "moire": 0,
+    "grain": 0,
+    "split": 5,
+    "shake": 0,
+    "ghost": 0,
+    "pixel": 20,
+    "poster": 50,
+    "dither": 21,
+    "ink": 0,
+    "hatch": 24,
+    "glow": 10,
+    "risk": 100
+  }
+}

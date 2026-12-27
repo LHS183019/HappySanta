@@ -95,12 +95,13 @@ test('renders a nonblank interactive game canvas', async ({ page }, testInfo) =>
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
-  await page.keyboard.press('q');
-  await page.locator('#back').click();
-  await expect(page.locator('h1')).toHaveText('夜班存根');
-  await page.locator('#back').click();
-  await expect(page.locator('.row')).toHaveCount(6);
-  await page.locator('#go').click();
+  const clock = await page.evaluate(() => window.__THREE_GAME_DIAGNOSTICS__!.elapsed);
+  await page.keyboard.down('Space');
+  await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__?.shot.lift === 1);
+  await expect(page.locator('#overlay')).toBeHidden();
+  expect(await page.evaluate(() => window.__THREE_GAME_DIAGNOSTICS__!.elapsed)).toBeGreaterThan(clock);
+  await page.keyboard.up('Space');
+  await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__?.shot.lift === 0);
   await expect(page.locator('#hud')).toBeVisible();
   const mobile=testInfo.project.name.includes('mobile');
   if(mobile) await page.locator('#flash').tap();
@@ -109,6 +110,7 @@ test('renders a nonblank interactive game canvas', async ({ page }, testInfo) =>
   if(mobile) await page.locator('#pause').tap();
   else await page.keyboard.press('Escape');
   await expect(page.locator('#overlay')).toHaveAttribute('data-mode','pause');
+  await expect(page.locator('#paper')).toBeHidden();
   await page.locator('#sound').click();
   await page.locator('#steady').click();
   await page.reload();
