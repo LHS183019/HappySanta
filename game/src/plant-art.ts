@@ -106,6 +106,23 @@ export function plantInteriors(scene:T.Scene){
       }
       if(bulbs.length)root.add(new T.Mesh(mergeGeometries(bulbs),glow))
     }
+    // Red mail sack split at the seam, with its cord trailing toward the exit.
+    if(i===20){
+      place(-12.12,20.7)
+      part(0,.065,0,1.04,.145,1.88,0x831f1b,ball)
+      part(0,.118,-.04,.704,.06,1.39,0x2a1210,ball)
+      for(const s of [-1,1]){
+        part(s*.374,.146,.021,.205,.149,1.47,s===1?0xae3123:0x851f19,ball)
+        part(s*.38,.201,-.441,.193,.048,.096,brass)
+      }
+      part(0,.124,.724,.943,.162,.254,berry,ball)
+      part(.42,.238,-.26,.238,.013,.34,enamel,cube,0,.145)
+      for(let k=0;k<18;k++){
+        const rad=k*.322
+        part(.64+.254*Math.cos(rad),.044,-.63+.264*Math.sin(rad),.11,.045,.066,brass,ball)
+      }
+      for(let k=0;k<11;k++)part(.75+k*.071,.035,-.84-.041*k+.066*Math.sin(k*.81),.137,.039,.071,brass,ball)
+    }
     function bowl(a:number,y:number,b:number){
       part(a,y+.071,b,.316,.167,.316,berry,new T.CylinderGeometry(.5,.29,1,12))
       tube(a,y+.155,b,.298,.016,0xffe6af)

@@ -16,21 +16,39 @@ aside select{width:100%}aside label{font-size:12px;color:#4d6661;flex:1}input[ty
 footer{margin:13px 0;gap:15px}footer i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px}p{line-height:1.75;font-size:13px;color:#526860}#xy,#id,#status{font:13px Consolas,monospace}#status{color:#8d4b20;line-height:1.7;white-space:pre-line;max-height:148px;overflow:auto}
 #notice{min-height:20px;color:#963c28}#patrol{accent-color:#193e37;vertical-align:middle;min-height:18px}#grid{padding:4px}
 @media(max-width:930px){main{grid-template-columns:1fr}aside{padding:0;border:0}#frame{height:47vh;min-height:270px}header{gap:6px}h1{font-size:17px}small{display:none}}
+[hidden]{display:none!important}
+#layers{display:flex;align-items:center;gap:12px}
+#layers label,#mount label{display:flex;align-items:center;gap:5px;cursor:pointer}
+#layers input,#mount input{min-height:16px;accent-color:#185a52;margin:0}
+#layers b{font:600 12px Consolas;color:white;min-width:22px;text-align:center;padding:3px 4px}
+#layers label:first-child b{background:#754294;transform:skew(-8deg)}
+#layers label:last-child b{background:#1767ac;border-radius:10px}
+#mount{padding:11px;border:1px solid #d3d7c9;background:#eeefe6;border-radius:6px}
+#mount .flex{margin:5px 0 10px;flex-wrap:nowrap}
+#mount p{font-size:12px;line-height:1.5;margin:8px 0 0}
+#rotate{white-space:nowrap}
 </style>
 <body>
 <header><h1><small>HAPPY SANTA / 01</small>场地编辑室</h1><select id="map"><option value="factory">圣诞工厂</option><option value="manor">纸嫁夜</option></select><div class="push" id="save"></div><button id="load">导入 JSON</button><input type="file" accept=".json" hidden id="file"><button id="export">导出配置 ↓</button></header>
 <main><section>
-<nav><button id="fit">全图</button><span id="rooms" class="flex"></span><button id="out">−</button><button id="in">＋</button><label class="push"><input type="checkbox" id="patrol">巡逻点</label>
+<nav><button id="fit">全图</button><span id="rooms" class="flex"></span><button id="out">−</button><button id="in">＋</button><span id="layers" class="push"><label><input type="checkbox" id="clues" checked><b>6</b>线索</label><label><input type="checkbox" id="supplies" checked><b>15</b>补给点</label></span>
+<label><input type="checkbox" id="patrol">巡逻点</label>
 <select id="grid" aria-label="吸附间距"><option value=".1">0.1 m</option><option value=".5" selected>0.5 m</option><option value="1">1 m</option></select></nav>
 <div id="frame"><svg id="plan" aria-label="可拖动的场地图"></svg></div>
 <footer id="key"></footer><div class="flex"><span id="xy">X →　 Z ↓</span><span class="push" id="notice"></span></div>
-<p>拖动物件改变位置，拖动空地平移，滚轮缩放。方向键微调，按住 Shift 可按 0.1 米移动。道具连同承载它的桌台一起移动。墙体和门闸固定。导出的 JSON 只包含当前章节，可发回来继续调整。</p>
+<p>拖动物件改变位置，拖动空地平移，滚轮缩放。方向键微调，按住 Shift 可按 0.1 米移动。道具连同承载它的桌台一起移动。墙体和门闸固定。<span id="spot-help">紫色标记代表线索，蓝色标记代表候选补给架。箭头指向玩家站立的一侧，选中后按 R 旋转。</span>导出的 JSON 只包含当前章节，可发回来继续调整。</p>
 </section>
 <aside>
 <div class="flex"><button id="undo">撤销</button><button id="redo">重做</button><button id="reset" class="push">重置</button></div>
 <select id="type" aria-label="对象类型"></select><select id="object" aria-label="选中对象"></select>
 <h2 id="title"></h2><p id="id"></p>
 <div class="flex"><label>X / 米<input id="x" type="number" step="0.1"></label><label>Z / 米<input id="z" type="number" step="0.1"></label></div>
+<div id="mount" hidden>
+<label for="direction">互动面朝向</label>
+<div class="flex"><select id="direction"><option value="0">↓ 南</option><option value="1">→ 东</option><option value="2">↑ 北</option><option value="3">← 西</option></select><button id="rotate" title="按 R 顺时针转 90 度">旋转 R</button></div>
+<label><input type="checkbox" id="snap" checked>拖动时吸附墙面</label>
+<p id="spot-info"></p>
+</div>
 <button id="focus">定位</button> <button id="restore">恢复原位</button>
 <p id="desc"></p><b id="count"></b><p id="status"></p>
 </aside></main>

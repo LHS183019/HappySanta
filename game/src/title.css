@@ -1,4 +1,7 @@
 /* Title and pause share a single keyboard-friendly menu. */
+#overlay #enable-music{position:fixed;top:var(--top);right:var(--right);display:flex;align-items:center;gap:9px;padding:6px 12px;background:#160e09ae;border:1px solid #deb47970;color:#f3d8ae;font:16px var(--type);letter-spacing:.1em}
+#enable-music svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6}
+#overlay:not([data-mode=intro]) #enable-music{display:none}
 body #overlay[data-mode]{
   position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
   gap:clamp(40px,10vw,190px);padding:5vh 6vw;overflow:auto;pointer-events:auto;

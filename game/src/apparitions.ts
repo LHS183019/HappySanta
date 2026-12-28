@@ -27,23 +27,30 @@ export function stare(head:T.Object3D){
   face.updateMorphTargets()
   const beard=head.getObjectByName('stageBeard')
   const path=new T.CubicBezierCurve3()
-  const geo=new T.CylinderGeometry(.066,.065,1,8,22,true)
-  const neck=new T.Mesh(geo,new T.MeshLambertMaterial({color:0xbc877a,emissive:0x372022,side:T.DoubleSide}))
-  neck.name='延伸颈部'
+  // Deform the existing neck. Sharing vertices around each ring avoids
+  // a lighting seam, and the resting mesh never protrudes through a bend.
+  const neck=torso.getObjectByName('neck') as T.Mesh<T.BufferGeometry>
+  const resting=neck.geometry,geo=new T.BufferGeometry()
+  const sides=8,segments=26,index:number[]=[]
+  for(let j=0;j<segments;j++)for(let k=0;k<sides;k++){
+    const a=j*sides+k,b=j*sides+(k+1)%sides
+    index.push(a,b,a+sides,b,b+sides,a+sides)
+  }
+  geo.setIndex(index)
+  geo.setAttribute('position',new T.BufferAttribute(new Float32Array((segments+1)*sides*3),3).setUsage(T.DynamicDrawUsage))
   neck.frustumCulled=false
-  torso.add(neck)
   const point=new T.Vector3(),normal=new T.Vector3(),side=new T.Vector3(),up=new T.Vector3()
   const target=new T.Vector3(),q=new T.Quaternion(),local=new T.Quaternion()
   const pos=geo.attributes.position
   const facing=new T.Matrix4()
   return (amount:number,camera:T.PerspectiveCamera,studio=false,preview?:number)=>{
     head.position.copy(rest)
-    neck.visible=amount>.001
+    neck.geometry=amount>.001?geo:resting
     const expression=preview??smoothstep(amount,.12,.94)
     face.morphTargetInfluences![0]=expression
     // The same beard height in both comparison poses keeps the lips visible.
     if(beard)beard.position.y=-.032
-    if(!neck.visible)return
+    if(neck.geometry===resting)return
     if(studio)torso.localToWorld(target.set(.36,1.13,1.06))
     else camera.localToWorld(target.set(Math.min(.21,camera.aspect*.17),.045,-.62))
     head.position.lerp(torso.worldToLocal(target),amount)
@@ -52,19 +59,22 @@ export function stare(head:T.Object3D){
     torso.getWorldQuaternion(local).invert()
     head.quaternion.slerp(local.multiply(q),amount)
     head.rotateZ(-.17*amount)
-    path.v0.set(0,.56,0)
-    path.v3.copy(head.position).add(point.set(0,-.065,0).applyQuaternion(head.quaternion))
-    path.v1.copy(path.v0).add(point.set(0,.25+amount*.76,.18*amount))
-    path.v2.copy(path.v3).add(point.set(0,-.26,-.38*amount).applyQuaternion(head.quaternion))
+    // Start inside the ribbed collar, with the resting neck's forward
+    // slope. Keep the end inside the skull even as the head turns.
+    path.v0.set(0,.539,.0039)
+    path.v3.copy(head.position).add(point.set(0,-.025,-.009).multiply(head.scale).applyQuaternion(head.quaternion))
+    path.v1.copy(path.v0).add(point.set(0,.069+.94*amount,.01+.124*amount))
+    path.v2.copy(path.v3).add(point.set(0,-.069-.15*amount,-.01-.39*amount).applyQuaternion(head.quaternion))
     up.set(1,0,0)
-    for(let j=0;j<=22;j++){
-      const t=j/22
+    for(let j=0;j<=segments;j++){
+      const t=j/segments
       path.getPoint(t,point);path.getTangent(t,normal)
       side.crossVectors(normal,up).normalize();up.crossVectors(side,normal).normalize()
-      for(let k=0;k<=8;k++){
-        const a=k*Math.PI/4,r=.062+.004*Math.cos(32*t)
-        target.copy(point).addScaledVector(side,r*Math.sin(a)).addScaledVector(up,r*Math.cos(a))
-        pos.setXYZ(j*9+k,target.x,target.y,target.z)
+      const r=.072-.010*smoothstep(t,0,.46)+.004*smoothstep(t,.74,1)
+      for(let k=0;k<sides;k++){
+        const a=k*2*Math.PI/sides
+        target.copy(point).addScaledVector(side,(r-.001)*Math.sin(a)).addScaledVector(up,r*Math.cos(a))
+        pos.setXYZ(j*sides+k,target.x,target.y,target.z)
       }
     }
     pos.needsUpdate=true;geo.computeVertexNormals()

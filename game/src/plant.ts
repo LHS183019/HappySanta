@@ -45,7 +45,7 @@ export const bayGaps:[number,number,boolean,number][]=[
 export const westEdge=Math.min(-20,...suites.map(r=>r.l))
 export const onPlant=(x:number,z:number)=>(x>=-20&&x<=100&&Math.abs(z)<=17)||suites.some(r=>x>=r.l&&x<=r.r&&z>=r.t&&z<=r.b)
 export const portals=[
-  // x, z, sign above the door, patrol sequence past the threshold
+  // x, z, door finish key, patrol sequence past the threshold
   [-7,-17,'包装耗材库',[0]],[3,-17,'休息室',[4,5]],[-3,17,'盥洗室',[6,7]],
   [-20,-4,'员工通道',[1,3]],[-20,4,'更衣室',[3,1]],
   [29,-17,'退件检查',[8,10,11,9]],[41,-17,'退信处',[9,11,10,8]],
@@ -61,10 +61,12 @@ export const openings:[number,number,boolean,number][]=[
   [90,14,true,1.5],[95,17,false,1.6]
 ]
 type Fixture='shelves'|'cart'|'bench'|'lockers'|'sofa'|'table'|'sink'|'stall'|'cleaning'|'coffee'|'fridge'|'files'|'bins'|'terminal'|'printer'|'tools'|'power'|'boiler'|'mail'|'goat'|'nisse'|'clock'
+export const startCart={x:-9.41,z:19.5}
+export const startShelf={x:-15.6,z:20.6,width:4.92}
 export const fixtures:[Fixture,number,number,number,number,number?][]=[
   // angle in quarter turns. Local +Z is the front.
-  ['shelves',-15.6,20.6,4.92,1,1],['bench',-10.89,23.25,2.98,.77,2],
-  ['cart',-9.41,19.5,1.83,.84,3],['goat',-14.25,18.15,1.1,.55],
+  ['shelves',startShelf.x,startShelf.z,startShelf.width,1,1],['bench',-10.89,23.25,2.98,.77,2],
+  ['cart',startCart.x,startCart.z,1.83,.84,3],['goat',-14.25,18.15,1.1,.55],
   ['shelves',-11.2,-20,4.6,1,1],['shelves',-7.9,-22.2,4.9,1],
   ['cart',-5.3,-19.7,1.45,.96,3],['goat',-9,-20,1.1,.55,1],
   ['power',99.1,-13,5.4,1.26,3],['boiler',93.46,-15.48,1.96,1.96],

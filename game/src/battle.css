@@ -9,15 +9,30 @@
 #vital{position:absolute;top:5%;left:2%;width:16%}
 #vital .bar{height:13px}
 #vital #hero-hp{background:#c1d6b9}
+#power-title{display:block;color:#ffdfa4;font:14px/1.6 KaiTi,serif;white-space:nowrap}
+#vital.shortfall #power-title{color:#ff7966}
+#vital .bar:nth-child(2){position:relative}
+#vital .bar:nth-child(2)::after{content:"";position:absolute;inset:2px;background:linear-gradient(90deg,transparent 19.6%,#53331c 20% 20.6%,transparent 21% 59.6%,#53331c 60% 60.6%,transparent 61%)}
+#hud #attacks #gather{touch-action:none;border-bottom-color:#e1c984}
 #vital #anger{background:#ffbc53}
 #attacks{position:absolute;bottom:5%;right:4%;display:flex;gap:1vw}
 #hud #attacks button{display:flex;align-items:center;gap:7px;font-size:16px;padding:9px 14px;background:#120e10ba;color:#ebdabc;border-bottom:2px solid #bc8c56}
 #hud #attacks .charged{color:#ffe992;background:#831d11ca;box-shadow:0 0 17px #f672224d}
 #hud #attacks .waiting,#hud #skill:not(.charged){opacity:.55}
-@media(pointer:coarse),(max-width:660px){
+#battle.unsealing{box-shadow:inset 0 8vh #090506,inset 0 -8vh #090506}
+#fusion-line.dialogue{bottom:13%;font-size:clamp(19px,3vw,38px);letter-spacing:.09em}
+#fusion-line.danger{bottom:auto;top:21%;font-size:clamp(17px,2.1vw,30px);letter-spacing:.13em;color:#ffda96;text-shadow:0 1px 4px #000,0 0 11px #8b0800}
+#fusion-line.now{font-weight:bold;color:#fff5d7;text-shadow:0 0 8px red,0 2px 4px #000}
+#overlay[data-page=jump] #jump{max-height:63vh;overflow-y:auto}
+@media(max-width:980px){
+  #hud #attacks button{font-size:14px;padding:7px;gap:4px}
+}
+@media(pointer:coarse),(max-width:800px){
   #hud #attacks kbd{display:none}
-  #hud #attacks{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
-  #hud #attacks button{min-height:52px}
+  #hud #attacks{display:grid;grid-template-columns:repeat(2,auto);gap:6px;max-width:94%}
+  #hud #attacks button{min-height:43px;font-size:14px;padding:6px 9px}
+  #hud #attacks #skill{grid-column:span 2;grid-row:1;justify-content:center}
+  #hud #attacks #skill-name{white-space:nowrap}
   #enemy{width:52%;left:24%;top:3%}
   #vital{top:3%}
 }

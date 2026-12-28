@@ -8,7 +8,7 @@ html=html.replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/,(_,u
   return '<script type="module">'+code+'</script>'
 })
 if(!html.includes('<style>')||html.length<100000)throw Error('Expected a single JS and CSS bundle')
-const license=readFileSync('node_modules/three/LICENSE','utf8')
+const license=readFileSync('node_modules/three/LICENSE','utf8')+'\n\nReceipt lettering / Ma Shan Zheng subset\n'+readFileSync('src/MaShanZheng-OFL.txt','utf8')
 writeFileSync('../index.html',html+'\n<!--\n'+license+'\n-->\n')
 writeFileSync('../无敌恐怖圣诞杀手.html',html+'\n<!--\n'+license+'\n-->\n')
 // A direct, self-contained entry to the extra chapter, including the factory switch.

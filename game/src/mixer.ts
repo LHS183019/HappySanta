@@ -13,7 +13,7 @@ const slots = {
   name:['拿姓名联',.53],address:['拿住址联',.54],
   press:['压印礼签',.44],lever:['拉下放行闸',.49],
   cut:['剪存根',.4],boat:['乘雪橇',.4],
-  blade:['拔剑',.5],egg:['投掷奶蛋',.45],slam:['重击',.55],roar:['奶娃大笑',1]
+  blade:['拔剑',.5],egg:['奶弹发射',.45],slam:['重击',.55],roar:['奶啸断魂',1]
 } as const
 type Slot=keyof typeof slots
 const keys=Object.keys(slots) as Slot[]
@@ -38,6 +38,9 @@ export function mixer(audio:Foley,night:boolean){
   const cache=new Map<Slot,AudioBuffer>()
   const local=new Map<Slot,RecordFile>()
   let bed:AudioBufferSourceNode|undefined,bus:GainNode|undefined,filter:BiquadFilterNode|undefined
+  const enable=document.getElementById('enable-music')!
+  let titleTrack:HTMLAudioElement|undefined
+  let titleURL=''
   let previous='',laughAfter=0,humAfter=0,suspended=false
   let lastBeat=0,oldFreeze=false,oldAsh=false,loaded=false
   const plays:Partial<Record<Slot,number>>={}
@@ -56,28 +59,69 @@ export function mixer(audio:Foley,night:boolean){
     if(saved)try{return await ctx.decodeAudioData(saved.bytes.slice(0))}catch{local.delete(id)}
     return ctx.decodeAudioData(builtIn(id))
   }
+  function stopTitle(){
+    const offset=titleTrack?.currentTime??0
+    titleTrack?.pause()
+    titleTrack=undefined
+    if(titleURL)URL.revokeObjectURL(titleURL)
+    titleURL=''
+    return offset
+  }
+  // Start the title independently of the effects bank. Once Web Audio is
+  // running, hand over at the same playhead so the mix can follow the hunt.
+  function titleMusic(){
+    if(audio.ctx?.state==='running'||audio.muted||bed)return
+    const file=local.get('score')
+    const track=titleTrack=new Audio(file?(titleURL=URL.createObjectURL(new Blob([file.bytes]))):url('score'))
+    track.loop=true
+    track.volume=.48*slots.score[1]
+    track.playbackRate=night?.87:1
+    track.preservesPitch=false
+    void track.play().catch(()=>{
+      if(track===titleTrack&&!audio.muted&&audio.ctx?.state!=='running')enable.hidden=false
+    })
+  }
   function music(){
     const ctx=audio.ctx
     const clip=cache.get('score')
+    if(!ctx||ctx.state!=='running'||!clip||!bus||!filter)return
+    const offset=stopTitle()
     bed?.stop()
-    if(!ctx||!clip||!bus||!filter)return
     bed=ctx.createBufferSource()
     bed.buffer=clip;bed.loop=true;bed.playbackRate.value=night?.87:1
-    bed.connect(filter);bed.start()
+    bed.connect(filter);bed.start(0,offset%clip.duration)
     plays.score=(plays.score||0)+1
   }
-  function start(){
+  function audioState(){
+    if(audio.ctx?.state!=='running')return
+    enable.hidden=true
+    if(!bed)music()
+  }
+  enable.onclick=()=>{audio.start();audioState()}
+  function start(menu=false){
     const ctx=audio.ctx
-    if(!ctx||!audio.bus)return
+    if(!ctx||!audio.master)return
     suspended=false
-    if(bus)return
-    bus=ctx.createGain();bus.gain.value=.001
+    audio.effects(!menu)
+    if(bus){
+      if(menu){
+        bus.gain.setTargetAtTime(slots.score[1],ctx.currentTime,.45)
+        filter?.frequency.setTargetAtTime(3100,ctx.currentTime,.36)
+      }
+      return
+    }
+    bus=ctx.createGain();bus.gain.value=slots.score[1]
     filter=ctx.createBiquadFilter();filter.frequency.value=3100
-    filter.connect(bus).connect(audio.bus)
-    restore.then(()=>Promise.all(keys.map(async id=>{
-      cache.set(id,await decode(id))
-      if(id==='score')music()
-    }))).then(()=>{loaded=true}).catch(e=>console.warn('无法加载音效',e))
+    filter.connect(bus).connect(audio.master)
+    ctx.addEventListener('statechange',audioState)
+    restore.then(async()=>{
+      titleMusic()
+      await Promise.all(keys.map(async id=>{
+        cache.set(id,await decode(id))
+        if(id==='score')audioState()
+      }))
+      loaded=true
+    }).catch(e=>console.warn('无法加载音效',e))
   }
   function play(id:Slot,pan=0,level=1,rate=1){
     const c=audio.ctx,clip=cache.get(id)
@@ -139,6 +183,12 @@ export function mixer(audio:Foley,night:boolean){
   document.body.append(dialog)
   const note=dialog.querySelector('#track-note')!
   const demo=new Audio()
+  // Keep the recording editor's audition separate from the looping score.
+  const duck=(value:number)=>{
+    if(bus&&audio.ctx)bus.gain.setTargetAtTime(value,audio.ctx.currentTime,.06)
+  }
+  demo.onplaying=()=>duck(0)
+  demo.onpause=()=>duck(suspended?.025:slots.score[1])
   let objectURL=''
   function stop(){demo.pause();if(objectURL)URL.revokeObjectURL(objectURL);objectURL=''}
   dialog.onclose=stop

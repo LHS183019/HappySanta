@@ -20,7 +20,7 @@ import { Hunt, Floor, blocked, chaseSpeed } from './hunt'
 import { Foley } from './foley'
 import {wings} from './annex'
 import { parcels } from './parcels'
-import { inspectionLight } from './lantern'
+import { beamStrength, inspectionLight } from './lantern'
 import tickURL from './holiday.webp?inline'
 import { paperFibre } from './printworks'
 import {defaults,original,preset,parseGrade,savedGrade,encodeGrade} from './grade'
@@ -55,8 +55,16 @@ const camera=new T.PerspectiveCamera(68,1,.055,65)
 const world=night?createManor(scene,boxes):createWorld(scene,boxes)
 const roomUpdate=sideRooms(scene,sideDoors,night)
 const pack=night?null:keepsakes(scene)
+const hasLamp=()=>!pack||pack.state.hasLamp
 type Pickup=NonNullable<typeof pack>['active'][number]
 let preview=false,inspecting=false,arrival=false
+// Opening beats use game time so pausing keeps the line, hand and sound in sync.
+const opening={
+  wake:2.65,first:3.65,stand:5.6,notice:6.7,reach:8.6,grip:9.75,
+  read:11.65,fold:13.9,call:15.1,end:18.6
+}
+const pickingUp=()=>arrival&&clock<opening.call
+const floorNote=new T.Vector3(factory.spawns[0].x-.53,.029,factory.spawns[0].z-.77)
 let entryPack='',entryStage=-1
 const actors=night?createHaunts(scene):createActors(scene,camera)
 const labels=night?rites(scene):parcels(scene)
@@ -127,7 +135,19 @@ el('champion').onclick=()=>{
 let battling=false,resumeDuel=false
 const touch=matchMedia('(pointer:coarse)').matches
 const practice=!night&&(document.body.dataset.start==='duel'||location.hash==='#duel')
-const controlsFight=touch?'左手移动，右手攻击或闪避。<br>杀气够时，点大笑打断周静怡。':'WASD 移动　空格闪避<br>J 或左键挥打　K 或右键投掷<br>L 奶娃大笑，消耗六成杀气并打断攻击'
+function controlsFight(){
+  const second=battling&&arena?.state.phase
+  const special=second?'亿万奶娃，听我号令（60）　召唤援军':'奶啸断魂（60）　打断近处的攻击'
+  const tip=second?'<br>周静怡免疫眩晕。坠击落地前闪避，趁她落地近攻。':''
+  return (touch?'左手移动，右手攻击或闪避。按住蓄力积累奶娃之力。<br>蛙斩三式　奶弹发射（20）<br>':
+    'WASD 移动　空格闪避　按住 R 积累奶娃之力<br>J 或左键 蛙斩三式　K 或右键 奶弹发射（20）<br>L ')+special+tip
+}
+let chargeFinger=-1
+const gather=el('gather')
+gather.onpointerdown=e=>{
+  if(!battling||mode!=='active'||chargeFinger!==-1)return
+  e.preventDefault();chargeFinger=e.pointerId;gather.setPointerCapture(e.pointerId)
+}
 function beginDuel(retry=false){
   reading=false;lift=lower=0
   resetInput()
@@ -153,7 +173,7 @@ let reading=false,holdTime=0
 paperFibre()
 const nav=new Floor()
 let navStage=-1,routeKey='',waypoint={x:0,z:0},origin={x:0,z:0}
-let lit=true,still=matchMedia('(prefers-reduced-motion: reduce)').matches
+let lit=false,still=matchMedia('(prefers-reduced-motion: reduce)').matches
 try{
   still=localStorage.getItem('santa-motion')===null?still:localStorage.getItem('santa-motion')==='off'
   sound.muted=localStorage.getItem('santa-mute')==='on'
@@ -180,6 +200,21 @@ const knob=stick.firstElementChild as HTMLElement
 const status=el('cue')
 const prompt=el('prompt')
 const hud=el('hud')
+const eyelids=el('eyelids')
+let hint='',hintLeft=0,lampPickedAt=-1
+function teach(action:'list'|'lamp'|'drink'){
+  hint={
+    list:touch?'按住左上角纸签查看清单':'[ Space ]  按住查看清单',
+    lamp:touch?'轻触手电图标开关手电筒':'[ F ]  开关手电筒',
+    drink:touch?'轻触能力饮料加速 5 秒':'[ 1 ]  喝能力饮料，加速 5 秒'
+  }[action]
+  hintLeft=3.2
+}
+function syncLamp(){
+  el('flash').hidden=!hasLamp()
+  el('power').hidden=!pack?.state.hasLamp
+  el('flash').setAttribute('aria-pressed',String(lit))
+}
 const compass=el('compass').firstElementChild as SVGSVGElement
 const toast=el('toast')
 const overlay=el('overlay')
@@ -207,7 +242,7 @@ function read(){
   try{const n=Number(localStorage.getItem(slot));return n===1||n===2||(!night&&(n===3||n===4))?n:0}catch{return 0}
 }
 function resetInput(){
-  keys.clear()
+  keys.clear();chargeFinger=-1
   notePointer=-1
   lookId=stickId=-1
   stickX=stickY=0
@@ -219,16 +254,18 @@ function spawn(at:number,retry=false){
   inspecting=false
   el('evidence').hidden=true
   el('tour').hidden=!preview
+  document.body.classList.toggle('touring',preview)
   arrival=!night&&!debugging&&at===0&&!retry
+  eyelids.hidden=true
   el('arrival').hidden=!arrival
-  el('provisions').hidden=night
+  hud.classList.toggle('picking-up',arrival)
   if(pack){
     if(!retry){
       entryStage=at;entryPack=''
       if(!debugging&&at>0)try{entryPack=localStorage.getItem(slot+'-pack')||''}catch{}
     }
     if(entryPack&&entryStage===at)pack.restore(entryPack,at)
-    else pack.reset()
+    else pack.reset(at>0)
     if(!entryPack||entryStage!==at){
       entryStage=at;entryPack=JSON.stringify({stage:at,state:pack.state})
     }
@@ -250,14 +287,23 @@ function spawn(at:number,retry=false){
   walkTime=stepTime=toastTime=clock=0
   hunt=new Hunt(boxes)
   lastCue='';boots=0;routeKey=''
-  lit=!pack||pack.state.charge>0
-  el('flash').setAttribute('aria-pressed',String(lit))
+  hintLeft=0;lampPickedAt=-1
+  lit=hasLamp()&&(!pack||pack.state.charge>0)
+  syncLamp()
   el('shade').classList.remove('danger')
   resetInput()
   el('slats').hidden=true
   status.textContent=toast.textContent=prompt.textContent=''
 }
-const instructions=(touch? '左手移动，推到底奔跑　右手转头<br>靠近后点互动　按住纸签看清单':'<kbd>WASD</kbd> 移动　鼠标转头　<kbd>Shift</kbd> 跑<br><kbd>E</kbd> 互动或躲藏　按住 <kbd>空格</kbd> 看清单　<kbd>F</kbd> 手电　<kbd>Esc</kbd> 暂停')+(night?'':touch?'<br>点饮料加速 5 秒　电池耗尽自动换电':'<br><kbd>1</kbd> 喝饮料加速 5 秒　电池耗尽自动换电<br><kbd>E</kbd> 开关侧门、捡补给或查看线索')
+function instructions(){
+  const lamp=hasLamp()?(touch?'　点手电图标开关':'　<kbd>F</kbd> 手电'):''
+  const base=touch?'左手移动，推到底奔跑　右手转头<br>靠近后点互动　按住纸签看清单'+lamp:
+    '<kbd>WASD</kbd> 移动　鼠标转头　<kbd>Shift</kbd> 跑<br><kbd>E</kbd> 互动或躲藏　按住 <kbd>空格</kbd> 看清单'+lamp+'　<kbd>Esc</kbd> 暂停'
+  if(night)return base
+  return base+(pack?.drinkUnlocked?(touch?'<br>点能力饮料加速 5 秒':'<br><kbd>1</kbd> 喝能力饮料加速 5 秒'):'<br>能力饮料可加速 5 秒')+
+    (hasLamp()?'　电池耗尽自动换电':'　手电筒在暂存间推车的纸箱上')+
+    (touch?'':'<br><kbd>E</kbd> 开关侧门、捡补给或查看线索')
+}
 let sub=''
 function page(name=''){
   sub=name
@@ -269,7 +315,7 @@ function page(name=''){
   el('prefs').hidden=name!=='settings'
   el('back').hidden=!name
   el('masthead').hidden=!intro
-  el('controls').innerHTML=name==='controls'||(!name&&mode==='pause')?((battling||resumeDuel)?controlsFight:instructions):name==='exit'?'现在可以关闭游戏窗口了。':''
+  el('controls').innerHTML=name==='controls'||(!name&&mode==='pause')?((battling||resumeDuel)?controlsFight():instructions()):name==='exit'?'现在可以关闭游戏窗口了。':''
   el('fresh').hidden=practice||!intro||!stage
   el('chapter').hidden=el('quit').hidden=!intro
   el('title-screen').hidden=intro
@@ -309,7 +355,7 @@ function panel(next:typeof mode,reason=''){
     }
     if(battling){
       result.querySelector('h2')!.textContent=won?(mask&64?'最后一张存根':'派送完成'):'你倒在了周静怡的剑下'
-      result.querySelector('p')!.textContent=won?(mask&64?'你剪过的存根在她手里碎成了灰。这次，门外终于没有脚步了。':'雪停了。奶娃的肚子里传来第四个人的笑声。'):'红圈收满前闪避，或靠近后用大笑打断她。'
+      result.querySelector('p')!.textContent=won?(mask&64?'你剪过的存根在她手里碎成了灰。这次，门外终于没有脚步了。':'雪停了。奶娃的肚子里传来第四个人的笑声。'):arena?.state.phase?'全场坠击落地前闪避。她在空中时用奶弹或召唤援军，落地后再近攻。':'红圈收满前闪避，或靠近后用奶啸断魂打断她。'
     }
     if(preview&&won){
       el('stamp').textContent='预 览'
@@ -318,8 +364,10 @@ function panel(next:typeof mode,reason=''){
     }
     go.textContent=won?'再玩一局':battling?'重试终战':'从本区重试'
   }else go.textContent=mode==='intro'?(resumeDuel?(practice?'预览终战':'继续终战'):stage?'继续游戏':'开始游戏'):'继续游戏'
-  mix.hush()
-  if(next==='pause'||next==='intro')void sound.ctx?.suspend()
+  if(next==='pause'||next==='intro'){
+    sound.start()
+    mix.start(true)
+  }else mix.hush()
 }
 function lock(){
   if(!touch && !document.pointerLockElement && canvas.requestPointerLock){
@@ -336,6 +384,9 @@ function play(){
   mode='active';overlay.hidden=true;hud.hidden=false
   sound.start();mix.start()
   if(arrival&&clock===0){
+    eyelids.style.setProperty('--dark','1')
+    eyelids.style.opacity='1'
+    eyelids.hidden=false
     mix.play('drag',-.4,.74,.76);mix.play('door',.45,.9,.68)
   }
   if(retry||resumeDuel)beginDuel(retry)
@@ -353,14 +404,24 @@ function putAway(){
 el('put-away').onclick=putAway
 function collect(m:Pickup){
   if(!pack)return
+  const firstDrink=m.kind==='soda'&&!pack.drinkUnlocked
   const letter=pack.take(m)
+  if(m.kind==='lamp'){
+    lampPickedAt=clock
+    lit=true
+    syncLamp()
+    mix.play('light',.15,.95)
+    teach('lamp')
+    return
+  }
   if(!letter){
     mix.play('light',0,.8,1.28)
-    if(m.kind==='cell'&&!pack.state.charge){
+    if(m.kind==='cell'&&hasLamp()&&!pack.state.charge){
       pack.state.cells--;pack.state.charge=100
       if(!lit)toggleLight()
       message('装入电池，手电重新亮了。',true)
-    }else message(m.kind==='cell'?'备用电池 +1':'提神饮料 +1　·　'+(touch?'点饮料':'按 1')+' 加速 5 秒',true)
+    }else if(firstDrink)teach('drink')
+    else message(m.kind==='cell'?'备用电池 +1':'能力饮料 +1',true)
     return
   }
   checkPaper(false);resetInput();lift=lower=0
@@ -373,8 +434,8 @@ function collect(m:Pickup){
   el('evidence').hidden=false
 }
 function drink(){
-  if(!pack||battling||mode!=='active'||p.hidden||inspecting||hunt.freeze||pack.state.boost>0)return
-  if(!pack.state.sodas){message('没有饮料了。找找侧室里的红罐。',true);return}
+  if(!pack?.drinkUnlocked||battling||mode!=='active'||pickingUp()||p.hidden||inspecting||hunt.freeze||pack.state.boost>0)return
+  if(!pack.state.sodas){message('能力饮料用完了。找找侧室里的红罐。',true);return}
   pack.state.sodas--;pack.state.boost=5
   mix.play('light',0,.9,1.66);sound.hit(391,.22,.12,.075)
 }
@@ -386,7 +447,7 @@ function tickGear(dt:number){
   if(!pack)return
   const gear=pack.state
   gear.boost=Math.max(0,gear.boost-dt)
-  if(preview||!lit||p.hidden||dread.dark)return
+  if(!gear.hasLamp||preview||!lit||p.hidden||dread.dark)return
   gear.charge=Math.max(0,gear.charge-dt*100/105)
   if(!gear.charge){
     if(gear.cells){
@@ -402,8 +463,8 @@ function focusItem(){
   if(pack)for(const mark of pack.active){
     const {box:b,normal}=mark,dx=p.x-b.x,dz=p.z-b.z
     if(mark.root.visible&&mark.zone<=stage&&Math.hypot(dx,dz)<1.86&&
-      normal.x*dx+normal.z*dz>0&&Math.cos(yaw)*dz-Math.sin(yaw)*dx>.49*Math.hypot(dx,dz)&&
-      !boxes.some(o=>!open(o,stage)&&blocked(p,b,o,0)))
+      (!normal||normal.x*dx+normal.z*dz>0)&&Math.cos(yaw)*dz-Math.sin(yaw)*dx>.49*Math.hypot(dx,dz)&&
+      !boxes.some(o=>o!==mark.support&&!open(o,stage)&&blocked(p,b,o,0)))
       return {box:b,zone:mark.zone,bit:-2,label:mark.label,mark}
   }
   for(const b of sideDoors){
@@ -425,7 +486,7 @@ function focusItem(){
   return best
 }
 function interact(){
-  if(mode!=='active')return
+  if(mode!=='active'||pickingUp())return
   if(inspecting){putAway();return}
   if(hunt.freeze)return
   const item=focusItem()
@@ -472,17 +533,17 @@ function interact(){
     return
   }
   if(item!.bit===2||item!.bit===16){stage++;save(stage)}
-  if(item!.bit===1)sound.alarm(0)
+  if(!preview&&item!.bit===1)sound.alarm(0)
   if(!preview)dread.take(item!.bit,clock)
   if(!preview)message(notes[item!.bit])
-  else message(['','','货架库已开','','','装车站已开'][Math.log2(item!.bit)+1]||item!.label+'　✓',true)
+  else message(item!.bit===2?'下一区已开放':item!.bit===16?'最后一区已开放':item!.label+'　✓',true)
 }
 
 go.onclick=play
 // The checklist is an in-world action. It never touches the pause state,
 // held movement keys, audio timeline, or mouse capture.
 function checkPaper(show:boolean){
-  if(battling||mode!=='active'||p.hidden||show===reading)return
+  if(battling||mode!=='active'||pickingUp()||inspecting||p.hidden||show===reading)return
   if(show)holdTime=0
   reading=show
   document.body.classList.toggle('checking',show)
@@ -507,7 +568,8 @@ el('sound').onclick=()=>{sound.muted=!sound.muted;settings()}
 el('assist').onclick=()=>{assist=!assist;settings()}
 el('steady').onclick=()=>{still=!still;settings();resizeNeeded=true}
 function toggleLight(){
-  if(p.hidden||mode!=='active')return
+  if(!hasLamp()||p.hidden||mode!=='active'||pickingUp()||inspecting||battling)return
+  if(!lit&&pack&&!pack.state.charge){message('电量耗尽，去侧室找电池。',true);return}
   lit=!lit
   mix.play('light')
   el('flash').setAttribute('aria-pressed',String(lit))
@@ -528,13 +590,30 @@ destinations.forEach((name,i)=>{
   const jump=document.createElement('button')
   jump.textContent=(i+1)+'　'+name
   jump.onclick=()=>{
-    debugging=true
+    debugging=true;preview=false
     spawn(Math.min(3,i));panel('pause')
     if(i===4){resumeDuel=false;beginDuel(true)}
     play()
   }
   el('jump').appendChild(jump)
 })
+const tourButton=document.createElement('button')
+tourButton.textContent='6　地图预览 · 无鬼'
+tourButton.onclick=()=>{
+  debugging=preview=true
+  spawn(0);panel('pause');play()
+}
+el('jump').appendChild(tourButton)
+const domainButton=document.createElement('button')
+if(!night){
+  domainButton.textContent='7　终战 · 二阶段'
+  domainButton.onclick=()=>{
+    debugging=true;preview=false
+    spawn(3);panel('pause');beginDuel(true);play()
+    arena!.state.enterDomain()
+  }
+  el('jump').appendChild(domainButton)
+}
 window.addEventListener('keydown',e=>{
   if(!mix.dialog.open&&!e.repeat&&e.shiftKey&&e.code==='F2'){
     e.preventDefault()
@@ -542,8 +621,11 @@ window.addEventListener('keydown',e=>{
     if(mode!=='intro')panel('pause')
     page('jump');return
   }
-  if(sub==='jump'&&!e.repeat&&/^Digit[1-5]$/.test(e.code)){
-    el('jump').querySelectorAll('button')[Number(e.code.slice(-1))-1]?.click()
+  if(sub==='jump'&&!e.repeat&&/^Digit[1-7]$/.test(e.code)){
+    const i=Number(e.code.slice(-1))
+    if(i===6)tourButton.click()
+    else if(i===7&&!night)domainButton.click()
+    else if(i<=destinations.length)el('jump').querySelectorAll('button')[i-1]?.click()
     return
   }
   if(mode==='active'&&!mix.dialog.open&&e.code==='Space')e.preventDefault()
@@ -564,6 +646,10 @@ window.addEventListener('keydown',e=>{
     }
     return
   }
+  if(inspecting){
+    if(e.code==='KeyE'||e.code==='Escape'||e.code==='Enter'){e.preventDefault();putAway()}
+    return
+  }
   keys.add(e.code)
   if(battling){
     if(e.code==='Escape')panel('pause')
@@ -571,6 +657,7 @@ window.addEventListener('keydown',e=>{
     return
   }
   if(e.code==='KeyE')interact()
+  if(e.code==='Digit1'||e.code==='Numpad1')drink()
   if(e.code==='KeyF')toggleLight()
   if(e.code==='Space')checkPaper(true)
   if(e.code==='KeyH'){assist=!assist;settings()}
@@ -588,7 +675,7 @@ document.addEventListener('pointerlockchange',()=>{
   hadLock=document.pointerLockElement===canvas
 })
 function look(dx:number,dy:number,k:number){
-  if(battling)return
+  if(battling||inspecting||pickingUp())return
   yaw+=dx*k;pitch=T.MathUtils.clamp(pitch-dy*k,-1.25,1.25)
   if(p.hidden){
     yaw=T.MathUtils.clamp(yaw,cabinetAngle-1.15,cabinetAngle+1.15)
@@ -600,6 +687,7 @@ document.addEventListener('mousemove',e=>{
 })
 canvas.onpointerdown=e=>{
   if(mode!=='active')return
+  if(inspecting){if(e.button===0)putAway();return}
   if(battling){
     if(e.pointerType==='mouse')arena!.act(e.button===2?'throw':'bat')
     return
@@ -631,6 +719,7 @@ stick.onpointermove=joystick
 for(const event of ['pointerup','pointercancel','lostpointercapture']){
   document.addEventListener(event,e=>{
     const id=(e as PointerEvent).pointerId
+    if(id===chargeFinger)chargeFinger=-1
     if(id===notePointer){notePointer=-1;if(!keys.has('Space'))checkPaper(false)}
     if(id===lookId)lookId=-1
     if(id===stickId){stickId=-1;stickX=stickY=0;knob.style.transform='';stick.classList.remove('sprint')}
@@ -644,10 +733,27 @@ function simulate(dt:number){
   clock+=dt
   if(battling){
     mix.step(clock,p,yaw,hunt)
-    const result=arena!.tick(dt,held('KeyD')-held('KeyA')+stickX,held('KeyW')-held('KeyS')+stickY)
+    const result=arena!.tick(dt,held('KeyD')-held('KeyA')+stickX,held('KeyW')-held('KeyS')+stickY,chargeFinger!==-1||keys.has('KeyR'))
     if(result){if(result==='won')save(0);panel(result)}
     return
   }
+  if(pickingUp()){
+    if(clock-dt<opening.grip&&clock>=opening.grip)mix.play('paper',-.24,.86,.94)
+    if(clock-dt<opening.fold&&clock>=opening.fold)mix.play('fold',-.27,.72,1.04)
+    // Let the door and parcel cart share the final shot. Keep this angle
+    // when control returns instead of snapping back to the original yaw.
+    if(!still)yaw=.29*T.MathUtils.smoothstep(clock,opening.fold-.65,opening.call)
+    roomUpdate(dt,clock,p,still,preview)
+    mix.step(clock,p,yaw,hunt)
+    return
+  }
+  if(arrival&&clock-dt<opening.call){
+    hud.classList.remove('picking-up')
+    teach('list')
+    if(keys.has('Space'))checkPaper(true)
+  }
+  if(arrival&&clock>=opening.end){arrival=false;el('arrival').hidden=true}
+  tickGear(dt)
   yaw+=dt*2.35*(held('ArrowRight')-held('ArrowLeft'))
   look(0,held('ArrowDown')-held('ArrowUp'),dt*1.4)
   const sx=held('KeyD')-held('KeyA')+stickX,sy=held('KeyW')-held('KeyS')+stickY
@@ -655,7 +761,7 @@ function simulate(dt:number){
   p.running=keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(stickX,stickY)>.87
   p.moving=!p.hidden&&len>.15
   if(p.moving){
-    const speed=(p.running?4.6:2.5)*dt/len
+    const speed=moveSpeed()*dt/len
     const x=p.x+(Math.cos(yaw)*sx+Math.sin(yaw)*sy)*speed
     const z=p.z+(Math.sin(yaw)*sx-Math.cos(yaw)*sy)*speed
     const ox=p.x,oz=p.z
@@ -666,6 +772,9 @@ function simulate(dt:number){
     walkTime+=travelled;stepTime-=dt
     if(p.moving&&stepTime<=0){mix.play('walk',0,1,p.running?1.14:1);stepTime=p.running?.31:.5}
   }
+  const opened=roomUpdate(dt,clock,p,still,preview)
+  if(opened&&!preview)hunt.doorNoise(opened)
+  if(preview){toastTime-=dt;mix.step(clock,p,yaw,hunt);return}
   const dead=hunt.update(dt,p,stage,mask)
   if(dead){sound.alarm(3);el('slats').hidden=true;dread.die(dead,still);panel('lost',dead);return}
   dread.step(dt,clock,p,stage,mask,hunt,yaw,still)
@@ -693,19 +802,43 @@ function label(node:Element,value:string){
   if(node.textContent!==value)node.textContent=value
 }
 function updateUI(){
+  if(inspecting)return
+  if(arrival){
+    const [line,start,end]=clock<opening.notice?['我在哪里？',opening.first,opening.notice-.25] as const:
+      pickingUp()?['这是什么...好孩子任务清单?',opening.notice,opening.read+.4] as const:
+      ['有人吗？',opening.call,opening.end] as const
+    const memory=el('memory')
+    label(memory,clock>=start&&clock<end?line:'')
+    memory.style.opacity=String(T.MathUtils.smoothstep(Math.min(clock-start,end-clock),0,.48))
+    if(pickingUp())return
+  }
+  el('drink').hidden=!pack?.drinkUnlocked
+  if(pack){
+    const s=pack.state
+    const percent=Math.ceil(s.charge)
+    label(el('percent'),preview?'∞':percent+'%')
+    el('level').style.transform='scaleX('+(preview?1:s.charge/100)+')'
+    el('power').classList.toggle('low',percent<=20)
+    label(el('reserve'),'电池 × '+s.cells)
+    label(el('cans'),'× '+s.sodas)
+    label(el('rush'),s.boost>0?s.boost.toFixed(1)+' s':'')
+  }
   const item=focusItem()
   const text=p.hidden?'离开藏柜':item?.label
-  label(prompt,text?(touch?'':'[ E ]  ')+text:'')
+  const teaching=!text&&hintLeft>0&&!hunt.warning
+  label(prompt,text?(touch?'':'[ E ]  ')+text:teaching?hint:'')
+  prompt.classList.toggle('teaching',teaching)
   el('dot').hidden=p.hidden
   el('dot').classList.toggle('near',!!item)
   prompt.classList.toggle('door',item?.bit===-1)
+  prompt.classList.toggle('pickup',item?.bit===-2||preview&&!!item)
   if(touch){
     const button=el('use') as HTMLButtonElement
     button.disabled=!text||hunt.freeze
     button.setAttribute('aria-label',text||'互动')
   }
   ;(el('list') as HTMLButtonElement).disabled=p.hidden
-  ;(el('flash') as HTMLButtonElement).disabled=p.hidden
+  ;(el('flash') as HTMLButtonElement).disabled=p.hidden||!hasLamp()
   const alert=el('warning')
   const safe=hunt.warning.startsWith('通过')||hunt.warning.includes('追丢')
   alert.hidden=!hunt.beats
@@ -720,6 +853,11 @@ function updateUI(){
   const room=p.x<doors[0]?0:p.x<doors[1]?1:2
   el('compass').hidden=p.hidden
   if(p.hidden)return
+  if(pack&&!pack.state.hasLamp&&p.z>17&&p.x>-16.5&&p.x<-8.5){
+    const lamp=pack.lamp.box
+    compass.style.transform='rotate('+(Math.atan2(lamp.x-p.x,p.z-lamp.z)-yaw)+'rad)'
+    return
+  }
   let dest:typeof items[number]|undefined,closest=Infinity
   for(const i of items){
     if(!i.bit||i.bit===64||i.zone>stage||!ready(i.bit,mask))continue
@@ -746,6 +884,15 @@ function updateUI(){
 let resizeNeeded=true
 receipt.onload=()=>{resizeNeeded=true}
 spawn(read());panel('intro')
+// Autoplay can be blocked on a fresh page. Resume the already loaded
+// score on the first allowed gesture, even on a settings or controls page.
+function unlockAudio(){
+  if(sound.ctx?.state!=='running')sound.start()
+  if(sound.ctx?.state==='running'){
+    for(const type of ['pointerdown','pointerup','keydown'])window.removeEventListener(type,unlockAudio,true)
+  }
+}
+for(const type of ['pointerdown','pointerup','keydown'])window.addEventListener(type,unlockAudio,true)
 let last=performance.now(),acc=0
 let sprint=0
 function draw(now:number){
@@ -762,9 +909,12 @@ function draw(now:number){
   lift=toward(lift,raising?1:0,reading?2.5:3.3)
   const changing=oldLift!==lift||oldLower!==lower
   if(mode==='active'){
-    acc+=dt
-    while(acc>=1/60 && mode==='active'){simulate(1/60);acc-=1/60}
-    if(mode==='active'&&!battling)updateUI()
+    if(!inspecting)acc+=dt
+    while(!inspecting&&acc>=1/60 && mode==='active'){simulate(1/60);acc-=1/60}
+    if(mode==='active'&&!battling){
+      updateUI()
+      if(!inspecting&&prompt.classList.contains('teaching'))hintLeft-=dt
+    }
   }else if(mode!=='intro'&&frame>2 && canvas.width>0 && !resizeNeeded&&!dread.dying&&!changing){return}
   resizeNeeded=false
   if(battling&&arena){
@@ -781,10 +931,28 @@ function draw(now:number){
   sprint+=((!still&&p.running&&p.moving?1:0)-sprint)*(1-Math.exp(-dt*10))
   const fov=68+(still?0:sprint*3)
   if(Math.abs(fov-camera.fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}
-  camera.position.set(p.x,1.6+(still?0:Math.sin(walkTime*4)*.018),p.z)
+  const pickup=pickingUp()&&mode!=='intro'
+  const beat=(from:number,to:number)=>T.MathUtils.smoothstep(clock,from,to)
+  // Open partway twice before focussing. Game time freezes the blink on pause.
+  eyelids.hidden=!pickup||clock>=opening.first
+  if(!eyelids.hidden){
+    const gap=still?beat(.35,opening.wake):
+      .32*beat(.35,1.22)*(1-beat(1.22,1.5))+
+      .68*beat(1.55,2.32)*(1-beat(2.32,2.58))+beat(2.61,opening.first)
+    eyelids.style.setProperty('--gap',(still?150:1+gap*106)+'%')
+    eyelids.style.setProperty('--dark',String(still?1-gap:1-T.MathUtils.smoothstep(gap,0,.38)))
+    eyelids.style.opacity=String(1-T.MathUtils.smoothstep(gap,.75,1))
+  }
+  const waking=pickup&&!still?1-beat(opening.wake,opening.stand):0
+  // Lean over the paper before reaching. Let the hand bring it close
+  // before the player straightens so the sheet never retreats mid-lift.
+  const bend=!pickup?0:still?Number(clock>=opening.notice&&clock<opening.read):
+    beat(opening.notice-.52,opening.reach+.35)*(1-beat(opening.read-.12,opening.fold-.18))
+  camera.position.set(p.x-.35*bend,1.6-1.42*waking-1.15*bend+(still?0:Math.sin(walkTime*4)*.018),p.z+.12*waking-.42*bend)
   const gaze=Math.max(-1.43,pitch-.19)
   const inclination=T.MathUtils.lerp(pitch,gaze,ease(lower))
-  camera.rotation.set(inclination,-yaw,-.035*ease(lift),'YXZ')
+  camera.rotation.set(inclination-.13*waking-.61*bend,-yaw+.48*bend,
+    -.48*waking-.035*ease(lift),'YXZ')
   camera.position.y-=.075*ease(lower)
   if(mode==='intro'){ // Keep the lit tree clear of menu labels.
     camera.position.set(night?-2.9:-3.35,1.49,night?6:7.7)
@@ -792,13 +960,18 @@ function draw(now:number){
   }
   torch.position.copy(camera.position)
   torch.intensity=.11*lower+.074
-  light(lit&&!dread.dark,(mode==='active'||reading)&&!p.hidden,walkTime,p.moving,clock,still,dt)
-  roomUpdate(dt,clock,p,still)
+  const strength=pack&&lit&&!preview?beamStrength(pack.state.charge,pack.state.cells,still):1
+  const raise=still?1:beat(lampPickedAt,lampPickedAt+.34)
+  light(lit&&!dread.dark,hasLamp()&&(mode==='active'||reading)&&!p.hidden,walkTime,p.moving,clock,still,dt,strength,raise)
+  if(mode!=='active')roomUpdate(0,clock,p,still,preview)
   world(mode==='intro'?elapsed:clock,stage,mask,hunt.beats/3)
   actors(clock,hunt.girls,p.hidden?0:hunt.reach,hunt.giftTime)
   labels(clock,mask,stage,p.x,p.z,still)
   dread.draw(dt,mode,clock,still)
-  const pressure=cameraFeed(scene,camera,elapsed,dt,hunt,p.x,p.z,still,lift>0?()=>{
+  const pressure=cameraFeed(scene,camera,elapsed,dt,hunt,p.x,p.z,still,pickup?()=>{
+    sheet.pickup(renderer,camera,floorNote,mask,beat(opening.reach,opening.grip),
+      beat(opening.grip,opening.read),beat(opening.fold,opening.call),still)
+  }:lift>0?()=>{
     sheet.draw(renderer,camera.aspect,ease(lift),false,mask,elapsed,still,lit&&!dread.dark,p.moving?walkTime:0)
   }:undefined)
   frame++
@@ -806,7 +979,7 @@ function draw(now:number){
   window.__THREE_GAME_DIAGNOSTICS__={
     shot:{hidden:p.hidden,lift,inclination,pressure,lit,mode,assist},mix:mix.stats(),
     frame,elapsed:clock,score:flags.filter(f=>(mask&f)===f).length,targetScore:6,complete:mode==='won',
-    player:{position:{x:p.x,y:1.6,z:p.z},speed:p.moving?(p.running?4.6:2.5):0},
+    player:{position:{x:p.x,y:1.6,z:p.z},speed:p.moving?moveSpeed():0},
     renderer:{calls:info.render.calls,triangles:info.render.triangles,geometries:info.memory.geometries,textures:info.memory.textures},
     canvas:{width:canvas.width,height:canvas.height,clientWidth:innerWidth,clientHeight:innerHeight,dpr:devicePixelRatio}
   }

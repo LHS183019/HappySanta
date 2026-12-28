@@ -2,7 +2,8 @@ import * as T from 'three'
 import {model} from './uniform'
 import {frog,champion,type Champion} from './champions'
 import {general,arena,eggModel} from './finale-art'
-import {Duel,type Action,type Event} from './duel'
+import {domain} from './domain'
+import {Duel,powerCost,releaseAt,sealAt,dropAt,domainTime,rollWindow,type Action,type Event} from './duel'
 import type {Foley} from './foley'
 import type {mixer} from './mixer'
 const {PI,sin,cos,atan2,max}=Math
@@ -12,12 +13,17 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
   const {scene,wind,clearView}=arena(),eye=new T.PerspectiveCamera(59,1,.05,80)
   const girls=[0,1,2].map(model)
   const queen=general(),heroes={bull:champion('bull'),sigma:champion('sigma')}
+  const showDomain=domain(scene,queen.sword)
   let hero=heroes.bull
   const {root:doll,laugh}=frog()
   let hand=hero.arms[0].wrist.getObjectByName('grip')!
   hand.add(doll)
   const eggs=[eggModel(),eggModel(),eggModel()]
   for(const egg of eggs)egg.scale.setScalar(.76)
+  const heldEgg=eggModel()
+  const release=new T.Vector3(),powerRing=new T.Mesh(new T.TorusGeometry(.82,.019,6,48),new T.MeshBasicMaterial({color:0xffd76c}))
+  powerRing.rotation.x=Math.PI/2
+  scene.add(heldEgg,powerRing)
   const blast=new T.PointLight(0xffca7b,0,13,1.34)
   scene.add(queen.root,hero.root,...eggs,...girls.map(g=>g.root),blast)
   const halo=(color:number,inner=.86,angle=2*PI)=>{
@@ -32,7 +38,8 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     color:0xff4627,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending
   }))
   scene.add(lane)
-  const missiles=Array.from({length:6},()=>{
+  const caps=[halo(0xff4627,0),halo(0xff4627,0)]
+  const missiles=Array.from({length:9},()=>{
     const dart=new T.Group(),core=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xffe5b0}))
     core.scale.set(.145,.16,.64)
     const trail=new T.Mesh(new T.ConeGeometry(.16,1.72,6),new T.MeshBasicMaterial({color:0xff3323,transparent:true,opacity:.74}))
@@ -80,7 +87,11 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       case 'hit':shake=.17;mix.play('slam',0,.82,1+fight.chain*.12);break
       case 'bolt':mix.play('blade',-.16,.74,1.46);break
       case 'charge':mix.play('blade',.2,1,.69);break
-      case 'phase':mix.play('giggle',-.28,.93,.78);break
+      case 'phase':mix.play('hum',-.28,.91,.68);audio.rasp(.21);break
+      case 'discard':mix.play('blade',-.46,1.2,.85);mix.play('giggle',.24,.95,.72);break
+      case 'unseal':shake=.73;mix.play('gate',0,1.4,.55);mix.play('slam',0,1.5,.68);audio.hit(106,1.85,.48,0,false,34);break
+      case 'land':shake=.61;mix.play('slam',0,1.6,.57);audio.hit(92,.95,.52,0,false,26);break
+      case 'summon':mix.play('roar',-.3,1.12,.87);mix.play('laugh',.35,.88,1.38);break
       case 'strike':mix.play('slam',.24,1.1,.76);shake=.23;break
       case 'bat':mix.play('blade',-.28,.66,1.36);break
       case 'throw':mix.play('egg');break
@@ -95,6 +106,11 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
   function act(a:Action){fight.input(a)}
   function render(aspect:number,dt:number,still:boolean){
     const f=fight,p=f.player,b=f.boss,t=f.time,film=t<6
+    const cut=f.transforming,sec=cut?f.elapsed:0,air=f.height
+    const bow=cut?step(sec,0,1.22)*(1-step(sec,dropAt,dropAt+.67)):0
+    const flourish=cut?step(sec,dropAt-.4,dropAt+.14)*(1-step(sec,dropAt+.21,dropAt+.95)):0
+    const open=cut?step(sec,3.05,sealAt)*(1-step(sec,sealAt+.84,domainTime)):0
+    const spin=f.state==='spinning'
     const fusion=step(t,.36,3.6),rise=step(t,3.23,4.31)
     const ending=step(f.deadTime,0,1.52)
     const death=f.life?0:ending,fallen=f.hp?0:ending
@@ -120,25 +136,36 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       r.scale.setScalar(3.7-3.6*fusion+7*rise)
       r.material.opacity=step(t,0,.62)*(1-rise)
     }
-    const glow=sin(PI*step(t,3.06,4.04))
+    const glow=sin(PI*step(t,3.06,4.04))+sin(PI*step(sec,sealAt-.21,sealAt+.53))
     cast.visible=glow>.02||death>0
-    cast.position.set(b.x,2.44,b.z);cast.rotation.y=t
+    cast.position.set(b.x,2.44+air,b.z);cast.rotation.y=t
     cast.scale.setScalar(glow+sin(death*PI))
     const k=queen.root
     k.visible=rise>0;k.scale.setScalar(max(.01,3.16*rise*(1-.98*death)))
-    k.position.set(b.x,death*2,b.z)
+    k.position.set(b.x,death*2+air*(1-death),b.z)
+    shadows[1].position.y=.013-air/3.16
+    shadows[1].material.opacity=.72/(1+.32*air)
+    shadows[1].visible=!death
     const heading=atan2(f.direction.x,f.direction.z)
     k.rotation.y=(f.enemy==='dash'||f.enemy==='cone')&&(windup||impact||f.state==='rushing')?heading:atan2(p.x-b.x,p.z-b.z)
-    queen.body.rotation.set(.115+.16*impact+(f.state==='stagger'?.43:0)-.17*tilt,.61*tilt-.22*impact,0)
-    queen.head.rotation.set(.205,-.38*tilt,.055*sin(t*2)+.32*(f.state==='stagger'?1:0))
+    const yaw=k.rotation.y
+    if(spin)k.rotation.y+=4*PI*f.elapsed/f.duration
+    queen.body.rotation.set(.115+.24*bow-.21*open+.16*impact+(f.state==='stagger'?.43:0)-.17*tilt,.61*tilt-.22*impact,0)
+    queen.head.rotation.set(.205+.38*bow-.31*open,-.38*tilt,.055*sin(t*2)+.32*(f.state==='stagger'?1:0))
     queen.pony.rotation.set(-.36+sin(t*3)*.14,tilt,.16*cos(t*2))
-    queen.cape.rotation.x=.24+.09*sin(t*3)+.12*impact
+    queen.cape.rotation.x=.24+.51*step(air,0,3)+.59*open+.09*sin(t*3)+.12*impact
     for(const arm of queen.arms){
-      const walk=f.state==='advance'&&!film&&f.range>2.58?.26*sin(7*t):0
-      arm.hip.rotation.x=arm.s*walk
-      arm.knee.rotation.x=max(0,arm.s*cos(7*t)*Math.abs(walk))
+      const walk=f.state==='advance'&&!film&&!f.airborne&&f.range>2.58?.26*sin(7*t):0
+      arm.hip.rotation.x=arm.s*walk+step(air,0,3)*(arm.s<0?-.51:.2)
+      arm.knee.rotation.x=max(0,arm.s*cos(7*t)*Math.abs(walk))+.5*step(air,0,3)
       arm.shoulder.rotation.set(arm.s<0?-.57-1.81*tilt-1.26*impact:.2+impact-.55*tilt,0,arm.s*(.24+.36*Math.abs(tilt)))
       arm.elbow.rotation.x=arm.s<0?-.67-.22*tilt:-.23
+      arm.shoulder.rotation.z+=arm.s*(1.23*open+.38*step(air,0,3))
+      if(arm.s<0)arm.shoulder.rotation.z-=flourish
+      if(spin){
+        arm.shoulder.rotation.set(-.22,0,arm.s*1.08)
+        arm.elbow.rotation.x=-.23
+      }
     }
     if(f.enemy==='quake'&&f.fighting)k.position.y+=sin(PI*windup)*1.1
     if(f.enemy==='sweep'&&!still)queen.body.rotation.y+=impact*2*PI
@@ -149,29 +176,45 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       queen.sword.rotation.z=-1.36
     }
     if(f.enemy==='cone')queen.body.rotation.y+=.64*tilt-.89*impact
+    showDomain(f,k.rotation.y,still,death)
     const aim=atan2(b.x-p.x,b.z-p.z)
     const attack=f.action==='bat',roll=f.action==='roll',toss=f.action==='throw'
     const swing=attack?sin(PI*step(f.anim,0,.37)):0
-    const handUp=step(f.anim,0,.16)*(1-step(f.anim,.23,.53))
-    hero.root.visible=t>5.88
+    const windBack=toss?step(f.anim,0,.128)*(1-step(f.anim,.15,releaseAt)):0
+    const handUp=toss?step(f.anim,.16,releaseAt)*(1-step(f.anim,.355,.65)):0
+    hero.root.visible=t>5.88&&(!cut||sec<.68||sec>domainTime-.51)
     hero.root.position.set(p.x,(roll?.083:0)-fallen*.71,p.z);hero.root.rotation.y=aim
-    hero.pelvis.rotation.x=roll&&!fallen?-2*PI*step(f.anim,0,.36):-fallen*1.51
+    hero.pelvis.rotation.x=roll&&!fallen?-2*PI*step(f.anim,0,rollWindow):-fallen*1.51
     hero.body.rotation.set(.11+.24*swing+fallen*.05,swing*(f.chain===1?-.72:.72),0)
     const roar=max(0,f.roar)
-    hero.pose(t,moving?.54*sin(t*14):0,swing,toss?handUp:0,roar)
+    hero.pose(t,moving?.54*sin(t*14):0,swing,handUp,roar,false,windBack,f.charging?1:0)
     if(hero===heroes.sigma&&!still)hero.root.position.y+=.042*sin(4*t)
-    doll.visible=!toss
+    powerRing.visible=f.charging&&f.fighting
+    powerRing.position.set(p.x,.05,p.z)
+    powerRing.scale.setScalar(still?1:.92+.13*sin(t*11))
+    doll.visible=true
     doll.scale.setScalar(1.08+.32*roar)
     doll.position.set(-.37,.035-.37*swing,.053)
     laugh(roar)
+    // Local +X is the green glove. Keep the frog attached to the other wrist.
+    const palm=hero.arms[1].wrist
+    palm.localToWorld(release.set(.077,-.19,.118))
+    heldEgg.visible=toss&&f.anim>.084&&f.anim<releaseAt
+    if(heldEgg.visible){
+      hero.mouth.getWorldPosition(heldEgg.position)
+      heldEgg.position.lerp(release,step(f.anim,.084,.16))
+      heldEgg.scale.setScalar(.19+.24*step(f.anim,.084,.245))
+      heldEgg.rotation.set(0,aim,0)
+    }
     for(const [i,m] of eggs.entries()){
       const shot=f.shots[i]
-      m.visible=!!shot||(i===0&&toss&&f.anim<.19)
-      if(shot){
-        const a=shot.t/shot.total
-        m.position.set(lerp(shot.from.x,shot.to.x,a),1.22+a+sin(PI*a)*1.86,lerp(shot.from.z,shot.to.z,a))
-        m.rotation.x=t*13
-      }else if(m.visible)hand.getWorldPosition(m.position)
+      m.visible=!!shot
+      if(!shot)continue
+      const start=shot.origin??=release.clone()
+      const a=shot.t/shot.total
+      m.scale.setScalar(.43+.33*step(a,0,.37))
+      m.position.set(lerp(start.x,shot.to.x,a),lerp(start.y,2.22+air,a)+sin(PI*a)*1.42,lerp(start.z,shot.to.z,a))
+      m.rotation.set(shot.t*13,aim,0)
     }
     shadows[0].visible=!roll
     for(const m of [tell,pool,pulse,arcSword]){
@@ -191,13 +234,20 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     const end=dash?f.target:p
     lane.position.set((end.x+b.x)/2,.027,(end.z+b.z)/2)
     lane.rotation.set(-PI/2,0,atan2(end.x-b.x,end.z-b.z))
-    lane.scale.set(dash?2.82:1.34,Math.hypot(end.x-b.x,end.z-b.z),1)
+    lane.scale.set(dash?f.dashRadius*2:f.phase?6.16:1.34,Math.hypot(end.x-b.x,end.z-b.z),1)
     lane.material.opacity=firing?.13:.21+.33*windup
+    for(const [i,cap] of caps.entries()){
+      cap.visible=dash&&lane.visible
+      const c=i?end:b
+      cap.position.set(c.x,.028,c.z);cap.scale.setScalar(f.dashRadius)
+      cap.material.opacity=lane.material.opacity*.68
+    }
     missiles.forEach((dart,i)=>{
       const blade=f.blades[i]
       dart.visible=!!blade&&f.fighting
       if(!blade)return
-      dart.position.set(blade.x,1,blade.z);dart.rotation.y=atan2(blade.vx,blade.vz)
+      dart.position.set(blade.x,blade.y,blade.z)
+      dart.rotation.set(blade.y>1?atan2(-blade.vy,Math.hypot(blade.vx,blade.vz)):0,atan2(blade.vx,blade.vz),0,'YXZ')
     })
     const hot=f.phase?0xfe4a33:0xe93216
     pool.material.color.setHex(hot)
@@ -215,6 +265,11 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     arcSword.position.y=.34+impact
     arcSword.rotation.set(-PI/2,-.29,aim+recovery*3.1)
     arcSword.material.opacity=impact
+    if(spin){
+      arcSword.visible=true;arcSword.material.opacity=.86
+      arcSword.position.set(b.x,1.54,b.z);arcSword.scale.setScalar(f.radius)
+      arcSword.rotation.set(-PI/2,.085*sin(t*8),k.rotation.y-1.13)
+    }
     for(const [i,m] of trails.entries()){
       m.visible=swing>.1
       m.rotation.set(-PI/2,.31*(f.chain===1?-1:1),aim-PI/2+f.anim*6)
@@ -230,45 +285,76 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     if(embers.visible){
       const rad=death?death*6:glow?glow*5:(1-f.spark/.19)*2.15
       for(let j=0;j<64;j++){
-        burst.position.set(b.x+rad*sin(52*j),1.72+rad*(sin(154*j)+.27),b.z+rad*cos(52*j))
+        burst.position.set(b.x+rad*sin(52*j),1.72+air+rad*(sin(154*j)+.27),b.z+rad*cos(52*j))
         burst.rotation.set(j,t*2,j*4);burst.scale.set(1,1+2*sin(j)**2,1)
         burst.updateMatrix();embers.setMatrixAt(j,burst.matrix)
       }
       embers.instanceMatrix.needsUpdate=true
     }
-    blast.position.set(b.x,2.13,b.z+1.48)
-    blast.intensity=still?2:glow*64+max(0,f.spark)*48+windup*6+impact*17
+    blast.position.set(b.x,2.13+air,b.z+1.48)
+    if(f.charging)blast.position.set(p.x,1.4,p.z)
+    blast.intensity=still?2:f.charging?9+2*sin(t*17):glow*64+max(0,f.spark)*48+windup*6+impact*17
     eye.aspect=aspect;eye.fov=59+(still?0:6*swing+max(0,f.roar)*8)
     eye.updateProjectionMatrix()
     const a=still?0:.34*sin(t*.92)
     const radius=8.3+max(0,1.28/aspect-1)*5
     eye.position.set(b.x+sin(a)*radius,2.06+sin(t)*.21,b.z+cos(a)*radius)
     const cameraMix=step(t,4.87,6)
-    const pull=5.58+max(0,1/aspect-1)*1.35
-    const to=new T.Vector3(p.x-sin(aim)*pull,3.76,p.z-cos(aim)*pull)
+    // Hold the wide shot until impact. Compressing the zoom into the last
+    // few frames of the dive makes the dodge cue very hard to read.
+    const landing=f.enemy==='plunge'&&f.state==='recover'
+    const framing=landing?7.2*(1-step(f.elapsed,.05,.84)):
+      f.enemy==='plunge'&&f.state==='windup'?3+4.2*step(f.elapsed,0,.94):air
+    const lift=step(framing,0,3)
+    const pull=5.58+lift*3.82+max(framing-3,0)*.93+max(0,1/aspect-1)*1.35
+    const to=new T.Vector3(p.x-sin(aim)*pull,3.76+lift*1.42,p.z-cos(aim)*pull)
     eye.position.lerp(to,cameraMix)
     eye.position.y+=sin(t*134)*noise
     const focus=new T.Vector3(b.x,1.29+1.41*rise,b.z)
-    focus.lerp(to.set(p.x+sin(aim)*2.36,1.88,p.z+cos(aim)*2.36),cameraMix)
+    focus.lerp(to.set(p.x+sin(aim)*2.36,1.88+.52*framing+.58*lift,p.z+cos(aim)*2.36),cameraMix)
+    if(cut){
+      const weight=step(sec,0,.85)*(1-step(sec,domainTime-1,domainTime))
+      const wide=step(sec,3.98,sealAt+1.08)
+      const angle=yaw+(still?0:.34*sin(sec*1.03)-.25)
+      const tossView=step(sec,1.53,2.28)*(1-step(sec,3.27,4.09))
+      const zoom=(5.6+wide*6.9+3.4*tossView)*max(1,1.05/aspect)
+      to.set(b.x+sin(angle)*zoom,lerp(4.63,2.02,wide)+air*.56,b.z+cos(angle)*zoom)
+      eye.position.lerp(to,weight)
+      focus.lerp(to.set(b.x-1.3*tossView*cos(yaw),4.37-.76*bow-.86*wide+air-1.5*tossView,b.z+1.3*tossView*sin(yaw)),weight)
+    }
     eye.lookAt(focus)
     clearView(eye.position)
     doll.lookAt(eye.position)
     doll.rotateZ(-.19+1.73*swing+.11*sin(17*t)*max(0,f.roar))
     const banner=el('fusion-line')
-    banner.textContent=t>=4.12&&t<5.96?'唉，又是类魂':''
-    el('duel-status').hidden=film
+    const doom=f.fighting&&f.enemy==='plunge'&&f.state==='windup'
+    banner.classList.toggle('dialogue',cut)
+    banner.classList.toggle('danger',doom)
+    const dodgeNow=doom&&f.wait<=rollWindow-.02
+    banner.classList.toggle('now',dodgeNow)
+    banner.textContent=cut?(sec<dropAt?'哎，天要亡我大宋...':sec<2.64?'':sec<sealAt?'哈哈哈哈，战至最后一刻！':''):
+      doom?(dodgeNow?'现在闪避！':'全场坠击　·　落地前闪避'):
+      t>=4.12&&t<5.96?'唉，又是类魂':''
+    el('battle').classList.toggle('unsealing',cut)
+    el('duel-status').hidden=film||cut
+    el('skill-name').textContent=f.phase?'亿万奶娃，听我号令':'奶啸断魂'
     el('boss-hp').style.transform='scaleX('+f.life/f.maxLife+')'
     el('hero-hp').style.transform='scaleX('+f.hp/100+')'
     el('anger').style.transform='scaleX('+f.energy/100+')'
-    el('duel-name').textContent=f.phase?'周静怡　夜叉相':'周静怡'
-    el('skill').classList.toggle('charged',f.energy>=60)
+    el('duel-name').textContent=f.phase?(f.airborne?'周静怡　·　万刃凌空':'周静怡　·　偃月临阵'):'周静怡'
+    el('skill').classList.toggle('charged',f.energy>=powerCost.roar)
+    el('throw').classList.toggle('waiting',f.energy<powerCost.throw)
+    el('gather').classList.toggle('charged',f.charging)
+    el('gather').setAttribute('aria-pressed',String(f.charging))
+    el('power-title').textContent=(f.shortfall>0?'力量不足':f.charging?'正在蓄力':'奶娃之力')+'　'+Math.floor(f.energy)
+    el('vital').classList.toggle('shortfall',f.shortfall>0)
     el('roll').classList.toggle('waiting',f.roll>0)
     flash.style.opacity=String(still?0:max(0,f.hurt)*1.4)
   }
   let motion=0
-  function tick(dt:number,x:number,z:number){
+  function tick(dt:number,x:number,z:number,gather=false){
     motion=Math.hypot(x,z)
-    fight.tick(dt,x,z)
+    fight.tick(dt,x,z,gather)
     if(fight.deadTime>1.56)return fight.hp?'won':'lost'
   }
   return {reset,tick,act,selectHero,render,eye,scene,get state(){return fight}}

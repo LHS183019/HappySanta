@@ -1,33 +1,31 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import photoURL from './face.webp?inline'
-import type {Box} from './factory'
+import {boxes,type Box} from './factory'
+import {startCart,startShelf} from './plant'
+import {placeFlashlight} from './lantern'
 
-// Spot = wall anchor and clockwise quarter-turns from +Z into the room.
-type Spot=[number,number,number]
-const letters:[Spot,string,string,string][]=[
-  [[-28,5.80,2],'夹在柜门里的纸条','23 DEC　／　夜班第 17 人',
+import {clues,racks,type Spot} from './search-spots'
+
+const records:[string,string][]=[
+  ['23 DEC　／　夜班第 17 人',
     '救命。她们把人装进红袋，从后门运进来。\n\n有个戴眼镜的姑娘帮我割开了袋子。跑到走廊又碰见她，我以为她来带路。\n\n她笑了。刚才那一个明明还在我身后。'],
-  [[10.8,-23.1,3],'相框背面的字','24 DEC 1998　／　第一次值夜班',
+  ['24 DEC 1998　／　第一次值夜班',
     '左边是我，中间是青蒸，右边是大姐周静怡。爸爸说，总算有一张能分清我们仨的照片了。\n\n他给我一只铃，给二姐一块表，给大姐一把剪票钳。\n\n—— Jane'],
-  [[37.25,-23.8,0],'港口晚报剪报','27 DEC 1998　／　特罗姆瑟地方版',
+  ['27 DEC 1998　／　特罗姆瑟地方版',
     '雪夜停电，三名女工失踪\n\n工厂称三人已搭乘末班车离开。司机却记得，那晚他只运过三只会动的邮袋。\n\n家属送来的三张寻人启事，被邮局以同一个理由退回。收件人已签收。'],
-  [[36.2,19.15,1],'青蒸的值班日记','24 DEC 1999　／　凌晨 03:00',
+  ['24 DEC 1999　／　凌晨 03:00',
     '停电时我数到三，流水线就停了。等我把手从封口机底下抽出来，表针又回到三点。\n\n今晚试了四十一次。数到一的时候，只有站着不动的人不会被装袋。\n\nJane 还在找那个拉闸的人。'],
-  [[87.8,-22.4,3],'维修单上的铅笔字','24 DEC　／　故障重复发生',
+  ['24 DEC　／　故障重复发生',
     '大姐说别再修了。每次重启，机器都会先印出她们三个的名字。\n\n她把自己的名字剪了，第二天，妈妈不记得生过她。她又把那截纸粘了回去。\n\n剪票钳藏在维修间的桌上。'],
-  [[93.2,20.25,1],'没有寄出的回信','25 DEC　／　周静怡　致下一班司机',
+  ['25 DEC　／　周静怡　致下一班司机',
     '今年的第四个袋子是我绑的。那个人醒了，问我能不能回家。\n\n我说，能。只要在上雪橇前，剪掉礼签下方那截明年的存根。\n\n千万别告诉我的妹妹们。她们还在等人来换班。']
 ]
-const racks:Spot[][]=[
-  [[-4.2,-21.6,3],[-28.7,-5.8,0],[16.3,-19.3,3],[1.5,17.2,0],[-23.8,6.2,0]],
-  [[33.7,-23.8,0],[43,-17.2,2],[29.2,21,1],[43.8,21.5,3],[45.3,17.2,0]],
-  [[77.8,-20.65,3],[87.8,-19.4,3],[82.2,13.1,1],[90.2,12,1],[97.3,17.2,0]]
-]
+const letters=clues.map(([spot,title],i)=>[spot,title,...records[i]] as const)
 type Kind='cell'|'soda'|'letter'
-type Mark={kind:Kind,zone:number,id:number,root:T.Group,box:Box,normal:T.Vector3,label:string}
+type Mark={kind:Kind|'lamp',zone:number,id:number,root:T.Group,box:Box,normal?:T.Vector3,support?:Box,label:string}
 const cube=new T.BoxGeometry(),tin=new T.CylinderGeometry(.5,.5,1,14)
-function prop(root:T.Group,kind:Kind){
+function prop(root:T.Group,kind:Kind,loose=false){
   const parts:T.BufferGeometry[]=[]
   function add(x:number,y:number,z:number,w:number,h:number,d:number,c:number,g:T.BufferGeometry=cube){
     const geo=g.clone().scale(w,h,d).translate(x,y,z)
@@ -42,9 +40,11 @@ function prop(root:T.Group,kind:Kind){
     add(0,0,.042,.64,.78,.018,0xbfa16e)
     add(0,.291,.084,.069,.07,.045,0xa71b11,tin)
   }else{
-    add(0,0,0,.47,.49,.045,0x0f3e36)
-    add(0,-.235,.112,.49,.054,.316,gold)
-    add(0,.233,.031,.49,.044,.063,white)
+    if(!loose){
+      add(0,0,0,.47,.49,.045,0x0f3e36)
+      add(0,-.235,.112,.49,.054,.316,gold)
+      add(0,.233,.031,.49,.044,.063,white)
+    }
     if(kind==='cell'){
       for(const s of [-1,1]){
         add(s*.087,-.036,.125,.143,.34,.143,ink,tin)
@@ -56,12 +56,17 @@ function prop(root:T.Group,kind:Kind){
     }else{
       add(0,-.015,.14,.209,.364,.209,0xea291b,tin)
       for(const s of [-1,1])add(0,s*.182-.015,.14,.223,.025,.223,white,tin)
-      for(let i=-2;i<3;i++)add(.036*i,.025*i,.24-.006*i*i,.046,.067,.026,white)
+      add(0,.182,.14,.04,.009,.076,ink)
+      for(const s of [-1,1]){
+        add(0,s*.142-.015,.14,.213,.012,.213,gold,tin)
+        for(let j=0;j<5;j++)add(s*(.04-.015*j),s*(.106-.021*j)-.015,.245,.045,.031,.01,white)
+      }
+      add(0,-.015,.245,.088,.028,.01,white)
     }
   }
-  root.add(new T.Mesh(mergeGeometries(parts),new T.MeshLambertMaterial({vertexColors:true,emissive:0x1c1106})))
+  root.add(new T.Mesh(mergeGeometries(parts),new T.MeshLambertMaterial({vertexColors:true,emissive:loose?0x4d180b:0x1c1106})))
   const beacon=new T.Mesh(new T.OctahedronGeometry(.047),new T.MeshBasicMaterial({color:kind==='letter'?0xffd77d:0xc6ffcf}))
-  beacon.position.y=kind==='letter'?.513:.318;beacon.scale.y=1.55;root.add(beacon)
+  beacon.position.y=kind==='letter'?.513:.318;beacon.scale.y=1.55;if(!loose)root.add(beacon)
   return beacon
 }
 function print(i:number){
@@ -120,14 +125,27 @@ export function keepsakes(scene:T.Scene){
       light.name='unread'
     }
     return {kind,root,box:{kind,x,z,w:.29,d:.29},zone,id,normal,
-      label:kind==='cell'?'拾取电池':kind==='soda'?'拾取提神饮料':'查看'+letters[id][1]}
+      label:kind==='cell'?'拾取电池':kind==='soda'?'拾取能力饮料':'查看'+letters[id][1]}
   }
   const notes=letters.map(([spot],i)=>marker(spot,Math.floor(i/2),i,'letter'))
+  const box={x:startCart.x-.035,z:startCart.z+.27,w:.39,d:.17,kind:'lamp'}
+  const lamp:Mark={kind:'lamp',zone:0,id:0,box,
+    support:boxes.find(b=>b.kind==='scenery'&&b.x===startCart.x&&b.z===startCart.z),
+    root:placeFlashlight(scene,box.x,box.z),label:'拾取手电筒'}
+  // The west rack faces +X. Its leftmost bay on the second shelf is empty.
+  const can=new T.Group(),shelfZ=startShelf.z+startShelf.width*2.5/6
+  can.position.set(startShelf.x+.19,.14+.593+.042+.2095,shelfZ)
+  can.rotation.y=Math.PI/2
+  prop(can,'soda',true);scene.add(can)
+  const starter:Mark={kind:'soda',zone:0,id:-1,root:can,label:'拾取能力饮料',
+    box:{kind:'soda',x:can.position.x+.14,z:shelfZ,w:.223,d:.223},
+    normal:new T.Vector3(1,0,0),
+    support:boxes.find(b=>b.kind==='scenery'&&b.x===startShelf.x&&b.z===startShelf.z)}
   const stock=racks.map((spots,z)=>spots.map((s,i)=>marker(s,z,i,'cell')))
   const drinks=racks.map((spots,z)=>spots.map((s,i)=>marker(s,z,i,'soda')))
   let selected:Mark[]=[]
-  const state={charge:100,cells:1,sodas:0,boost:0,found:0,taken:0,order:[] as number[][]}
-  function reset(snapshot?:typeof state){
+  const state={hasLamp:false,charge:100,cells:1,sodas:0,boost:0,found:0,taken:0,order:[] as number[][]}
+  function reset(hasLamp=false,snapshot?:typeof state){
     for(const m of [...stock.flat(),...drinks.flat()])m.root.visible=false
     const order=racks.map(spots=>{
       const indices=spots.map((_,i)=>i)
@@ -136,12 +154,20 @@ export function keepsakes(scene:T.Scene){
       }
       return indices.slice(0,3)
     })
-    Object.assign(state,snapshot??{charge:100,cells:1,sodas:0,boost:0,found:0,taken:0,order})
+    Object.assign(state,snapshot??{charge:100,cells:1,sodas:0,boost:0,found:0,taken:0,order},{hasLamp})
+    lamp.root.visible=!hasLamp
     selected=state.order.flatMap((row,z)=>row.map((idx,j)=>j===2?drinks[z][idx]:stock[z][idx]))
+    // Append after the nine random supplies to preserve their save bits.
+    selected.push(starter)
     selected.forEach((m,i)=>m.root.visible=!(state.taken&(1<<i)))
     notes.forEach(m=>m.root.getObjectByName('unread')!.visible=!(state.found&(1<<m.id)))
   }
   function take(m:Mark){
+    if(m.kind==='lamp'){
+      state.hasLamp=true
+      m.root.visible=false
+      return
+    }
     if(m.kind==='letter'){
       state.found|=1<<m.id
       m.root.getObjectByName('unread')!.visible=false
@@ -158,11 +184,13 @@ export function keepsakes(scene:T.Scene){
       const s=snap.state
       if(snap.stage===at&&['charge','cells','sodas','taken','found'].every(k=>Number.isFinite(s[k]))&&
         s.order.length===3&&s.order.every((row:number[])=>row.length===3&&row.every(i=>Number.isInteger(i)&&i>=0&&i<5))){
-        reset({...s,boost:0});return
+        // Saves from before the rack existed already carried a flashlight.
+        reset(typeof s.hasLamp==='boolean'?s.hasLamp:at>0,{...s,boost:0});return
       }
     }catch{/* Older saves have no pack. */}
-    reset()
+    reset(at>0)
   }
-  return {state,reset,restore,take,get active(){return [...notes,...selected]},
+  return {state,reset,restore,take,lamp,get active(){return [lamp,...notes,...selected]},
+    get drinkUnlocked(){return state.sodas>0||selected.some((m,i)=>m.kind==='soda'&&!!(state.taken&(1<<i)))},
     get count(){return notes.filter(n=>state.found&(1<<n.id)).length}}
 }

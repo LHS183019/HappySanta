@@ -1,6 +1,15 @@
 // Lock-on combat is simulated independently of frame rate, rendering and audio.
 export type Action='bat'|'throw'|'roar'|'roll'
-export type Event=Action|'strike'|'hurt'|'hit'|'break'|'fusion'|'charge'|'win'|'phase'|'bolt'
+export type Event=Action|'strike'|'hurt'|'hit'|'break'|'fusion'|'charge'|'win'|'phase'|'bolt'|'discard'|'unseal'|'summon'|'land'
+export const powerCost={bat:0,throw:20,roar:60,roll:0}
+export const releaseAt=.31
+export const domainTime=7.2,dropAt=2.1,sealAt=4.65
+export const waves=5,firstContact=.88,waveStep=.22
+export const rollWindow=.36
+export const spokes=16
+export const wheelAngle=(time:number,i:number)=>time*.58+i*2*Math.PI/spokes
+const patternII=['volley','rain','volley','rain','plunge','dash','cone','spin'] as const
+const ease=(n:number)=>{const x=Math.min(1,Math.max(0,n));return x*x*(3-2*x)}
 type P={x:number,z:number}
 export const distance=(a:P,b:P)=>Math.hypot(a.x-b.x,a.z-b.z)
 const copy=(p:P)=>({x:p.x,z:p.z})
@@ -15,17 +24,21 @@ export class Duel{
   target={x:0,z:0}
   time=0
   hp=100
-  readonly maxLife:number=810
+  readonly maxLife:number=1000
   life=this.maxLife
-  energy=60
+  energy=0
+  charging=false
+  shortfall=0
   action:Action|null=null
   anim=0
   chain=0
   direction={x:0,z:1}
-  blades:{x:number,z:number,vx:number,vz:number}[]=[]
+  blades:{x:number,y:number,z:number,vx:number,vy:number,vz:number,slot:number}[]=[]
+  marks:P[]=[]
+  summons:{from:P,start:number,hits:number,heading:number}[]=[]
   private fired=0
-  enemy:'cone'|'dash'|'volley'|'sweep'|'fall'|'quake'='sweep'
-  state:'advance'|'windup'|'recover'|'stagger'|'rushing'|'firing'='advance'
+  enemy:'cone'|'dash'|'volley'|'sweep'|'fall'|'quake'|'rain'|'plunge'|'spin'='sweep'
+  state:'advance'|'windup'|'recover'|'stagger'|'rushing'|'firing'|'domain'|'spinning'|'ascending'='advance'
   duration=1.25
   wait=1.25
   iframes=0
@@ -36,7 +49,7 @@ export class Duel{
   hitstop=0
   deadTime=0
   phase=false
-  shots:{from:P,to:P,t:number,total:number}[]=[]
+  shots:{from:P,origin?:{x:number,y:number,z:number},to:P,t:number,total:number}[]=[]
   private dx=0
   private dz=0
   private combo=0
@@ -49,17 +62,54 @@ export class Duel{
     this.cue=cue
     if(retry)this.time=6
   }
-  get fighting(){return this.time>=6&&this.hp>0&&this.life>0}
+  get transforming(){return this.state==='domain'}
+  get elapsed(){return this.duration-this.wait}
+  get airborne(){
+    return this.phase&&(this.transforming||this.state==='ascending'||
+      this.cycle<=patternII.indexOf('plunge')||(this.enemy==='plunge'&&this.state==='windup'))
+  }
+  get height(){
+    if(!this.phase)return 0
+    if(this.transforming)return 3*ease((this.elapsed-sealAt)/1.9)
+    if(this.state==='ascending')return 3*ease(this.elapsed/this.duration)
+    if(this.enemy==='plunge'&&this.state==='windup')
+      return (3+4.2*ease(this.elapsed/.94))*ease(this.wait/.41)
+    return this.airborne?3+.23*Math.sin(this.time*2.6):0
+  }
+  get fighting(){return !this.transforming&&this.time>=6&&this.hp>0&&this.life>0}
   get range(){return distance(this.player,this.boss)}
-  get radius(){return this.enemy==='cone'?5.1:this.enemy==='fall'?2.65:this.enemy==='sweep'?4.45:6.4}
+  get dashRadius(){return this.phase?2.2:1.95}
+  get radius(){
+    switch(this.enemy){
+      case 'fall':return 3.55
+      case 'cone':return this.phase?6.25:5.1
+      case 'sweep':return 4.45
+      case 'rain':return 3.05
+      case 'spin':return 5.65
+      case 'plunge':return 10.85
+      default:return 6.4
+    }
+  }
+  enterDomain(){
+    if(this.phase)return
+    this.phase=true;this.life=this.maxLife/2;this.cycle=0
+    this.action=this.queued=null;this.charging=false;this.shots=[];this.blades=[]
+    this.iframes=this.hurt=this.spark=this.roar=this.combo=this.shortfall=this.hitstop=this.roll=0
+    this.enemy='volley'
+    this.begin('domain',domainTime);this.cue('phase')
+  }
   input(a:Action){
-    if(this.fighting){this.queued=a;this.buffer=.21}
+    if(!this.fighting)return
+    if(this.energy<powerCost[a]){this.shortfall=.76;return}
+    this.queued=a;this.buffer=.21
   }
   private begin(state:Duel['state'],duration:number){
     this.state=state;this.wait=this.duration=duration
   }
-  private wound(amount:number,dx:number,dz:number){
-    if(this.iframes>0||this.hp<=0)return
+  private wound(amount:number,dx:number,dz:number,plunge=false){
+    if(this.hp<=0)return
+    if(plunge?this.action==='roll':this.iframes>0)return
+    this.charging=false
     this.hp=Math.max(0,this.hp-amount)
     this.iframes=.64;this.hurt=.44
     move(this.player,dx*.93,dz*.93)
@@ -68,47 +118,65 @@ export class Duel{
   private telegraph(range:number){
     const pattern=range>5?['volley','dash','fall'] as const:
       ['cone','dash','volley','quake','cone','sweep','fall'] as const
-    this.enemy=pattern[this.cycle++%pattern.length]
+    this.enemy=this.phase?patternII[this.cycle++]:pattern[this.cycle++%pattern.length]
     const b=this.boss,p=this.player,r=Math.max(.001,this.range)
     this.direction={x:(p.x-b.x)/r,z:(p.z-b.z)/r}
     this.target=copy(this.enemy==='fall'?p:b)
+    if(this.enemy==='rain'){
+      this.marks=[copy(p)]
+      const offset=this.time*.83
+      for(let i=0;i<4;i++){
+        const a=offset+i*Math.PI/2
+        this.marks.push({x:p.x+4.32*Math.sin(a),z:p.z+4.32*Math.cos(a)})
+      }
+    }
+    if(this.enemy==='plunge')this.blades=[]
     if(this.enemy==='dash'){
-      const d=Math.min(r+3,12)
+      const d=Math.min(r+3,this.phase?21:12)
       move(this.target,this.direction.x*d,this.direction.z*d,10.35)
       const length=Math.max(.001,distance(this.target,b))
       this.direction={x:(this.target.x-b.x)/length,z:(this.target.z-b.z)/length}
     }
-    const timing={cone:.74,dash:1,volley:.78,sweep:.98,fall:1.16,quake:1.22}
-    this.begin('windup',timing[this.enemy]*(this.phase?.84:1))
+    const timing={cone:this.phase?.67:.74,dash:this.phase?.87:1,volley:this.phase?.73:.78,
+      sweep:.98,fall:1.16,quake:1.22,spin:1.12,rain:1.31,plunge:1.92}
+    this.begin('windup',timing[this.enemy])
     this.cue('charge')
   }
   private damage(amount:number){
     if(this.life<=0)return
     this.life=Math.max(0,this.life-amount)
-    this.energy=Math.min(100,this.energy+(this.action==='roar'?0:amount*.255))
-    this.hitstop=.048;this.spark=.19
+    this.hitstop=this.phase?0:.048;this.spark=.19
     this.cue('hit')
     if(!this.life){this.cue('win');this.shots=[];this.blades=[];return}
     if(!this.phase&&this.life<=this.maxLife/2){
-      this.phase=true;this.begin('stagger',1.1);this.cue('phase')
+      this.enterDomain()
     }
   }
-  tick(dt:number,horizontal:number,forward:number){
+  tick(dt:number,horizontal:number,forward:number,held=false){
     if(!this.hp||!this.life){this.deadTime+=dt;return}
     if(this.hitstop>0){this.hitstop-=dt;return}
     const before=this.time
     this.time+=dt
     if(before<3.4&&this.time>=3.4)this.cue('fusion')
+    if(this.transforming){
+      const prev=this.elapsed
+      this.wait-=dt
+      if(prev<dropAt&&this.elapsed>=dropAt)this.cue('discard')
+      if(prev<sealAt&&this.elapsed>=sealAt)this.cue('unseal')
+      if(this.wait<=0)this.begin('advance',.85)
+      return
+    }
     if(!this.fighting)return
     const p=this.player,b=this.boss,range=Math.max(.01,this.range)
     const fx=(b.x-p.x)/range,fz=(b.z-p.z)/range
     const len=Math.max(1,Math.hypot(horizontal,forward))
     const vx=(fx*forward-fz*horizontal)/len,vz=(fz*forward+fx*horizontal)/len
     this.iframes-=dt;this.spark-=dt;this.hurt-=dt;this.roll-=dt;this.roar-=dt
-    this.combo-=dt
-    if(this.queued&&(!this.action||(this.queued==='roll'&&this.anim>.21&&this.action!=='roll'))){
+    this.combo-=dt;this.shortfall-=dt
+    if(this.queued&&(!this.action||(this.queued==='roll'&&this.anim>(this.action==='throw'?releaseAt:.21)&&this.action!=='roll'))){
       const a=this.queued
-      if((a!=='roll'||this.roll<=0)&&(a!=='roar'||this.energy>=60)){
+      if((a!=='roll'||this.roll<=0)&&this.energy>=powerCost[a]){
+        this.energy-=powerCost[a];this.shortfall=0
         this.queued=null;this.action=a;this.anim=0;this.connect=false
         if(a==='bat'){
           this.chain=this.combo>0?(this.chain+1)%3:0
@@ -117,83 +185,136 @@ export class Duel{
           this.dx=(vx||vz)?vx:-fx;this.dz=(vx||vz)?vz:-fz
           this.roll=.78;this.iframes=.37
         }else if(a==='roar'){
-          this.blades=[];this.energy-=60;this.roar=.78;this.iframes=.68
-          if(range<8.8){this.damage(62);this.begin('stagger',1.24);this.cue('break')}
+          this.roar=.78
+          if(this.phase){
+            this.summons.push({from:copy(p),start:this.time,hits:0,heading:Math.atan2(fx,fz)})
+          }else{
+            this.blades=[];this.iframes=.68
+            if(range<8.8){
+              this.damage(62)
+              if(!this.fighting)return
+              this.begin('stagger',1.24);this.cue('break')
+            }
+          }
         }
-        this.cue(a)
+        this.cue(a==='roar'&&this.phase?'summon':a)
       }
     }
     this.buffer-=dt
     if(this.buffer<=0)this.queued=null
+    this.charging=held&&!this.action&&this.hurt<=0&&this.energy<100
+    if(this.charging)this.energy=Math.min(100,this.energy+dt*32)
     this.anim+=dt
     if(this.action==='roll')move(p,this.dx*dt*10,this.dz*dt*10)
     else{
-      const speed=(this.action?2.9:5.45)*dt
+      const speed=(this.charging?.86:this.action?2.9:5.45)*dt
       move(p,vx*speed,vz*speed)
     }
     if(this.action==='bat'&&!this.connect&&this.anim>=.172){
       this.connect=true
-      if(this.range<3.48){
+      if(!this.airborne&&this.range<3.48){
         this.damage([23,28,46][this.chain])
-        if(this.chain===2)move(b,fx*.24,fz*.24,9.8)
+        if(!this.fighting)return
+        if(this.chain===2&&!this.phase)move(b,fx*.24,fz*.24,9.8)
       }
     }
-    if(this.action==='throw'&&!this.connect&&this.anim>=.19){
+    if(this.action==='throw'&&!this.connect&&this.anim>=releaseAt){
       this.connect=true
       this.shots.push({from:copy(p),to:copy(b),total:Math.max(.17,this.range/17),t:0})
     }
-    if(this.action&&this.anim>({bat:this.chain===2?.52:.37,roar:.74,throw:.58,roll:.36})[this.action])this.action=null
+    if(this.action&&this.anim>({bat:this.chain===2?.52:.37,roar:.74,throw:.69,roll:rollWindow})[this.action])this.action=null
     for(let i=this.shots.length-1;i>=0;i--){
       const shot=this.shots[i]
       shot.t+=dt
       if(shot.t<shot.total)continue
       this.shots.splice(i,1)
       if(distance(shot.to,b)<2.95)this.damage(18)
+      if(!this.fighting)return
     }
-    if(!this.life)return
+    for(const wave of this.summons){
+      if(this.time-wave.start>=firstContact+wave.hits*waveStep){
+        wave.hits++;this.damage(17)
+        if(!this.life)return
+      }
+    }
+    if(this.summons[0]?.hits===waves)this.summons.shift()
     for(let i=this.blades.length-1;i>=0;i--){
       const sword=this.blades[i]
       sword.x+=sword.vx*dt;sword.z+=sword.vz*dt
-      if(distance(p,sword)<.67){
+      sword.y=Math.max(1,sword.y+sword.vy*dt)
+      if(sword.y<2&&distance(p,sword)<(this.phase?.84:.67)){
         this.wound(this.phase?15:12,sword.vx/9,sword.vz/9)
         this.blades.splice(i,1)
-      }else if(Math.hypot(sword.x,sword.z)>12)this.blades.splice(i,1)
+      }else if(Math.hypot(sword.x,sword.z)>15)this.blades.splice(i,1)
     }
     this.wait-=dt
-    const rest=this.phase?.56:.91
+    const rest=this.phase?.63:.91
     if(this.state==='advance'){
-      if(range>2.5)move(b,-fx*dt*(this.phase?3.25:2.36),-fz*dt*(this.phase?3.25:2.36),9.7)
+      if(!this.airborne&&range>2.5)move(b,-fx*dt*(this.phase?3.65:2.36),-fz*dt*(this.phase?3.65:2.36),9.7)
       if(this.wait<=0)this.telegraph(this.range)
+    }else if(this.state==='ascending'){
+      if(range>3.2||b.x*fx+b.z*fz<0)move(b,-b.x*dt*.82,-b.z*dt*.82)
+      if(this.wait<=0){this.cycle=0;this.begin('advance',.36)}
+    }else if(this.state==='spinning'){
+      if(this.range<this.radius)this.wound(16,-fx,-fz)
+      if(this.wait<=0)this.begin('recover',1.52)
     }else if(this.state==='rushing'){
-      const d=distance(b,this.target),step=Math.min(d,dt*24)
-      move(b,this.direction.x*step,this.direction.z*step,10.35)
-      if(this.range<1.41)this.wound(this.phase?30:24,this.direction.x,this.direction.z)
+      const d=distance(b,this.target),step=Math.min(d,dt*(this.phase?29:24))
+      const {x,z}=this.direction
+      const along=Math.max(0,Math.min(step,(p.x-b.x)*x+(p.z-b.z)*z))
+      if(Math.hypot(p.x-b.x-along*x,p.z-b.z-along*z)<this.dashRadius)this.wound(this.phase?30:24,x,z)
+      move(b,x*step,z*step,10.35)
       if(d<=step+.01||this.wait<=0)this.begin('recover',rest)
     }else if(this.state==='firing'){
-      const delay=this.phase?.29:.37
-      if(this.fired<(this.phase?6:4)&&this.duration-this.wait>=delay*this.fired){
-        this.fired++
-        const speed=this.phase?10:8.5
-        this.blades.push({...copy(b),vx:-fx*speed,vz:-fz*speed})
-        this.cue('bolt')
+      const delay=this.phase?.57:.37
+      if(this.fired<(this.phase?3:4)&&this.elapsed>=delay*this.fired){
+        if(this.phase)this.salvo()
+        else this.blades.push({...copy(b),y:1,vx:-fx*8.5,vy:0,vz:-fz*8.5,slot:-1})
+        this.fired++;this.cue('bolt')
       }
       if(this.wait<=0)this.begin('recover',rest)
     }else if(this.wait<=0&&this.state==='windup'){
-      this.cue('strike')
-      if(this.enemy==='dash')this.begin('rushing',.56)
+      this.cue(this.enemy==='plunge'?'land':'strike')
+      if(this.enemy==='dash')this.begin('rushing',this.phase?.78:.56)
       else if(this.enemy==='volley'){
-        this.fired=0;this.begin('firing',this.phase?1.7:1.39)
+        this.fired=0;this.begin('firing',this.phase?1.57:1.39)
+      }else if(this.enemy==='spin'){
+        this.begin('spinning',1.68)
+      }else if(this.enemy==='plunge'){
+        this.wound(38,-fx,-fz,true);this.begin('recover',1.64)
       }else{
         const frontal=-(fx*this.direction.x+fz*this.direction.z)
-        if(distance(this.target,p)<this.radius&&(this.enemy!=='cone'||frontal>=.5))
-          this.wound(this.phase?26:20,-fx,-fz)
+        const hit=this.enemy==='rain'?this.marks.some(m=>distance(m,p)<this.radius):
+          distance(this.target,p)<this.radius&&(this.enemy!=='cone'||frontal>=.5)
+        if(hit)this.wound(this.phase?26:20,-fx,-fz)
         this.begin('recover',rest)
       }
-    }else if(this.wait<=0)this.begin('advance',this.phase?.68:1.05)
+    }else if(this.wait<=0){
+      if(this.phase&&this.enemy==='spin'){
+        this.begin('ascending',1.32)
+      }else this.begin('advance',this.phase?(this.airborne?.35:.78):1.05)
+    }
     if(this.range<1.59&&this.state!=='rushing'){
-      const gap=1.59-this.range
-      move(p,-fx*gap,-fz*gap)
-      if(this.range<1.58)move(b,fx*gap,fz*gap)
+      // Keep the windup anchored, even when a roll pushes into the boss.
+      const d=this.range,gap=1.59-d
+      const nx=d>.001?(b.x-p.x)/d:fx,nz=d>.001?(b.z-p.z)/d:fz
+      move(p,-nx*gap,-nz*gap)
+      if(this.range<1.58&&this.state!=='spinning'&&this.state!=='windup')move(b,nx*gap,nz*gap)
+    }
+  }
+  // Launch from the same rotating sockets drawn behind the boss. The centre
+  // blade locks onto the player's current position, the others bracket it.
+  private salvo(){
+    const b=this.boss,p=this.player,heading=Math.atan2(p.x-b.x,p.z-b.z)
+    const dx=Math.sin(heading),dz=Math.cos(heading)
+    const flight=Math.max(.55,this.range/11)
+    for(let j=-1;j<=1;j++){
+      const slot=(this.fired+5*j+spokes)%spokes
+      const a=wheelAngle(this.time,slot)
+      const lateral=-Math.sin(a)*2.72
+      const x=b.x+dz*lateral-dx*1.45,z=b.z-dx*lateral-dz*1.45
+      const y=this.height+3.65+Math.cos(a)*2.72
+      this.blades.push({x,y,z,slot,vx:(p.x+dz*j*2.24-x)/flight,vz:(p.z-dx*j*2.24-z)/flight,vy:(1-y)/flight})
     }
   }
 }

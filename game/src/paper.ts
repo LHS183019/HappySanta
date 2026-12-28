@@ -1,14 +1,16 @@
 import * as T from 'three'
+import penURL from './receipt-hand.woff2?inline'
+const penReady=new FontFace('WorkshopPen','url("'+penURL+'")').load().then(face=>{document.fonts.add(face)}).catch(()=>{})
 import { flags, jobs as factoryJobs } from './factory'
 import { jobs as manorJobs } from './estate'
 
 type Pen=CanvasRenderingContext2D
 const W=1000,H=1260,ratio=W/H, tau=2*Math.PI
 const {sin,cos,abs}=Math
-const pen='#292521',green='#14432e',pencil='#403126',red='#9a2923'
+const pen='#201915',green='#14432e',pencil='#362a22',red='#9a2923'
 const roman='Georgia,"Times New Roman","Songti SC",SimSun,serif'
 const sans='"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif'
-const script='"Kaiti SC",KaiTi,"STKaiti",'+sans
+const script='WorkshopPen,"Kaiti SC",KaiTi,"STKaiti",'+sans
 
 function surface(w:number,h:number){
   const page=document.createElement('canvas')
@@ -126,22 +128,33 @@ function sketch(c:Pen,night:boolean) {
 // Loose strokes laid down separately from the two-colour press run.
 function handwrite(c:Pen,text:string,x:number,y:number,size:number,width:number,ink=pen){
   c.save()
-  c.font='600 '+size+'px '+script
-  c.fillStyle=ink
-  c.translate(x,y)
-  c.scale(Math.min(1,width/(c.measureText(text).width+7)),1)
-  c.transform(1,-.013,-.085,1,0,0)
+  c.font='400 '+size+'px '+script
+  c.fillStyle=c.strokeStyle=ink
+  c.lineJoin='round'
+  c.textAlign='center'
+  // Follow the hand across each line. The same seed is used after a task
+  // is checked so existing marks never jump when the canvas is repainted.
+  const seed=y*.087+x*.31,letters=Array.from(text)
+  const advances=letters.map((ch,i)=>c.measureText(ch).width*
+    (ch==='，'?.62:.944+.065*sin(seed+1.83*i)+.038*cos(seed*.73+i)))
+  const span=advances.reduce((a,b)=>a+b,0)
+  c.translate(x+5+5*cos(seed),y-1)
+  c.scale(Math.min(1,(width-19)/span),1)
   let cursor=0
-  for(const ch of text){
-    const t=ch.charCodeAt(0)+y
+  letters.forEach((ch,i)=>{
+    const t=seed+i*1.31,u=cursor/span
+    const drift=sin(seed*.79)*.16*(u-.5)+.052*sin(t*.62)+.026*cos(t*2.3)
     c.save()
-    c.translate(cursor,sin(t)*3+cos(t*.41)*2)
-    c.rotate(.057*sin(t*2.33))
-    c.globalAlpha=.86+.12*cos(t)
+    c.translate(cursor+advances[i]*.5,drift*size)
+    c.rotate(.066*sin(t)+.021*cos(t*3.4))
+    c.transform(.99+.04*cos(t),0,-.07+.058*sin(t*1.72),1+.065*sin(t*.9),0,0)
+    c.globalAlpha=.94+.055*cos(t*.83)
+    c.lineWidth=Math.max(.78,size*(.017+.005*sin(t)))
+    c.strokeText(ch,0,0)
     c.fillText(ch,0,0)
     c.restore()
-    cursor+=c.measureText(ch).width+sin(t*.9)*2
-  }
+    cursor+=advances[i]
+  })
   c.restore()
 }
 function front(c:Pen,night:boolean,mask:number){
@@ -171,7 +184,7 @@ function front(c:Pen,night:boolean,mask:number){
   c.restore()
   for(let i=0;i<6;i++){
     const y=397+i*86,checked=(mask&flags[i])===flags[i]
-    handwrite(c,jobs[i],203,y,55,595,checked?'#665244':pen)
+    handwrite(c,jobs[i],203,y,59,595,checked?'#665244':pen)
     if(checked){
       line(c,'M195 '+(y-18)+'q260 -11 574 -9',red,4)
       c.save();c.translate(852,y-33)
@@ -183,7 +196,7 @@ function front(c:Pen,night:boolean,mask:number){
     mask&16?(night?'绕过水池，拉起尽头的闸':'绕开货箱，闸在车站尽头'):
     (mask&12)===12?(night?'绕到戏台后给纸人换衣':'两联齐了，去库房尽头压签'):
     mask&2?(night?mask&4?'白戏服在缝衣房':mask&8?'红戏服在梳头间':'推开梳头间和缝衣房的门':
-      mask&4?'住址联在打单室':mask&8?'姓名联在退信处':'推开退信处和打单室的门'):
+      mask&4?'住址联在绿信槽门后':mask&8?'姓名联在红信槽门后':'找红色信槽门和绿信槽门'):
     mask&1?(night?'把鞋送回花轿':'带着星灯回到树下'):
     (night?'绕过花轿，去后面的桌边':'绕过圣诞树，去后面的备件台')
   c.save();c.translate(169,938);c.rotate(-.023)
@@ -351,15 +364,72 @@ export function heldPaper(night:boolean,receipt:HTMLImageElement) {
   const sky=new T.HemisphereLight(night?0xa4c5cd:0xcbd2ec,0x8c6653,1.4)
   scene.add(root,light,sky)
   let printed=-1,previousAspect=0,sourceWidth=0
-  function draw(renderer:T.WebGLRenderer,aspect:number,lift:number,detail:boolean,
-    mask:number,time:number,still:boolean,lit:boolean,stride:number) {
-    if(lift<=0||aspect<=0)return
+  void penReady.then(()=>{printed=-1})
+  function print(mask:number){
     if(printed!==mask||sourceWidth!==receipt.naturalWidth){
       sourceWidth=receipt.naturalWidth
       paint(a.c,night,mask,receipt)
       a.texture.needsUpdate=true
       printed=mask
     }
+  }
+
+  // The same sheet starts flat on the tiles. In the foreground pass the
+  // room camera's inverse puts its fixed world pose in eye coordinates.
+  const lens=new T.PerspectiveCamera()
+  const flat=new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,.28,0,'YXZ'))
+  const held=new T.Quaternion(),wrist=new T.Euler(),target=new T.Vector3()
+  const shade=surface(128,160)
+  shade.c.filter='blur(4px)'
+  shade.c.fillRect(8,8,112,144)
+  const shadow=new T.Mesh(new T.PlaneGeometry(ratio*.48,.47),
+    new T.MeshBasicMaterial({map:shade.texture,transparent:true,depthWrite:false}))
+  shadow.visible=false
+  scene.add(shadow)
+  function pickup(renderer:T.WebGLRenderer,eye:T.PerspectiveCamera,floor:T.Vector3,
+    mask:number,reach:number,rise:number,lower:number,still:boolean){
+    print(mask)
+    lens.projectionMatrix.copy(eye.projectionMatrix)
+    lens.projectionMatrixInverse.copy(eye.projectionMatrixInverse)
+    root.position.copy(floor).applyMatrix4(eye.matrixWorldInverse)
+    root.quaternion.copy(eye.quaternion).invert().multiply(flat)
+    shadow.visible=rise<.38
+    shadow.position.copy(root.position)
+    shadow.quaternion.copy(root.quaternion)
+    shadow.translateZ(-.011)
+    shadow.material.opacity=.52*(1-T.MathUtils.smoothstep(rise,0,.38))
+
+    // Lift the near edge first, then straighten the page for a short read.
+    const arc=still?0:sin(Math.PI*rise)
+    const width=Math.min(1,eye.aspect)
+    target.set(-.061*width-.11*lower,.027-.81*lower,-.49-.05*lower)
+    root.position.lerp(target,rise)
+    root.position.y+=.095*arc
+    root.position.x-=.04*arc
+    held.setFromEuler(wrist.set(-.1-.46*lower,-.115,.061+.14*lower))
+    root.quaternion.slerp(held,rise)
+    root.rotateX(.18*arc)
+    root.scale.setScalar(T.MathUtils.lerp(.42,Math.min(.424,.58*eye.aspect),rise))
+    page.scale.z=.22+.78*rise
+    hand.visible=reach>0
+    const away=1-reach
+    // Pinch the lower corner with a bent wrist. Keep the cuff near the
+    // bottom of the frame, then slide to the usual grip as the page rises.
+    const floorGrip=1-rise
+    hand.position.set(-ratio*.5-.24*away,-.285-.074*floorGrip-.62*away,
+      -.012+.17*away+.025*floorGrip)
+    hand.rotation.set(-.14*floorGrip-.16*lower,-.08*away,.06-.24*floorGrip+.09*away)
+    light.intensity=1.13+.81*rise
+    sky.intensity=.92+.5*rise
+    renderer.render(scene,lens)
+  }
+  function draw(renderer:T.WebGLRenderer,aspect:number,lift:number,detail:boolean,
+    mask:number,time:number,still:boolean,lit:boolean,stride:number) {
+    if(lift<=0||aspect<=0)return
+    print(mask)
+    shadow.visible=false
+    hand.visible=true
+    page.scale.z=1
     if(aspect!==previousAspect){
       camera.left=-aspect/2;camera.right=aspect/2;camera.updateProjectionMatrix()
       previousAspect=aspect
@@ -382,5 +452,5 @@ export function heldPaper(night:boolean,receipt:HTMLImageElement) {
     hand.rotation.set(-.16*rest,0,.06+.16*rest)
     renderer.render(scene,camera)
   }
-  return {draw}
+  return {draw,pickup}
 }

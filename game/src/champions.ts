@@ -63,6 +63,7 @@ export function frog(){
     [.55,.16,.157,.021],[.609,.15,.147,.022],[.665,.133,.124,.007],
     [.708,.099,.098],[.729,.057,.057],[.736,0,0]
   ],true,32)
+  const legs:T.Group[]=[]
   const grin=node(root),calm=node(root)
   arc(calm,0x623919,.0047,[-.063,.55,.164],[0,.544,.181],[.063,.55,.164])
   oval(grin,0x391718,0,.532,.168,.074,.068,.028)
@@ -78,20 +79,21 @@ export function frog(){
     ],false,14)
     oval(root,hoof,s*.365,-.219,.08,.047,.064,.048).rotation.z=-s*.19
     oval(root,hoof,s*.329,-.225,.107,.019,.031,.018)
-    sculpt(root,0xeab046,[
+    const leg=node(root);legs.push(leg)
+    sculpt(leg,0xeab046,[
       [-.692,.026,.041,.008,.215*s],[-.64,.039,.045,-.009,.212*s],
       [-.54,.068,.071,-.017,.194*s],[-.43,.092,.094,-.012,.169*s],
       [-.331,.108,.119,0,.153*s],[-.241,.109,.124,0,.142*s],[-.186,0,0,0,.142*s]
     ],false,16)
-    oval(root,hoof,s*.265,-.706,.045,.076,.036,.147).rotation.y=s*.75
-    for(let j=0;j<3;j++)oval(root,hoof,s*(.32+j*.037),-.727,.173-j*.04,.026,.012,.073).rotation.y=s*.79
+    oval(leg,hoof,s*.265,-.706,.045,.076,.036,.147).rotation.y=s*.75
+    for(let j=0;j<3;j++)oval(leg,hoof,s*(.32+j*.037),-.727,.173-j*.04,.026,.012,.073).rotation.y=s*.79
   }
   function laugh(amount:number){
     calm.visible=amount<=0;grin.visible=!calm.visible
     grin.rotation.z=.048*Math.sin(amount*30)
   }
   laugh(0)
-  return {root,laugh}
+  return {root,laugh,legs}
 }
 
 // Both rigs face +Z, so the character's left is local +X.
@@ -167,6 +169,23 @@ export function champion(kind:Champion){
     oval(tail,0xb56c24,.452,-.512,-.192,.08,.045,.041).rotation.z=-.52
   }
   elfCap(body,sigma)
+  // The small drawstring bag sits on the left scapula, clear of the tail.
+  const bag=node(body,sigma?.235:.181,sigma?.035:.105,sigma?-.362:-.31)
+  bag.rotation.z=-.19
+  for(const s of [-1,1]){
+    const x=s*(sigma?.365:.222)
+    arc(body,0x663820,.025,[x,.36,-.074],[x,.302,sigma?-.346:-.24],[x*.67,.041,sigma?-.419:-.379],[.18,-.05,-.365])
+  }
+  sculpt(bag,0xba1b25,[[-.218,0,0],[-.198,.137,.105],[-.13,.198,.128],[.006,.184,.132],[.116,.101,.082],[.18,.163,.112]],false,14)
+  oval(bag,holly,0,.107,0,.126,.035,.106)
+  oval(bag,snow,0,.174,0,.169,.045,.122)
+  for(const s of [-1,1]){
+    oval(bag,lemon,s*.056,.202,0,.055,.074,.051)
+    oval(bag,gold,s*.053,.105,-.113,.052,.026,.021).rotation.z=s*.5
+  }
+  oval(bag,gold,0,.072,-.129,.032,.037,.033)
+  for(let j=0;j<3;j++)oval(bag,snow,0,-.066,-.129,.011,.077,.009).rotation.z=j*PI/3
+  const mouth=node(bag,0,.21,-.045)
   const arms=[-1,1].map(s=>{
     const hip=node(pelvis,.193*s,-.319),knee=node(hip,0,-.228)
     if(!sigma){
@@ -222,7 +241,7 @@ export function champion(kind:Champion){
     for(let j=0;j<3;j++)oval(folded,scarlet,-.012,.295+j*.048,.436,.066,.035,.044)
     muscle([-.099,.417,.394],[.047,.481,.314],.047,.044,scarlet)
   }
-  function pose(t:number,stride:number,swing:number,throwing:number,roar:number,preview=false){
+  function pose(t:number,stride:number,swing:number,throwing:number,roar:number,preview=false,wind=0,charge=0){
     tail.rotation.y=.22*sin(t*4)+stride*.28
     for(const {s,hip,knee,shoulder,elbow} of arms){
       hip.rotation.x=s*stride
@@ -232,11 +251,16 @@ export function champion(kind:Champion){
       folded.visible=sigma&&preview
       shoulder.visible=!folded.visible
       if(!preview){
-        shoulder.rotation.set(s<0?-.68-swing*.97-throwing*1.42-roar*1.65:.14+swing-.26*stride,0,s*(.216+.19*swing))
-        elbow.rotation.x=s<0?-.56:-.32
+        if(s<0){
+          shoulder.rotation.set(-.68-swing*.97-roar*1.65-charge*.42,0,-.216-.19*swing)
+          elbow.rotation.x=-.56
+        }else{
+          shoulder.rotation.set(.14+.93*wind-1.61*throwing+swing-.26*stride-charge*.46,.36*wind,.216+.19*swing+.38*throwing-.3*wind)
+          elbow.rotation.x=-.32+1.69*wind+.28*throwing-.7*charge
+        }
       }
     }
   }
   pose(0,0,0,0,0,true)
-  return {root,pelvis,body,arms,pose}
+  return {root,pelvis,body,arms,pose,mouth}
 }

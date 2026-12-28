@@ -1,0 +1,61 @@
+#tour{position:absolute;right:var(--right,18px);top:calc(var(--top,12px) + 56px);display:flex;align-items:flex-end;flex-direction:column;gap:4px;color:#f5dfbc;font-size:14px;letter-spacing:.04em}
+body.touring #hud #guide{display:flex}
+body.touring #hud #count,body.touring #hud #list{display:inline-flex}
+#tour{right:auto;left:var(--left);font-size:13px;background:#15140ed9;padding:5px 9px;border-left:2px solid #e4be7d}
+/* Punched stock, ink and the red stamp match the task slip. */
+#hud #provisions{position:absolute;top:var(--top);right:calc(var(--right) + 54px);display:grid;gap:4px;width:228px;transform:rotate(.65deg)}
+#hud #provisions button,#hud #utilities #pause{
+  color:#392719;background:var(--stock),#edd3a2;box-shadow:none;text-shadow:none;
+  clip-path:polygon(0 5%,97% 0,100% 45%,98% 97%,1% 100%);font:600 15px/1.2 var(--type)
+}
+#hud #utilities #pause{color:var(--seal);width:44px;min-width:40px;min-height:44px;transform:rotate(1deg)}
+#hud #provisions button{display:flex;align-items:center;gap:7px;padding:6px 13px 6px 9px;min-height:42px;white-space:nowrap;width:100%;font-variant-numeric:tabular-nums}
+#hud #provisions button:hover,#hud #utilities #pause:hover{filter:brightness(1.1)}
+#hud #provisions svg{width:23px;height:23px;color:var(--seal);flex-shrink:0}
+#hud #provisions kbd{display:grid;place-items:center;font:700 14px Georgia;color:var(--seal);border:1.5px solid;padding:0;width:22px;height:22px;flex:none;margin:0;transform:rotate(-3deg)}
+#hud #flash[aria-pressed=false] svg{color:#786952}
+#flash[aria-pressed=false] .rays{display:none}
+#power{display:flex;align-items:center;gap:6px;flex:1}
+#power strong{font:700 14px Georgia}
+#reserve,#cans{margin-left:auto}
+.meter{display:block;position:relative;width:34px;height:12px;padding:2px;margin-right:2px;box-shadow:0 0 0 1.3px currentColor;color:var(--print)}
+.meter:after{content:'';position:absolute;right:-4px;top:3px;width:2px;height:6px;background:currentColor}
+.meter i{display:block;background:repeating-linear-gradient(90deg,currentColor 0 16%,transparent 16% 20%);width:100%;height:100%;transform-origin:left}
+#power.low .meter,#power.low strong,#rush{color:var(--seal)}
+#rush{font:700 13px Georgia}
+#rush:empty,.manor-lamp{display:none}
+.night .manor-lamp{display:block;flex:1;text-align:left}
+.night #hud #provisions{width:138px}
+body:not(.guided) #hud #prompt.teaching{display:block}
+@media(pointer:fine){body:not(.guided) #hud #provisions{right:var(--right)}}
+@media(pointer:coarse){
+  #hud #provisions kbd{display:none}
+  #hud #provisions{width:203px}
+  #hud #provisions button{min-height:44px}
+}
+@media(max-width:680px){
+  #hud #provisions{right:var(--right);top:calc(var(--top) + 52px);width:184px}
+  #hud #provisions button{font-size:13px;gap:4px;padding:5px 9px}
+  #hud #provisions svg{width:19px}
+  #power{gap:4px}
+  .meter{width:23px}
+  #power strong,#rush{font-size:12px}
+}
+#hud #toast.stock-message,body:not(.guided) #hud #prompt.pickup{display:block}
+#hud #toast.stock-message{background:#130f0ac9}
+#hud #arrival{position:absolute;left:0;bottom:0;width:100%;text-align:center;padding:7vh 0 max(5vh,env(safe-area-inset-bottom));background:linear-gradient(transparent,#060402b0);color:#ffeed8;pointer-events:none}
+#hud #arrival:has(#memory:empty){background:none}
+#eyelids{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 82% var(--gap,1%) at 50% 52%,transparent 44%,#05030242 64%,#030202ed 89%,#020101 100%),rgba(3,2,2,var(--dark,1))}
+#memory{font:clamp(17px,2.8vh,28px)/1.5 KaiTi,serif;letter-spacing:.05em;margin:0;text-shadow:0 2px 4px #000,0 0 12px #000}
+#hud.picking-up>:not(#utilities,#arrival),#hud.picking-up #flash{display:none}
+#evidence{position:absolute;inset:0;display:grid;place-items:center;background:#090807a8;pointer-events:auto;touch-action:pan-y}
+#evidence article{background:var(--stock),#efd4a4;color:#31251c;width:min(90vw,480px);padding:clamp(16px,4vh,34px);max-height:90vh;overflow:auto;text-shadow:none;box-shadow:0 20px 54px #000a;transform:rotate(-1deg);border-top:5px solid #7e2b24}
+#evidence h2{margin:10px 0 14px;font:700 25px/1.2 SimSun,serif;border-bottom:3px double;padding-bottom:14px}
+#evidence small{color:#742e20;letter-spacing:.12em}
+#evidence p{white-space:pre-line;font:clamp(16px,2.3vh,21px)/1.52 KaiTi,serif}
+#hud #put-away{color:#ffedd2;background:#47251f;display:block;padding:9px 15px;margin:0 auto;font:16px KaiTi,serif}
+#e-photo canvas{display:block;position:static;width:min(170px,37vw);height:auto;margin:0 auto;transform:rotate(3deg);box-shadow:1px 3px 8px #3e220c62}
+#hud:has(#evidence:not([hidden]))>:not(#evidence),.in-duel #hud :is(#provisions,#arrival,#tour){display:none}
+#overlay[data-page=jump] #jump{display:flex;flex-direction:column}
+#overlay[data-page=jump] #jump button:last-child{color:#ffd391}
+@media(max-width:620px),(max-height:490px){#tour{font-size:12px}}

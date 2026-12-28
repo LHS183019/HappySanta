@@ -1,22 +1,28 @@
-// Mechanical sounds only. All voices share the same pause and mute bus.
+// Only gameplay sounds pass through the effects bus. The master also
+// carries the score, so mute still applies to the whole game.
 export class Foley {
   ctx?:AudioContext
+  master?:GainNode
   bus?:GainNode
   muted=false
   private noise?:AudioBuffer
   start(){
     if (!this.ctx && window.AudioContext) {
       const c=this.ctx=new AudioContext()
+      this.master=c.createGain()
       this.bus=c.createGain()
-      this.bus.connect(c.destination)
+      this.bus.connect(this.master).connect(c.destination)
       this.noise=c.createBuffer(1,c.sampleRate,c.sampleRate)
       const data=this.noise.getChannelData(0)
       for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1
     }
     this.volume()
-    void this.ctx?.resume()
+    if(this.ctx?.state!=='running')void this.ctx?.resume().catch(()=>{})
   }
-  volume(){if(this.bus)this.bus.gain.value=this.muted?0:.48}
+  volume(){if(this.master)this.master.gain.value=this.muted?0:.48}
+  effects(enabled:boolean){
+    if(this.bus&&this.ctx)this.bus.gain.setTargetAtTime(enabled?1:0,this.ctx.currentTime,.012)
+  }
   hit(freq:number,duration:number,level:number,delay=0,noise=false,end=freq){
     const c=this.ctx
     if (!c||!this.bus||this.muted)return
@@ -41,8 +47,7 @@ export class Foley {
       src.connect(g);src.start(t);src.stop(t+duration)
     }
   }
-  // A short filtered noise sweep behind one ear. Share the master gain so
-  // opening the checklist pauses the tail with the rest of the scene.
+  // A short filtered noise sweep behind one ear.
   rasp(side:number){
     const c=this.ctx
     if(!c||!this.bus||!this.noise||this.muted)return

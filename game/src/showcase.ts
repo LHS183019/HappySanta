@@ -78,7 +78,6 @@ function menu(){
     let triangles=0
     pair[chapter].getObjectByName('stageBeard')?.children.forEach(m=>{m.visible=beards})
     pair[chapter].traverse(o=>{
-      if(o.name==='延伸颈部')return
       if(o instanceof T.Mesh&&o.visible&&o.parent?.visible&&o.parent?.name!=='礼盒'&&o.parent?.parent?.name!=='礼盒')
         triangles+=(o.geometry.index??o.geometry.attributes.position).count/3
     })
