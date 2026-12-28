@@ -2,9 +2,10 @@ import './styles.css'
 import './title.css'
 import './battle.css'
 import './search.css'
+import {inspection} from './evidence'
 import {keepsakes} from './keepsakes'
 import {finalBattle} from './finale'
-import type {Action} from './duel'
+import {summonCost,type Action} from './duel'
 import * as T from 'three'
 import { distance, flags, open, ready } from './factory'
 import * as factory from './factory'
@@ -20,7 +21,7 @@ import { Hunt, Floor, blocked, chaseSpeed } from './hunt'
 import { Foley } from './foley'
 import {wings} from './annex'
 import { parcels } from './parcels'
-import { beamStrength, inspectionLight } from './lantern'
+import { beamStrength, inspectionLight, warningLevels } from './lantern'
 import tickURL from './holiday.webp?inline'
 import { paperFibre } from './printworks'
 import {defaults,original,preset,parseGrade,savedGrade,encodeGrade} from './grade'
@@ -28,10 +29,37 @@ import { tape } from './tape'
 import { mixer } from './mixer'
 import { heldPaper } from './paper'
 
+import {parcelsAt} from './setting'
+import {install,applyFactory} from './layout'
 const el=(id:string)=>document.getElementById(id)!
 const canvas=el('game-canvas') as HTMLCanvasElement
 const night=location.hash==='#manor'||(location.hash!=='#factory'&&document.body.dataset.start==='manor')
+const layoutKey='hs-installed-v1'
+const fileInput=el('layout-file') as HTMLInputElement
+el('map-controls').hidden=night
+if(!night)applyFactory()
+if(!night)try{
+  const saved=localStorage.getItem(layoutKey)
+  if(saved)install(saved,true)
+}catch{el('grade-msg').textContent='未能载入地图，使用默认地图'}
+el('load-layout').onclick=()=>fileInput.click()
+fileInput.onchange=async()=>{
+  const file=fileInput.files?.[0]
+  if(!file)return
+  fileInput.value=''
+  try{
+    const raw=await file.text()
+    install(raw,false)
+    if(confirm('应用地图并重新加载游戏？未到存档点的进度将丢失。')){
+      localStorage.setItem(layoutKey,raw);location.reload()
+    }
+  }catch{el('grade-msg').textContent='地图无效或图片占用空间过大'}
+}
+el('restore-layout').onclick=()=>{
+  if(confirm('恢复默认地图并重新加载游戏？')){localStorage.removeItem(layoutKey);location.reload()}
+}
 const {boxes,items,notes,sideDoors}=night?estate:factory
+if(!night)for(const {x,z} of parcelsAt)boxes.push({kind:'parcel',x,z,w:1.45,d:1.54})
 const doors=night?[12,36]:factory.doors
 if(night){
   document.body.classList.add('night')
@@ -135,12 +163,13 @@ el('champion').onclick=()=>{
 let battling=false,resumeDuel=false
 const touch=matchMedia('(pointer:coarse)').matches
 const practice=!night&&(document.body.dataset.start==='duel'||location.hash==='#duel')
+function bindings(rows:string[][]){
+  return '<div class="bindings">'+rows.map(([key,action])=>'<div><kbd>'+key+'</kbd><span>'+action+'</span></div>').join('')+'</div>'
+}
 function controlsFight(){
   const second=battling&&arena?.state.phase
-  const special=second?'亿万奶娃，听我号令（60）　召唤援军':'奶啸断魂（60）　打断近处的攻击'
-  const tip=second?'<br>周静怡免疫眩晕。坠击落地前闪避，趁她落地近攻。':''
-  return (touch?'左手移动，右手攻击或闪避。按住蓄力积累奶娃之力。<br>蛙斩三式　奶弹发射（20）<br>':
-    'WASD 移动　空格闪避　按住 R 积累奶娃之力<br>J 或左键 蛙斩三式　K 或右键 奶弹发射（20）<br>L ')+special+tip
+  return bindings([[touch?'摇杆':'WASD','移动'],[touch?'闪避':'空格','闪避'],[touch?'普攻':'J / 左键','蛙斩三式'],[touch?'远攻':'K / 右键','奶弹发射 · 20'],[touch?'按住蓄力':'按住 R','蓄力'],[touch?'绝技':'L',second?'亿万奶蛙，听我号令 · '+summonCost:'奶啸断魂 · 60']])+
+    (second?'周静怡免疫眩晕。落地前闪避坠击，趁她落地近攻。':'')
 }
 let chargeFinger=-1
 const gather=el('gather')
@@ -149,6 +178,7 @@ gather.onpointerdown=e=>{
   e.preventDefault();chargeFinger=e.pointerId;gather.setPointerCapture(e.pointerId)
 }
 function beginDuel(retry=false){
+  el('thought').hidden=true
   reading=false;lift=lower=0
   resetInput()
   el('shade').classList.remove('danger')
@@ -194,7 +224,8 @@ let mask=0,stage=0,clock=0,frame=0,toastTime=0,walkTime=0,stepTime=0
 let mode:'intro'|'active'|'pause'|'lost'|'won'='intro'
 let yaw=0,pitch=-.04,stickX=0,stickY=0,stickId=-1,lookId=-1,lastX=0,lastY=0
 const keys=new Set<string>()
-const p={x:0,z:7,hidden:false,moving:false,running:false}
+const p={x:0,z:7,hidden:false,moving:false,running:false,crouching:false}
+let crouchDepth=0
 const stick=el('touch-stick')
 const knob=stick.firstElementChild as HTMLElement
 const status=el('cue')
@@ -206,7 +237,7 @@ function teach(action:'list'|'lamp'|'drink'){
   hint={
     list:touch?'按住左上角纸签查看清单':'[ Space ]  按住查看清单',
     lamp:touch?'轻触手电图标开关手电筒':'[ F ]  开关手电筒',
-    drink:touch?'轻触能力饮料加速 5 秒':'[ 1 ]  喝能力饮料，加速 5 秒'
+    drink:touch?'轻触饮料罐，喝能力饮料':'[ 1 ]  喝能力饮料'
   }[action]
   hintLeft=3.2
 }
@@ -251,6 +282,7 @@ function resetInput(){
   p.running=p.moving=false
 }
 function spawn(at:number,retry=false){
+  p.crouching=false;crouchDepth=0;el('crouch').setAttribute('aria-pressed','false')
   inspecting=false
   el('evidence').hidden=true
   el('tour').hidden=!preview
@@ -296,13 +328,10 @@ function spawn(at:number,retry=false){
   status.textContent=toast.textContent=prompt.textContent=''
 }
 function instructions(){
-  const lamp=hasLamp()?(touch?'　点手电图标开关':'　<kbd>F</kbd> 手电'):''
-  const base=touch?'左手移动，推到底奔跑　右手转头<br>靠近后点互动　按住纸签看清单'+lamp:
-    '<kbd>WASD</kbd> 移动　鼠标转头　<kbd>Shift</kbd> 跑<br><kbd>E</kbd> 互动或躲藏　按住 <kbd>空格</kbd> 看清单'+lamp+'　<kbd>Esc</kbd> 暂停'
-  if(night)return base
-  return base+(pack?.drinkUnlocked?(touch?'<br>点能力饮料加速 5 秒':'<br><kbd>1</kbd> 喝能力饮料加速 5 秒'):'<br>能力饮料可加速 5 秒')+
-    (hasLamp()?'　电池耗尽自动换电':'　手电筒在暂存间推车的纸箱上')+
-    (touch?'':'<br><kbd>E</kbd> 开关侧门、捡补给或查看线索')
+  const rows=touch?[['左摇杆','移动'],['右侧滑动','转头'],['推到底','奔跑'],['蹲','蹲下 / 起身'],['手掌','互动 / 躲藏'],['按住纸签','查看清单'],['手电','开关照明'],['Ⅱ','暂停']]:
+    [['WASD','移动'],['鼠标','转头'],['Shift','奔跑'],['C','蹲下 / 起身'],['E','互动 / 躲藏'],['按住空格','查看清单'],['F','开关手电'],['Esc','暂停']]
+  if(!night)rows.push([touch?'饮料罐':'1','喝能力饮料'],[touch?'拖动物品':'鼠标拖动','旋转线索'])
+  return bindings(rows)
 }
 let sub=''
 function page(name=''){
@@ -355,7 +384,7 @@ function panel(next:typeof mode,reason=''){
     }
     if(battling){
       result.querySelector('h2')!.textContent=won?(mask&64?'最后一张存根':'派送完成'):'你倒在了周静怡的剑下'
-      result.querySelector('p')!.textContent=won?(mask&64?'你剪过的存根在她手里碎成了灰。这次，门外终于没有脚步了。':'雪停了。奶娃的肚子里传来第四个人的笑声。'):arena?.state.phase?'全场坠击落地前闪避。她在空中时用奶弹或召唤援军，落地后再近攻。':'红圈收满前闪避，或靠近后用奶啸断魂打断她。'
+      result.querySelector('p')!.textContent=won?'新学期第一天。周静怡和老许、老王、老潘一起走进了北京一〇一中学。':arena?.state.phase?'全场坠击落地前闪避。她在空中时用奶弹或召唤援军，落地后再近攻。':'红圈收满前闪避，或靠近后用奶啸断魂打断她。'
     }
     if(preview&&won){
       el('stamp').textContent='预 览'
@@ -402,6 +431,29 @@ function putAway(){
   resetInput();mix.play('fold')
 }
 el('put-away').onclick=putAway
+const reader=inspection(),artifact=el('artifact'),transcript=el('e-back')
+function showTranscript(on:boolean){
+  transcript.hidden=!on;artifact.hidden=on
+  el('read-text').textContent=(touch?'':'[ T ] ')+(on?'看实物':'释文')
+  el('rotate-help').textContent=on?'上下滚动阅读':touch?'拖动旋转　双击回正':'按住左键拖动旋转　滚轮缩放　空格回正'
+}
+el('read-text').onclick=()=>showTranscript(!!transcript.hidden)
+let dragX=0,dragY=0
+artifact.onpointerdown=e=>{
+  artifact.setPointerCapture(e.pointerId)
+  dragX=e.clientX;dragY=e.clientY
+}
+artifact.onpointermove=e=>{
+  if(!artifact.hasPointerCapture(e.pointerId))return
+  reader.rotate(e.clientX-dragX,e.clientY-dragY)
+  dragX=e.clientX;dragY=e.clientY
+}
+artifact.ondblclick=reader.reset
+window.addEventListener('wheel',e=>{
+  if(!inspecting)return
+  if(transcript.hidden)reader.scale(e.deltaY)
+  else if(document.pointerLockElement)transcript.scrollTop+=e.deltaY
+})
 function collect(m:Pickup){
   if(!pack)return
   const firstDrink=m.kind==='soda'&&!pack.drinkUnlocked
@@ -429,9 +481,10 @@ function collect(m:Pickup){
   el('e-title').textContent=letter.title
   el('e-date').textContent=letter.date
   el('e-body').textContent=letter.text
-  el('e-photo').replaceChildren(...(letter.photo?[letter.photo]:[]))
-  el('put-away').textContent=(touch?'收起':'E　收起')+'　 ·　线索 '+pack.count+' / 6'
-  el('evidence').hidden=false
+  reader.open(letter.mesh,letter.id)
+  showTranscript(false)
+  el('put-away').textContent=touch?'收起':'[ E ] 收起'
+  el('evidence').hidden=false;el('e-back').scrollTop=0
 }
 function drink(){
   if(!pack?.drinkUnlocked||battling||mode!=='active'||pickingUp()||p.hidden||inspecting||hunt.freeze||pack.state.boost>0)return
@@ -448,7 +501,13 @@ function tickGear(dt:number){
   const gear=pack.state
   gear.boost=Math.max(0,gear.boost-dt)
   if(!gear.hasLamp||preview||!lit||p.hidden||dread.dark)return
-  gear.charge=Math.max(0,gear.charge-dt*100/105)
+  const previous=gear.charge
+  gear.charge=Math.max(0,previous-dt*100/52.5)
+  if(!gear.cells&&gear.charge<=warningLevels[0]){
+    // Sound only on crossing a flicker threshold, even after pausing or relighting.
+    const pulse=warningLevels.findIndex(limit=>previous>limit&&gear.charge<=limit)
+    if(pulse>=0)mix.play('sputter',.22,.76+.12*pulse,1.08-.17*pulse)
+  }
   if(!gear.charge){
     if(gear.cells){
       gear.cells--;gear.charge=100;mix.play('light')
@@ -500,7 +559,7 @@ function interact(){
     }
     if(!roomUpdate.toggle(b))return
     navStage=-1;routeKey=''
-    if(closing&&!preview)hunt.doorNoise(b)
+    if(!preview){hunt.awake=true;if(closing)hunt.doorNoise(b)}
     if(arrival){arrival=false;el('arrival').hidden=true}
     mix.play('door',0,.83,closing?.83:1.08)
     return
@@ -528,7 +587,7 @@ function interact(){
   void el('list').offsetWidth
   el('list').classList.add('hit')
   if(item!.bit===128){
-    if(night||preview){save(0);panel('won')}
+    if(night){save(0);panel('won')}
     else{save(mask&64?4:3);beginDuel()}
     return
   }
@@ -584,8 +643,13 @@ noteButton.onpointerdown=e=>{
   noteButton.setPointerCapture(notePointer)
   checkPaper(true)
 }
+function crouch(){
+  if(mode==='active'&&!battling&&!pickingUp()&&!inspecting&&!p.hidden&&!hunt.freeze)p.crouching=!p.crouching
+  el('crouch').setAttribute('aria-pressed',String(p.crouching))
+}
+el('crouch').onpointerdown=e=>{e.preventDefault();crouch()}
 el('use').onpointerdown=e=>{e.preventDefault();interact()}
-const destinations=night?[...estate.zones]:['包装大厅','货架库','装车站','终战 · 合体','终战 · 直接战斗']
+const destinations=night?[...estate.zones]:['包装大厅','货架库','装车站','雪橇追逐 → 步行入场 → 终战','终战 · 直接战斗']
 destinations.forEach((name,i)=>{
   const jump=document.createElement('button')
   jump.textContent=(i+1)+'　'+name
@@ -598,13 +662,14 @@ destinations.forEach((name,i)=>{
   el('jump').appendChild(jump)
 })
 const tourButton=document.createElement('button')
-tourButton.textContent='6　地图预览 · 无鬼'
+tourButton.textContent='6　地图预览 · 无追击'
 tourButton.onclick=()=>{
   debugging=preview=true
   spawn(0);panel('pause');play()
 }
 el('jump').appendChild(tourButton)
 const domainButton=document.createElement('button')
+const endingButton=document.createElement('button')
 if(!night){
   domainButton.textContent='7　终战 · 二阶段'
   domainButton.onclick=()=>{
@@ -613,6 +678,12 @@ if(!night){
     arena!.state.enterDomain()
   }
   el('jump').appendChild(domainButton)
+  endingButton.textContent='8　结局 · 归校'
+  endingButton.onclick=()=>{
+    debugging=true;preview=false
+    spawn(3);panel('pause');beginDuel(true);arena!.previewEnding();play()
+  }
+  el('jump').appendChild(endingButton)
 }
 window.addEventListener('keydown',e=>{
   if(!mix.dialog.open&&!e.repeat&&e.shiftKey&&e.code==='F2'){
@@ -621,10 +692,11 @@ window.addEventListener('keydown',e=>{
     if(mode!=='intro')panel('pause')
     page('jump');return
   }
-  if(sub==='jump'&&!e.repeat&&/^Digit[1-7]$/.test(e.code)){
+  if(sub==='jump'&&!e.repeat&&/^Digit[1-8]$/.test(e.code)){
     const i=Number(e.code.slice(-1))
     if(i===6)tourButton.click()
     else if(i===7&&!night)domainButton.click()
+    else if(i===8&&!night)endingButton.click()
     else if(i<=destinations.length)el('jump').querySelectorAll('button')[i-1]?.click()
     return
   }
@@ -647,6 +719,9 @@ window.addEventListener('keydown',e=>{
     return
   }
   if(inspecting){
+    if(e.code==='Space')reader.reset()
+    if(e.code==='KeyT')showTranscript(!!transcript.hidden)
+    if(e.code==='ArrowLeft'||e.code==='ArrowRight')reader.rotate(e.code==='ArrowRight'?36:-36,0)
     if(e.code==='KeyE'||e.code==='Escape'||e.code==='Enter'){e.preventDefault();putAway()}
     return
   }
@@ -656,6 +731,7 @@ window.addEventListener('keydown',e=>{
     else if(attacks[e.code])arena!.act(attacks[e.code])
     return
   }
+  if(e.code==='KeyC'&&!e.repeat)crouch()
   if(e.code==='KeyE')interact()
   if(e.code==='Digit1'||e.code==='Numpad1')drink()
   if(e.code==='KeyF')toggleLight()
@@ -683,11 +759,12 @@ function look(dx:number,dy:number,k:number){
   }
 }
 document.addEventListener('mousemove',e=>{
+  if(inspecting&&document.pointerLockElement===canvas&&(e.buttons&1))reader.rotate(e.movementX,e.movementY)
   if(mode==='active'&&document.pointerLockElement===canvas)look(e.movementX,e.movementY,.0024)
 })
 canvas.onpointerdown=e=>{
   if(mode!=='active')return
-  if(inspecting){if(e.button===0)putAway();return}
+  if(inspecting){if(e.button===2)putAway();return}
   if(battling){
     if(e.pointerType==='mouse')arena!.act(e.button===2?'throw':'bat')
     return
@@ -758,10 +835,10 @@ function simulate(dt:number){
   look(0,held('ArrowDown')-held('ArrowUp'),dt*1.4)
   const sx=held('KeyD')-held('KeyA')+stickX,sy=held('KeyW')-held('KeyS')+stickY
   const len=Math.hypot(sx,sy)
-  p.running=keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(stickX,stickY)>.87
+  p.running=!p.crouching&&(keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(stickX,stickY)>.87)
   p.moving=!p.hidden&&len>.15
   if(p.moving){
-    const speed=moveSpeed()*dt/len
+    const speed=moveSpeed()*dt/len*(p.crouching?.49:1)
     const x=p.x+(Math.cos(yaw)*sx+Math.sin(yaw)*sy)*speed
     const z=p.z+(Math.sin(yaw)*sx-Math.cos(yaw)*sy)*speed
     const ox=p.x,oz=p.z
@@ -770,12 +847,19 @@ function simulate(dt:number){
     const travelled=Math.hypot(p.x-ox,p.z-oz)
     p.moving=travelled>.0001
     walkTime+=travelled;stepTime-=dt
-    if(p.moving&&stepTime<=0){mix.play('walk',0,1,p.running?1.14:1);stepTime=p.running?.31:.5}
+    if(p.moving&&stepTime<=0){mix.play('walk',0,p.crouching?.26:1,p.running?1.14:1);stepTime=p.crouching?.76:p.running?.31:.5}
   }
   const opened=roomUpdate(dt,clock,p,still,preview)
   if(opened&&!preview)hunt.doorNoise(opened)
   if(preview){toastTime-=dt;mix.step(clock,p,yaw,hunt);return}
-  const dead=hunt.update(dt,p,stage,mask)
+  const dead=hunt.update(dt,p,stage,mask,g=>{
+    if(g===hunt.girls[0]){
+      const dx=g.x-p.x,dz=g.z-p.z
+      return dx*Math.sin(yaw)-dz*Math.cos(yaw)>=Math.hypot(dx,dz)*Math.SQRT1_2
+    }
+    const q=new T.Vector3(g.x,1.4,g.z).project(camera)
+    return Math.abs(q.x)<=1&&Math.abs(q.y)<=1&&Math.abs(q.z)<=1
+  })
   if(dead){sound.alarm(3);el('slats').hidden=true;dread.die(dead,still);panel('lost',dead);return}
   dread.step(dt,clock,p,stage,mask,hunt,yaw,still)
   mix.step(clock,p,yaw,hunt)
@@ -805,7 +889,7 @@ function updateUI(){
   if(inspecting)return
   if(arrival){
     const [line,start,end]=clock<opening.notice?['我在哪里？',opening.first,opening.notice-.25] as const:
-      pickingUp()?['这是什么...好孩子任务清单?',opening.notice,opening.read+.4] as const:
+      pickingUp()?['这是什么...好孩子任务清单?',opening.notice+1,opening.read+.4] as const:
       ['有人吗？',opening.call,opening.end] as const
     const memory=el('memory')
     label(memory,clock>=start&&clock<end?line:'')
@@ -816,12 +900,11 @@ function updateUI(){
   if(pack){
     const s=pack.state
     const percent=Math.ceil(s.charge)
-    label(el('percent'),preview?'∞':percent+'%')
-    el('level').style.transform='scaleX('+(preview?1:s.charge/100)+')'
+    el('level').style.clipPath='inset(0 '+(preview?0:100-s.charge)+'% 0 0)'
     el('power').classList.toggle('low',percent<=20)
-    label(el('reserve'),'电池 × '+s.cells)
+    label(el('reserve'),'× '+s.cells)
     label(el('cans'),'× '+s.sodas)
-    label(el('rush'),s.boost>0?s.boost.toFixed(1)+' s':'')
+    el('drink').style.setProperty('--boost',s.boost*20+'%')
   }
   const item=focusItem()
   const text=p.hidden?'离开藏柜':item?.label
@@ -847,6 +930,8 @@ function updateUI(){
   el('beats').hidden=!beats
   if(beats)for(let j=0;j<3;j++)el('beats').children[j].classList.toggle('on',j<beats)
   const smoke=hunt.girls[2]
+  el('thought').hidden=!hunt.thought
+  label(el('thought'),hunt.thought)
   label(status,hunt.freeze?'停步':beats?['三','二','一'][beats-1]:'')
   toast.hidden=toastTime<=0 || !!hunt.warning || p.hidden
   label(el('count'),flags.filter(f=>(mask&f)===f).length+' / 6')
@@ -871,11 +956,11 @@ function updateUI(){
     const entrance=entrances.some(d=>d.kind==='opened')?undefined:entrances.sort((a,b)=>distance(p.x,p.z,a)-distance(p.x,p.z,b))[0]
     const target=door?{x:doors[room]+.6,z:0,w:0,d:0,kind:'exit'}:entrance??dest.box
     if(navStage!==stage){nav.rebuild(night?boxes:boxes.filter(b=>b.kind!=='door'),stage);navStage=stage}
-    const key=room+'-'+dest.bit+'-'+target.x+'-'+(smoke.visible?smoke.z:0)
+    const key=room+'-'+dest.bit+'-'+target.x+'-'+(night&&smoke.visible?smoke.z:0)
     if(routeKey!==key||Math.hypot(origin.x-p.x,origin.z-p.z)>.31){
       routeKey=key
       origin.x=p.x;origin.z=p.z
-      waypoint=nav.bearing(origin,target,smoke.visible?smoke:undefined)
+      waypoint=nav.bearing(origin,target,night&&smoke.visible?smoke:undefined)
     }
     const focus=closest<1.56?dest.box:waypoint
     compass.style.transform='rotate('+(Math.atan2(focus.x-p.x,p.z-focus.z)-yaw)+'rad)'
@@ -909,6 +994,7 @@ function draw(now:number){
   lift=toward(lift,raising?1:0,reading?2.5:3.3)
   const changing=oldLift!==lift||oldLower!==lower
   if(mode==='active'){
+    if(inspecting&&transcript.hidden)reader.draw()
     if(!inspecting)acc+=dt
     while(!inspecting&&acc>=1/60 && mode==='active'){simulate(1/60);acc-=1/60}
     if(mode==='active'&&!battling){
@@ -953,7 +1039,8 @@ function draw(now:number){
   const inclination=T.MathUtils.lerp(pitch,gaze,ease(lower))
   camera.rotation.set(inclination-.13*waking-.61*bend,-yaw+.48*bend,
     -.48*waking-.035*ease(lift),'YXZ')
-  camera.position.y-=.075*ease(lower)
+  crouchDepth=toward(crouchDepth,p.crouching&&!p.hidden?1:0,5)
+  camera.position.y-=.075*ease(lower)+.62*ease(crouchDepth)
   if(mode==='intro'){ // Keep the lit tree clear of menu labels.
     camera.position.set(night?-2.9:-3.35,1.49,night?6:7.7)
     camera.rotation.set(-.03,.026+(still?0:.041*Math.sin(elapsed*.15)),.026,'YXZ')

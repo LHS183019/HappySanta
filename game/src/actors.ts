@@ -44,47 +44,7 @@ export function portraitSister(index=0){
   return {root,strike}
 }
 
-function ashMark(scene: T.Scene) {
-  const mark = new T.Group()
-  scene.add(mark)
-  const radius = 3.2
-  const signal = new T.MeshBasicMaterial({color:0xffdfaa,side:T.DoubleSide})
-  const ring = new T.Mesh(new T.RingGeometry(radius-.11,radius,80),signal)
-  ring.rotation.x = -Math.PI/2
-  ring.position.y=.036
-  mark.add(ring)
-  const warning:number[]=[]
-  const xy=(r:number,a:number)=>[r*sin(a),.033,r*cos(a)]
-  for(let k=0;k<24;k++){
-    const a=k*tau/24,b=(k+.69)*tau/24
-    warning.push(...xy(radius,a),...xy(radius,b),...xy(radius-.24,a),
-      ...xy(radius-.24,a),...xy(radius,b),...xy(radius-.24,b))
-  }
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(warning,3))
-  const dashes=new T.Mesh(geometry,signal)
-  mark.add(dashes)
-  const ashes = new T.BufferAttribute(new Float32Array(160*3),3)
-  const dustGeo = new T.BufferGeometry()
-  dustGeo.setAttribute('position',ashes)
-  const dust = new T.Points(dustGeo,new T.PointsMaterial({color:0xe5d4c2,size:.055}))
-  dust.frustumCulled=false
-  mark.add(dust)
-  return (t:number,g?:Girl) => {
-    mark.visible=!!g?.visible && (g.action==='ash'||g.action==='block')
-    if (!mark.visible || !g) return
-    mark.position.set(g.x,0,g.z)
-    ring.visible=g.action==='block'
-    dashes.visible=!ring.visible
-    dashes.rotation.y=t*.34
-    for (let j=0;j<ashes.count;j++) {
-      const a=j*2.4+t*.54, r=(.2+((j*37)%101)/101)*2.5
-      ashes.setXYZ(j,r*Math.sin(a),3.2-((j*.153+t*.97)%3.2),r*Math.cos(a))
-    }
-    ashes.needsUpdate=true
-  }
-}
-
+import {parcelsAt} from './setting'
 export function createActors(scene:T.Scene,camera?:T.PerspectiveCamera) {
   const contact=new T.MeshBasicMaterial({color:0x0b0509,transparent:true,opacity:.57,depthWrite:false})
   const shadow=new T.CircleGeometry(.41,16)
@@ -97,9 +57,18 @@ export function createActors(scene:T.Scene,camera?:T.PerspectiveCamera) {
     root.add(shade)
     scene.add(root)
   }
-  const ash=ashMark(scene),stretch=stare(rigs[1].head),emerge=surprise(rigs[2].root)
+  const stretch=stare(rigs[1].head),emerge=surprise(rigs[2].root)
+  const gifts=parcelsAt.map(({x,z})=>{
+    const gift=rigs[2].root.getObjectByName('礼盒')!.clone()
+    gift.position.set(x,0,z);scene.add(gift)
+    return gift
+  })
   return (time:number,girls:Girl[],reach=0,giftTime=-1)=>{
-    ash(time,girls[2])
+    const active=girls[2]
+    for(const gift of gifts){
+      const here=active?.visible&&gift.position.x===active.x&&gift.position.z===active.z
+      gift.visible=!here&&(!camera||camera.position.distanceToSquared(gift.position)<32*32)
+    }
     rigs.forEach((rig,i)=>{
       const {root,pelvis,body,head,arms,pom}=rig
       const g=girls[i]
@@ -110,7 +79,8 @@ export function createActors(scene:T.Scene,camera?:T.PerspectiveCamera) {
       }
       const t=time-rig.since
       root.position.set(g.x,0,g.z)
-      root.rotation.y=g.yaw
+      root.rotation.y=i===2?0:g.yaw
+      if(i===2)pelvis.rotation.y=g.yaw*T.MathUtils.smoothstep(giftTime,.8,1.9)
       const run=g.action==='chase',walk=g.action==='walk',warn=g.action==='warn'
       const stop=g.action==='check',block=g.action==='block'
       const stride=run ? .55 : walk ? .309 : 0

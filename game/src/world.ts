@@ -17,7 +17,7 @@ function texture(width: number, height: number, paint: (g: CanvasRenderingContex
   return map
 }
 
-export function createWorld(scene: THREE.Scene, boxes: Box[]) {
+export function createWorld(scene: THREE.Scene, boxes: Box[], multiplayer=false) {
   let seed = 1225
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
   const pick = (colors: number[]) => colors[Math.floor(random() * colors.length)]
@@ -70,7 +70,7 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
   const rooms = [group(), group(), group()]
   const bulbs = group(), star = group(), runway = group(), ready = group()
   const checks=[group(),group(),group()]
-  const stamp=group(),handle=group()
+  const stamp=group(),handle=group(),sleigh=group()
   const gates: { root:THREE.Group; stage:number }[] = []
   let root = rooms[0]
   function part(geometry: THREE.BufferGeometry, material: THREE.Material, color:number,
@@ -236,24 +236,42 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
       const a=side>0?-PI/2:PI/2
       for(const s of [-1,1]){
         const px=x+side*19.48
+        // Pictures need a continuous backing and clearance at cross walls.
+        const wallX=x+side*20
+        if(!boxes.some(b=>b.kind==='wall'&&Math.abs(b.x-wallX)<.1&&Math.abs(b.z-s*8.8)+1<b.d/2)||
+           boxes.some(b=>b.kind==='wall'&&b.w>b.d&&Math.abs(b.z-s*8.8)<1.15&&Math.abs(px-b.x)<b.w/2+.25))continue
         block(px,2.67,s*8.8,.07,2.56,1.69,0x533529)
         part(plane,posters[r],0xffffff,px-side*.046,2.67,s*8.8,1.56,2.44,1,0,a)
       }
       const yaw=side>0?PI:0
       for(const dx of [-13,0,13]){
-        const X=x+dx,Z=side*16.54
-        block(X,3.34,Z,5.57,3.33,.12,iron)
+        // Limit each bay to its intact facade. Reserve the sliding rail on
+        // both jambs as well as the sill and any internal perpendicular wall.
+        const Z=side*16.54
+        const spans=boxes.filter(b=>b.kind==='wall'&&b.z===side*17&&b.w>b.d)
+          .map(b=>[Math.max(x+dx-6.46,b.x-b.w/2+1.21),Math.min(x+dx+6.46,b.x+b.w/2-1.21)])
+        for(const wall of boxes.filter(b=>b.kind==='wall'&&b.d>b.w&&Math.abs(b.z-Z)<b.d/2+.42)){
+          for(const span of [...spans]){
+            if(wall.x<span[0]-.3||wall.x>span[1]+.3)continue
+            spans.push([wall.x+.3,span[1]]);span[1]=wall.x-.3
+          }
+        }
+        const [left,right]=spans.sort((a,b)=>b[1]-b[0]-a[1]+a[0])[0]??[0,0]
+        if(right-left<3)continue
+        const scale=Math.min(1,(right-left)/5.74)
+        const X=THREE.MathUtils.clamp(x+dx,left+2.87*scale,right-2.87*scale)
+        block(X,3.34,Z,5.57*scale,3.33,.12,iron)
         const moonlight=r===0&&dx===0&&side<0
         const tint=moonlight?0xd5f3ff:dx===0?0x607897:0x8098a8
-        part(plane,moonlight?northWindow:glass,tint,X,3.34,Z-side*.092,5.35,3.1,1,0,yaw)
+        part(plane,moonlight?northWindow:glass,tint,X,3.34,Z-side*.092,5.35*scale,3.1,1,0,yaw)
         for(let j=0;j<18;j++) {
           const h=.11+.36*random()
-          part(newIcicle,solid,0xd6f5ff,X-2.52+j*.29,4.9-h*.5,Z-side*.184,.049,h,.049)
+          part(newIcicle,solid,0xd6f5ff,X+(-2.52+j*.29)*scale,4.9-h*.5,Z-side*.184,.049,h,.049)
         }
-        for(const col of [-1,0,1]) block(X+col*1.34,3.34,Z-side*.115,.079,3.19,.1,iron)
-        block(X,3.31,Z-side*.122,5.49,.09,.081,iron)
-        block(X,1.77,Z-side*.128,5.74,.166,.35,0x79818e)
-        block(X,1.88,Z-side*.144,5.52,.055,.24,0x98afbe)
+        for(const col of [-1,0,1]) block(X+col*1.34*scale,3.34,Z-side*.115,.079,3.19,.1,iron)
+        block(X,3.31,Z-side*.122,5.49*scale,.09,.081,iron)
+        block(X,1.77,Z-side*.128,5.74*scale,.166,.35,0x79818e)
+        block(X,1.88,Z-side*.144,5.52*scale,.055,.24,0x98afbe)
       }
     }
     block(x,ceiling+.08,0,roomWidth,.16,roomDepth,0x423d3a)
@@ -353,7 +371,7 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
         const edge=radius*(1-dy/height)+.095
         const bx=x+Math.sin(a)*edge,bz=z+Math.cos(a)*edge
         const color=[0xed311a,0xc19567,0x28625a,0xe48d4a,0xbd1313][(j+layer)%5]
-        if(j%3===0){
+        if(!multiplayer&&j%3===0){
           bead(bx,y+dy,bz,.043,color,lit)
           halo.add(bx+Math.sin(a)*.058,y+dy,bz+Math.cos(a)*.058,color,.95)
         }
@@ -361,7 +379,7 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
           const l=radius*.36
           part(ball,solid,[0x174436,0x1b573b,0x226044][j%3],x+Math.sin(a)*radius*.75,y+.13,z+Math.cos(a)*radius*.75,.155,.13,l,.39,a)
         }
-        if(j%3===1) {
+        if(!multiplayer&&j%3===1) {
           ellipsoid(X,y+dy-.08,Z,.114,.128,.114,pick([0xdc3936,0xffb654,0xb12023,0xf4e2d1]))
           bead(X+.014,y+dy-.02,Z+.052,.023,cream)
         } else if (j%3===2) {
@@ -388,8 +406,9 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
   }
 
 
+  const treePos=boxes.find(b=>b.kind==='tree')!
   for(const {x,z,w,d,kind} of boxes) {
-    if(kind==='scenery'||kind==='door'||kind==='opened')continue
+    if(kind==='scenery'||kind==='parcel'||kind==='door'||kind==='opened')continue
     const zone=Math.max(0,Math.min(2,Math.round(x/roomWidth)))
     root=rooms[zone]
     const wide=w>d,length=Math.max(w,d)
@@ -445,7 +464,7 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
       for(let j=0;j<10;j++) block(x,.25,z+(j-4.5)*d/10,w+.08,.34,d/20,brass)
       continue
     }
-    shade(x,z,w,d)
+    if(!multiplayer||kind!=='sled')shade(x,z,w,d)
     if(kind==='tree') {
       christmasTree(x,z,Math.min(w,d)*.5)
     } else if(kind==='locker') {
@@ -553,7 +572,7 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
       }
       if(x===27||x===53)bear(x,3.219,z,.77)
     } else if(kind==='crate'){
-      if(x===80&&z===0){
+      if(w===10&&d===11){
         // The central baggage turntable, a corrugated skirt with brass tie-down points.
         curved(x,.77,z,w,1.54,d,0x394348)
         for(const s of [-1,1]){
@@ -674,6 +693,7 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
       part(rod,solid,red,x,2.139,z,.423,.119,.423)
       bead(x,2.053,z+f*.423,.11,brass)
     }else if(kind==='sled'){
+      if(multiplayer)root=sleigh
       const depth=Math.min(w,d)
       curved(x,.518,z,length*.87,.289,depth*.85,0x77262b)
       curved(x,.734,z,length*.666,.277,depth*.742,0x4d2527)
@@ -686,7 +706,7 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
         bead(back,1.60,Z,.076,brass)
         block(back,1.76,Z,.11,.22,.11,0xffd68a,0,0,lit)
         for(const h of [1.66,1.86])part(rod,solid,iron,back,h,Z,.102,.042,.102)
-        halo.add(back-.07,1.76,Z,0xff8526,.95)
+        if(!multiplayer)halo.add(back-.07,1.76,Z,0xff8526,.95)
         // Painted wing details flanking the star medallion.
         for(let j=0;j<3;j++){
           const wing=.36-j*.063
@@ -797,8 +817,8 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
     const warm=1-THREE.MathUtils.smoothstep(cameraX,19,26)
     const cold=THREE.MathUtils.smoothstep(cameraX,26,33)
     if(cameraX<26){
-      station(treeLight,0,2.45,1.9,0xffac3d,warm*(star.visible?9+Math.sin(time*3)*.74:1.55),7)
-      station(rim,-1.1,2.8,-1.9,0xf1733b,warm*(star.visible?15:8),7)
+      station(treeLight,treePos.x,2.45,treePos.z+1.9,0xffac3d,warm*(star.visible?9+Math.sin(time*3)*.74:1.55),7)
+      station(rim,treePos.x-1.1,2.8,treePos.z-1.9,0xf1733b,warm*(star.visible?15:8),7)
       station(bench,5.2,3.46,5.27,0xffbd78,warm*11,7.4)
       station(task,-.6,3.15,-13,0xeeac5c,warm*15,6.22)
     }else{
@@ -814,6 +834,7 @@ export function createWorld(scene: THREE.Scene, boxes: Box[]) {
     handle.visible=rooms[2].visible
     handle.position.y=mask&32?Math.max(-.61,handle.position.y-dt*2.8):0
     prevMask=mask
+    sleigh.visible=!multiplayer||!!(mask&32)
     ready.visible=runway.visible=rooms[2].visible&&!!(mask&32)
     fluorescent.color.setScalar(.84+.029*Math.sin(time*11.4))
   }

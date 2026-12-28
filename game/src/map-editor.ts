@@ -1,51 +1,11 @@
-import {suites,bays,westEdge} from './plant'
-import {clues,racks} from './search-spots'
+import {make,decode,diff,pos,type Chapter,type Item,type Position} from './layout'
+import {rangeKeys,limits} from './setting'
+import {suites,bays} from './plant'
 import {within} from './annex'
 import * as factory from './factory'
-import * as manor from './estate'
-import {ghostStarts,manorPatrol,factoryPatrol} from './hunt'
-type Chapter='factory'|'manor'
-type Position={x:number,z:number,q?:number}
-type Item=Position & {id:string,label:string,group:string,kind:string,w:number,d:number,origin:Position,bit?:number,zone?:number,badge?:string}
 const $=(id:string)=>document.getElementById(id) as HTMLInputElement
 const plan=document.querySelector<SVGSVGElement>('#plan')!
-const colors:Record<string,string>={柜子:'#087f70',障碍:'#6b817b',道具:'#c08631',鬼:'#a52d34',巡逻:'#ab5365',出生:'#2e5b8c',线索:'#754294',补给点:'#1767ac'}
-const names:Record<string,string>={desk:'工作台',crate:'箱堆',screen:'屏风',stage:'戏台',pool:'水池',fence:'围栏',rack:'货架',locker:'藏柜'}
-const pos=({x,z,q}:Position)=>({x,z,q})
-const diff=(a:Position,b:Position)=>a.x!==b.x||a.z!==b.z||a.q!==b.q
-function make(ch:Chapter){
-  const m=ch==='manor',data=m?manor:factory
-  const rooms=m?manor.zones:['包装大厅','货架库','装车站']
-  const walls=data.boxes.filter(b=>['gate','wall','door','scenery'].includes(b.kind))
-  const objects:Item[]=[]
-  function add(id:string,label:string,group:string,p:Position,kind=group,w=0,d=0,bit?:number){
-    objects.push({id,label,group,kind,w,d,origin:pos(p),...pos(p),bit})
-  }
-  data.boxes.forEach((b,i)=>{
-    if(walls.includes(b))return
-    const t=data.items.find(it=>it.box===b)
-    add('box-'+i,t?.bit?t.label:(names[b.kind]||b.kind)+' '+i,t?.bit?'道具':b.kind==='locker'?'柜子':'障碍',b,b.kind,b.w,b.d,t?.bit)
-  })
-  ghostStarts[ch].forEach(([x,z],i)=>add('ghost-'+i,['Jane · 出现点','青蒸 · 查验位','老周 · 南侧封路','老周 · 北侧封路'][i],'鬼',{x,z}))
-  const starts=m?[{x:0,z:7},{x:13.4,z:0},{x:37.4,z:0}]:factory.spawns
-  starts.forEach((p,i)=>add('start-'+i,!m&&!i?'暂存间 · 起点':rooms[i]+(i?' · 续关':' · 起点'),'出生',p))
-  const routes=m?manorPatrol:factoryPatrol
-  routes.forEach((r,i)=>r.forEach((p,j)=>add('path-'+i+'-'+j,rooms[i]+' · 巡逻 '+(j+1),'巡逻',p)))
-  if(m)for(const i of [-1,0,1])add('opening-'+(i+1),['左纸人','新娘 · 开场','右纸人'][i+1],'鬼',{x:i*1.18,z:i?1.51:1.56})
-  if(!m){
-    clues.forEach(([[x,z,q],title],i)=>{
-      const badge='L'+(i+1)
-      add('clue-'+(i+1),badge+' · '+title,'线索',{x,z,q},'letter')
-      Object.assign(objects.at(-1)!,{badge,zone:Math.floor(i/2)})
-    })
-    racks.forEach((rows,zone)=>rows.forEach(([x,z,q],i)=>{
-      const badge='ABC'[zone]+(i+1)
-      add('supply-'+badge,badge+' · '+rooms[zone]+'补给点','补给点',{x,z,q},'supply')
-      Object.assign(objects.at(-1)!,{badge,zone})
-    }))
-  }
-  return {objects,walls,rooms,r:m?12:20,minX:m?-12:westEdge,h:m?16:31}
-}
+const colors:Record<string,string>={陈设:'#567588',柜子:'#087f70',障碍:'#6b817b',道具:'#c08631',鬼:'#a52d34',巡逻:'#ab5365',出生:'#2e5b8c',线索:'#754294',补给点:'#1767ac'}
 let chapter:Chapter='factory',data=make(chapter),obj=data.objects[0]
 const history:Position[][]=[],future:Position[][]=[]
 const state=()=>data.objects.map(pos)
@@ -58,34 +18,10 @@ const show=(it:Item)=>!layers[it.group]||$(layers[it.group]).checked
 const f=(v:number)=>Number(v.toFixed(2))
 const changed=(it:Item)=>diff(it,it.origin)
 function config(){
-  return {format:'HappySanta.layout.1',chapter,unit:'m',objects:data.objects.map(({w,d,kind,id,label,bit,x,z,q,zone,origin})=>({id,label,kind,bit,x,z,q,zone,w,d,origin}))}
+  return {format:'HappySanta.layout.1',chapter,unit:'m',...(chapter==='factory'?data.extras:{}),objects:data.objects.map(({w,d,kind,id,label,bit,x,z,q,zone,origin})=>({id,label,kind,bit,x,z,q,zone,w,d,origin}))}
 }
 function setPositions(list:Position[]){
   data.objects.forEach((it,i)=>Object.assign(it,pos(list[i])))
-}
-function decode(raw:string){
-  const v=JSON.parse(raw)
-  if(v?.format!=='HappySanta.layout.1'||!['factory','manor'].includes(v.chapter)||!Array.isArray(v.objects))throw Error()
-  const base=make(v.chapter)
-  // Old factory drafts contain no wall mounts. Retain every edited object
-  // and initialise only those newly introduced IDs to their game positions.
-  const legacy=v.chapter==='factory'&&v.objects.length===base.objects.filter(o=>o.q===undefined).length
-  if(!legacy&&base.objects.length!==v.objects.length)throw Error()
-  for(const it of base.objects){
-    const o=v.objects.find((a:Item)=>a.id===it.id)
-    if(it.q!==undefined){
-      if(legacy&&!o)continue
-      if(!Number.isInteger(o?.q)||o.q<0||o.q>3||o.zone!==it.zone)throw Error()
-    }else if(o?.q!==undefined)throw Error()
-    // Migrate the original hall spawn without losing a customised start.
-    if(v.chapter==='factory'&&it.id==='start-0'&&o?.origin?.x===0&&o.origin.z===10){
-      if(!diff(o,o.origin))Object.assign(o,it.origin)
-      o.origin=it.origin
-    }
-    if(!o||it.kind!==o.kind||it.bit!==o.bit||diff(it.origin,o.origin)||!Number.isFinite(o.x)||!Number.isFinite(o.z)||o.x<base.minX||o.x>base.r*5||Math.abs(o.z)>base.h)throw Error()
-    Object.assign(it,pos(o))
-  }
-  return {chapter:v.chapter as Chapter,base}
 }
 function save(){
   try{localStorage.setItem(storage(),JSON.stringify(config()));$('save').textContent='草稿已保存'}
@@ -109,9 +45,14 @@ function options(){
 }
 function select(item:Item){
   obj=item
+  editPage()
   if(!show(obj))$(layers[obj.group]).checked=true
   if($('type').value&&$('type').value!==obj.group)$('type').value=''
   options();$('object').value=obj.id
+}
+function support(item:Item){
+  if(item.id==='clue-1')return data.objects.find(b=>b.kind==='lockers'&&b.d>b.w&&Math.abs(item.x-b.x-b.w/2)<.45&&Math.abs(item.z-b.z)<b.d/2)
+  if(item.id==='clue-4'||item.id==='clue-6')return data.objects.find(b=>b.kind==='terminal'&&Math.abs(item.x-b.x)<b.w/2&&Math.abs(item.z-b.z)<b.d/2)
 }
 const normals=[[0,1],[1,0],[0,-1],[-1,0]]
 // Keep the back plate clear of the wall surface and the whole plate off jambs.
@@ -141,7 +82,7 @@ function audit(){
   for(const [i,a] of check.entries()){
     if(!within(a.x,a.z,chapter==='manor')){bad.add(a);warnings.push(a.label+' 在外墙外')}
     if(a.q!==undefined){
-      if(!changed(a))continue
+      if(!changed(a)||support(a))continue
       const flag=(msg:string)=>{bad.add(a);warnings.push(a.label+' · '+msg)}
       const wall=mountAt(a)
       if(!wall||Math.hypot(wall.x-a.x,wall.z-a.z)>.085)flag('背面未贴墙')
@@ -154,7 +95,7 @@ function audit(){
     }
     for(const b of [...check.slice(i+1),...data.walls]){
       if(editable(b)&&b.q!==undefined){
-        if(changed(a)&&a.w&&factory.distance(b.x,b.z,a)<.25){bad.add(a);bad.add(b);warnings.push(a.label+' / '+b.label)}
+        if(changed(a)&&a.w&&support(b)!==a&&factory.distance(b.x,b.z,a)<.25){bad.add(a);bad.add(b);warnings.push(a.label+' / '+b.label)}
         continue
       }
       if(editable(b)&&!a.w&&!b.w)continue
@@ -213,7 +154,7 @@ function draw(){
     if(a.id==='ghost-2'||a.id==='ghost-3')html+='<circle cx="'+p.x+'" cy="'+p.z+'" r="'+3.2*unit+'" fill="#b74e4120" stroke="#b74e41" stroke-dasharray="4 4" pointer-events="none"/>'
     html+='<g transform="translate('+p.x+' '+p.z+')" data-id="'+a.id+'" stroke="'+border+'" stroke-width="'+(s?3:1)+'" fill="'+c+'"><title>'+a.label+' ('+a.x+', '+a.z+')</title>'
     if(a.q!==undefined){
-      const angle=-90*a.q
+      const angle=-90*(support(a)?a.id==='clue-1'?1:a.id==='clue-4'?2:0:a.q)
       html+='<path d="M-5 10L0 17L5 10Z" fill="'+c+'" stroke-width="1.5" transform="rotate('+angle+')"/>'
       html+=a.kind==='letter'?'<path d="M-12 -10H6L12 -4V10H-12Z"/>':'<rect x="-12" y="-10" width="24" height="20" rx="7"/>'
       html+='<text fill="#fff" stroke="none" style="font-size:11px">'+a.badge+'</text></g>'
@@ -229,10 +170,12 @@ function draw(){
   $('desc').textContent='原位 ('+obj.origin.x+', '+obj.origin.z+')'+(obj.w?' · 占地 '+obj.w+' × '+obj.d+' m':obj.group==='巡逻'?' · 虚线为访问顺序，实际路线会避障':'')
   $('mount').hidden=obj.q===undefined
   if(obj.q!==undefined){
-    $('direction').value=String(obj.q)
+    const base=support(obj)
+    $('rotate').disabled=$('direction').disabled=!!base
+    $('direction').value=String(base?obj.id==='clue-1'?1:obj.id==='clue-4'?2:0:obj.q)
     const room=suites.find(r=>obj.x>=r.l&&obj.x<=r.r&&obj.z>=r.t&&obj.z<=r.b)
     $('spot-info').textContent=(room?.label??'大厅')+' · '+data.rooms[obj.zone!]+'组。'+
-      (obj.kind==='letter'?'固定线索，每局出现。':'每局从本组 5 个位置中抽取 2 处电池和 1 处能力饮料。')
+      (base?'已附在'+base.label+'上，随陈设移动。':obj.kind==='letter'?'固定线索，每局出现。':'每局从本组 5 个位置中抽取 2 处电池和 1 处能力饮料。')
   }
   $('x').value=String(obj.x);$('z').value=String(obj.z)
   $('undo').disabled=!history.length;$('redo').disabled=!future.length
@@ -255,6 +198,7 @@ function load(ch:Chapter,imported?:ReturnType<typeof make>){
     const draft=localStorage.getItem(storage())
     if(draft){const saved=decode(draft);if(saved.chapter===ch){data=saved.base;$('save').textContent='已恢复草稿'}}
   }catch{$('notice').textContent='未载入旧草稿'}
+  ranges()
   $('layers').hidden=$('spot-help').hidden=ch==='manor'
   const groups=Object.entries(colors).filter(([name])=>data.objects.some(it=>it.group===name))
   $('type').innerHTML='<option value="">全部对象</option>'+groups.map(([k])=>'<option>'+k+'</option>').join('')
@@ -265,9 +209,12 @@ function load(ch:Chapter,imported?:ReturnType<typeof make>){
   fit()
 }
 function move(x:number,z:number,snap=false){
+  const attached=['terminal','lockers'].includes(obj.kind)?data.objects.filter(it=>support(it)===obj):[]
+  const start=pos(obj)
   obj.x=f(Math.min(data.r*5-obj.w/2,Math.max(data.minX+obj.w/2,x)))
   obj.z=f(Math.min(data.h-obj.d/2,Math.max(-data.h+obj.d/2,z)))
-  if(snap&&obj.q!==undefined&&$('snap').checked)Object.assign(obj,mountAt(obj))
+  for(const it of attached){it.x=f(it.x+obj.x-start.x);it.z=f(it.z+obj.z-start.z)}
+  if(snap&&obj.q!==undefined&&!support(obj)&&$('snap').checked)Object.assign(obj,mountAt(obj))
   draw()
 }
 plan.onpointerdown=e=>{
@@ -313,14 +260,14 @@ $('reset').onclick=()=>{
   for(const it of data.objects)Object.assign(it,it.origin)
   commit(old)
 }
-$('restore').onclick=()=>{const old=state();Object.assign(obj,obj.origin);commit(old)}
+$('restore').onclick=()=>{const old=state();move(obj.origin.x,obj.origin.z);Object.assign(obj,obj.origin);commit(old)}
 for(const k of ['x','z'])$(k).onchange=()=>{
   const old=state()
   if($('x').value&&$('z').value)move(Number($('x').value),Number($('z').value))
   commit(old)
 }
 function turn(q:number){
-  if(obj.q===undefined||drag)return
+  if(obj.q===undefined||drag||support(obj))return
   const old=state();obj.q=q;commit(old)
 }
 $('rotate').onclick=()=>turn((obj.q!+3)%4)
@@ -340,12 +287,12 @@ $('file').onchange=async()=>{
   try{
     const d=decode(await file.text())
     if(chapter!==d.chapter)load(d.chapter)
-    const old=state();setPositions(d.base.objects);commit(old);fit();$('notice').textContent='已导入 '+file.name
+    const old=state();setPositions(d.base.objects);data.extras=d.base.extras;ranges();editPage();commit(old);save();fit();$('notice').textContent='已导入 '+file.name
   }catch{$('notice').textContent='文件无效或地图版本不匹配，原草稿未更改'}
   $('file').value=''
 }
 window.onkeydown=e=>{
-  if(drag||(e.target as Element).matches('input,select'))return
+  if(drag||(e.target as Element).matches('input,select,textarea'))return
   if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();undo(e.shiftKey);return}
   if(e.code==='KeyR'&&obj.q!==undefined&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();turn((obj.q+3)%4);return}
   const n=e.shiftKey?.1:Number($('grid').value)
@@ -354,6 +301,49 @@ window.onkeydown=e=>{
   e.preventDefault()
   const old=state(),[dx,dz]=delta[e.code]
   move(obj.x+dx,obj.z+dz);commit(old)
+}
+function editPage(){
+  const page=data.extras.story[Number(obj.id.split('-')[1])-1]
+  $('story').hidden=obj.kind!=='letter'
+  if($('story').hidden)return
+  for(const field of ['title','date','text','back'] as const){
+    const node=$('story-'+field)
+    node.value=page[field]??''
+    node.oninput=()=>{page[field]=node.value;save()}
+  }
+  const preview=$('reference') as unknown as HTMLImageElement
+  preview.hidden=$('clear-image').hidden=!page.image
+  if(page.image)preview.src=page.image
+  $('clear-image').onclick=()=>{page.image='';save();editPage()}
+  $('picture').onchange=async()=>{
+    const file=$('picture').files?.[0];if(!file)return
+    $('picture').value=''
+    try{
+      const bitmap=await createImageBitmap(file)
+      const ratio=Math.min(1,800/Math.max(bitmap.width,bitmap.height))
+      const canvas=document.createElement('canvas')
+      canvas.width=bitmap.width*ratio;canvas.height=bitmap.height*ratio
+      canvas.getContext('2d')!.drawImage(bitmap,0,0,canvas.width,canvas.height)
+      bitmap.close();page.image=canvas.toDataURL('image/jpeg',.82)
+      save();editPage()
+    }catch{$('notice').textContent='图片读取失败'}
+  }
+}
+function ranges(){
+  $('ranges').hidden=chapter!=='factory'
+  const rows=$('distances')
+  rows.replaceChildren()
+  for(const k of rangeKeys){
+    const [,min,max,name]=limits[k]
+    const row=document.createElement('label'),n=document.createElement('input')
+    n.type='number';n.min=String(min);n.max=String(max);n.step='.01'
+    n.value=String(data.extras.ranges[k])
+    n.onchange=()=>{
+      if(n.value&&n.validity.valid){data.extras.ranges[k]=n.valueAsNumber;save()}
+      else n.value=String(data.extras.ranges[k])
+    }
+    row.textContent=name;row.append(n);rows.append(row)
+  }
 }
 window.onresize=draw
 load('factory')

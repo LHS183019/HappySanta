@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {films,rideLength,closingLength} from './films'
 import {model} from './uniform'
 import {frog,champion,type Champion} from './champions'
 import {general,arena,eggModel} from './finale-art'
@@ -10,7 +11,7 @@ const {PI,sin,cos,atan2,max}=Math
 const {lerp,smoothstep:step}=T.MathUtils
 const el=(id:string)=>document.getElementById(id)!
 export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
-  const {scene,wind,clearView}=arena(),eye=new T.PerspectiveCamera(59,1,.05,80)
+  const {scene,wind,clearView,passage}=arena(),eye=new T.PerspectiveCamera(59,1,.05,80)
   const girls=[0,1,2].map(model)
   const queen=general(),heroes={bull:champion('bull'),sigma:champion('sigma')}
   const showDomain=domain(scene,queen.sword)
@@ -69,9 +70,10 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
   })
   function selectHero(kind:Champion){
     if(hero===heroes[kind])return
-    scene.remove(hero.root)
+    hero.root.removeFromParent()
     hero=heroes[kind]
     scene.add(hero.root)
+    if(ride<rideLength)movies.seat(hero)
     hero.root.add(shadows[0])
     hand=hero.arms[0].wrist.getObjectByName('grip')!
     hand.add(doll)
@@ -99,12 +101,36 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       case 'break':audio.hit(1770,.71,.17,0,false,321);break
     }
   }
+  const movies=films()
+  let ride=rideLength
+  let waking=false,wakeTime=0,bearing=PI
+  const endingAt=1.16
+  const screening=()=>ride<rideLength||!fight.life&&fight.deadTime>=endingAt
   function reset(retry=false){
+    ride=retry?rideLength:0
+    waking=false;motion=0
+    doll.visible=shadows[0].visible=retry
+    if(retry)scene.add(hero.root)
+    else movies.seat(hero)
     fight=new Duel(sound,retry);shake=0
     if(!retry){mix.play('hum',.33);mix.play('laugh',-.6,.74,.66);audio.hit(77,3.44,.36,0,false,173)}
   }
-  function act(a:Action){fight.input(a)}
+  function act(a:Action){if(!waking&&!screening())fight.input(a)}
   function render(aspect:number,dt:number,still:boolean){
+    const filmMode=screening()
+    el('battle').classList.toggle('film',filmMode)
+    passage.visible=waking
+    el('battle').classList.toggle('waking',waking)
+    if(filmMode){
+      const end=!fight.life,t=end?fight.deadTime-endingAt:ride
+      eye.fov=48;eye.aspect=aspect;eye.updateProjectionMatrix()
+      const banner=el('fusion-line')
+      banner.className='dialogue'
+      el('duel-status').hidden=true
+      banner.textContent=movies.render(eye,t,end,still)
+      flash.style.opacity=String(end?1-step(t,0,.8):step(t,17.18,17.76))
+      return
+    }
     const f=fight,p=f.player,b=f.boss,t=f.time,film=t<6
     const cut=f.transforming,sec=cut?f.elapsed:0,air=f.height
     const bow=cut?step(sec,0,1.22)*(1-step(sec,dropAt,dropAt+.67)):0
@@ -121,11 +147,11 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     shake=max(0,shake-dt)
     const noise=still?0:shake*.11
     const moving=f.fighting&&motion>.1
-    wind(still?0:t)
+    wind(still?0:waking?wakeTime:t)
     for(const [i,g] of girls.entries()){
       const a=i*PI*2/3+fusion*PI*(still?.24:3.1)
       g.root.visible=t<3.54
-      g.root.position.set(3.16*sin(a)*(1-fusion),fusion*1.5+.12*sin(4*t+i),b.z+2*cos(a)*(1-fusion))
+      g.root.position.set(3.16*sin(a)*(1-fusion),fusion*1.5+(waking?0:.12*sin(4*t+i)),b.z+2*cos(a)*(1-fusion))
       g.root.rotation.y=PI*.3*sin(a)+t*.38
       g.root.scale.setScalar(max(.01,1-step(fusion,.72,1)))
       for(const arm of g.arms)arm.shoulder.rotation.z=arm.s*(.24+fusion*1.5)
@@ -230,7 +256,7 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       m.material.opacity=m===lip?.92:.13+windup*.28+impact*.39
     }
     const dash=f.enemy==='dash',firing=f.state==='firing'
-    lane.visible=f.fighting&&((dash&&(windup>0||f.state==='rushing'))||(f.enemy==='volley'&&(windup>0||firing)))
+    lane.visible=f.fighting&&((dash&&(windup>0||f.state==='rushing'))||(f.phase&&f.enemy==='volley'&&(windup>0||firing)))
     const end=dash?f.target:p
     lane.position.set((end.x+b.x)/2,.027,(end.z+b.z)/2)
     lane.rotation.set(-PI/2,0,atan2(end.x-b.x,end.z-b.z))
@@ -322,6 +348,18 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       eye.position.lerp(to,weight)
       focus.lerp(to.set(b.x-1.3*tossView*cos(yaw),4.37-.76*bow-.86*wide+air-1.5*tossView,b.z+1.3*tossView*sin(yaw)),weight)
     }
+    if(waking){
+      const up=step(wakeTime,.88,2.54),gait=motion*.54*sin(13*wakeTime)
+      hero.root.visible=true
+      hero.root.rotation.y=bearing
+      hero.root.position.y=-.59*(1-up)
+      hero.pelvis.rotation.x=-1.48*(1-up)
+      hero.body.rotation.x=.16+.52*sin(PI*up)
+      hero.pose(wakeTime,gait,0,0,0)
+      doll.visible=false
+      eye.position.set(.63*p.x,1.52+1.34*up,p.z+4.36)
+      focus.set(.81*p.x,.38+up*.65,p.z-2.73*up)
+    }
     eye.lookAt(focus)
     clearView(eye.position)
     doll.lookAt(eye.position)
@@ -337,12 +375,14 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       t>=4.12&&t<5.96?'唉，又是类魂':''
     el('battle').classList.toggle('unsealing',cut)
     el('duel-status').hidden=film||cut
-    el('skill-name').textContent=f.phase?'亿万奶娃，听我号令':'奶啸断魂'
+    el('skill-name').textContent=f.phase?'亿万奶蛙，听我号令':'奶啸断魂'
+    el('skill-cost').textContent=String(f.specialCost)
+    el('vital').classList.toggle('full-cost',f.phase)
     el('boss-hp').style.transform='scaleX('+f.life/f.maxLife+')'
     el('hero-hp').style.transform='scaleX('+f.hp/100+')'
     el('anger').style.transform='scaleX('+f.energy/100+')'
     el('duel-name').textContent=f.phase?(f.airborne?'周静怡　·　万刃凌空':'周静怡　·　偃月临阵'):'周静怡'
-    el('skill').classList.toggle('charged',f.energy>=powerCost.roar)
+    el('skill').classList.toggle('charged',f.energy>=f.specialCost)
     el('throw').classList.toggle('waiting',f.energy<powerCost.throw)
     el('gather').classList.toggle('charged',f.charging)
     el('gather').setAttribute('aria-pressed',String(f.charging))
@@ -350,12 +390,47 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     el('vital').classList.toggle('shortfall',f.shortfall>0)
     el('roll').classList.toggle('waiting',f.roll>0)
     flash.style.opacity=String(still?0:max(0,f.hurt)*1.4)
+    if(waking){
+      flash.style.opacity=String(1-step(wakeTime,.48,2.42))
+      banner.className='dialogue'
+      banner.textContent=wakeTime<2.54?'':matchMedia('(pointer:coarse)').matches?'推动摇杆，走进灯笼下的门':'WASD　走进灯笼下的门'
+    }
   }
   let motion=0
   function tick(dt:number,x:number,z:number,gather=false){
+    if(ride<rideLength){
+      if(ride<6&&ride+dt>=6)mix.play('gate',0,.8,.81)
+      ride+=dt
+      if(ride>=rideLength){
+        scene.add(hero.root)
+        shadows[0].visible=true
+        waking=true;wakeTime=0;bearing=PI
+        Object.assign(fight.player,{x:0,z:25})
+      }
+      return
+    }
+    if(waking){
+      wakeTime+=dt
+      if(wakeTime<2.54)return
+      const p=fight.player,n=Math.hypot(x,z),d=4.25*dt/max(1,n)
+      const limit=p.z>23?1:2.08
+      p.x=T.MathUtils.clamp(p.x+x*d,-limit,limit)
+      p.z=Math.min(26,p.z-z*d)
+      motion=Math.min(1,n)
+      if(n>.05)bearing=atan2(x,-z)
+      if(p.z<=15){
+        waking=false
+        Object.assign(p,{x:0,z:6})
+        mix.play('hum',0,.88)
+      }
+      return
+    }
     motion=Math.hypot(x,z)
     fight.tick(dt,x,z,gather)
-    if(fight.deadTime>1.56)return fight.hp?'won':'lost'
+    if(!fight.hp&&fight.deadTime>1.56)return 'lost'
+    if(!fight.life&&fight.deadTime>endingAt+closingLength)return 'won'
   }
-  return {reset,tick,act,selectHero,render,eye,scene,get state(){return fight}}
+  return {reset,tick,act,selectHero,render,eye,get scene(){return screening()?movies.scene:scene},
+    previewEnding(){ride=rideLength;fight.life=0;fight.deadTime=endingAt},
+    get state(){return fight}}
 }

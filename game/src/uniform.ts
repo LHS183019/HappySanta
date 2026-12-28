@@ -189,7 +189,7 @@ function whiskers(head:T.Bone,i:number){
 }
 
 function cap(head:T.Bone,i:number){
-  head.add(sisterFace(i))
+  head.add(sisterFace(i,i===0))
   locks(head,i)
   whiskers(head,i)
   const pom=joint(head,'pom')
@@ -336,7 +336,8 @@ function limb(pelvis:T.Bone,body:T.Bone,i:number,s:number){
   return {shoulder,elbow,wrist,hip,knee,s}
 }
 
-export const fitDefaults={upper:100,shoulders:106,legs:111,hips:103,head:100}
+export const neutralFit={upper:100,shoulders:100,legs:100,hips:100,head:100}
+export const fitDefaults={upper:80,shoulders:102,legs:135,hips:80,head:113}
 export function fitSister(root:T.Group,fit=fitDefaults){
   const pelvis=root.getObjectByName('pelvis')!,body=root.getObjectByName('body')!
   const head=root.getObjectByName('head')!
@@ -406,5 +407,5 @@ export function model(i:number){
     }
   }
   fitSister(root)
-  return {root,pelvis,body,head,pom,arms,drape,previous:'',since:0}
+  return {root,pelvis,body,head,coat,pom,arms,drape,previous:'',since:0}
 }

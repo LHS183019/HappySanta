@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc && vite build && node scripts/offline.mjs",
+    "build": "tsc && vite build && node scripts/offline.mjs && node scripts/build-lan.mjs",
+    "build:lan": "node scripts/build-lan.mjs",
+    "lan": "npm run build:lan && node dist/lan-host/server.mjs",
     "test:hunt": "node --experimental-strip-types scripts/test-hunt.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test": "playwright test",

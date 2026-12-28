@@ -59,7 +59,7 @@ export function fright(scene:T.Scene,camera:T.PerspectiveCamera,sound:Foley,nigh
   }
   function die(reason:string,still:boolean){
     nightmare.root.visible=false
-    sister=reason.startsWith('第三拍')?1:reason.startsWith('灰圈')?2:0
+    sister=/^(第三拍|轮到青蒸)/.test(reason)?1:/^(灰圈|那只礼盒)/.test(reason)?2:0
     nightmare=portraits[sister]
     dying=still?0:.8
     document.body.classList.toggle('caught',dying>0)

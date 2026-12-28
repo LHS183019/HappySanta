@@ -1,13 +1,11 @@
 import * as T from 'three'
 const {smoothstep}=T.MathUtils
 
-// One moving head, joined to the collar by a swept curve in torso space.
-export function stare(head:T.Object3D){
-  const torso=head.parent!,rest=head.position.clone()
-  const face=head.getObjectByName('photographicFace') as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
+// A moving head, joined to the collar by a swept curve in torso space.
+export function smiling(source:T.BufferGeometry){
   // The original face stays bound. Move the lip corners and cheeks on her
   // own mesh, without substituting a different portrait or hiding the beard.
-  const neutral=face.geometry.clone(),smile=neutral.clone()
+  const neutral=source.clone(),smile=neutral.clone()
   const uv=smile.attributes.uv,vertices=smile.attributes.position
   for(let k=0;k<vertices.count;k++){
     if(vertices.getZ(k)<.055)continue
@@ -23,7 +21,12 @@ export function stare(head:T.Object3D){
   smile.computeVertexNormals()
   neutral.morphAttributes.position=[vertices]
   neutral.morphAttributes.normal=[smile.attributes.normal]
-  face.geometry=neutral
+  return neutral
+}
+export function stare(head:T.Object3D){
+  const torso=head.parent!,rest=head.position.clone()
+  const face=head.getObjectByName('photographicFace') as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
+  face.geometry=smiling(face.geometry)
   face.updateMorphTargets()
   const beard=head.getObjectByName('stageBeard')
   const path=new T.CubicBezierCurve3()
@@ -113,6 +116,7 @@ export function surprise(root:T.Group){
   lid.position.set(0,.74,-.5)
   return (t:number)=>{
     parcel.visible=t>=0
+    pelvis.visible=t<0||t>.54
     if(t<0)return
     const fold=1-smoothstep(t,.83,1.97)
     const h=pelvis.userData.standing,angle=1.19*fold

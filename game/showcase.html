@@ -31,12 +31,16 @@ footer button{font-size:clamp(12px,1.08vw,17px);padding:0 .65em}
 #fit output{text-align:right;font-variant-numeric:tabular-nums}
 #fit button{min-height:30px;margin:.4em 3px 0 0}
 @media(max-width:880px){#fit{top:calc(1vh + 110px);right:2vw;max-height:42vh}}
+header>div{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+header button{padding:0 .6em;font-size:clamp(12px,1.2vw,16px)}
+#guide{right:50%;transform:translateX(50%);font-size:13px}
+@media(max-width:1160px){#guide,small{display:none}}
 </style>
 <body>
 <canvas aria-label="可旋转的游戏角色模型"></canvas>
-<header><h1>造型室　／　三姐妹</h1><small id="stats"></small><div><button id="duelModels">终战造型</button> <button id="chapter">换装 · 纸嫁夜</button> <button id="zoom">查看面部</button></div></header>
+<header><h1>造型室　／　三姐妹</h1><small id="stats"></small><div><button id="endingModels">归校造型</button> <button id="duelModels">终战造型</button> <button id="chapter">换装 · 纸嫁夜</button> <button id="zoom">查看面部</button></div></header>
 <div id="guide">左右拖动旋转　·　滚轮拉近　·　双击回正</div>
 <div id="swatch"><label for="red">Jane 绒面提亮</label> <input id="red" type="range" min="0" max="100"> <output for="red" id="level"></output> <button id="old">原色</button> <button id="current">游戏色</button></div>
 <details id="fit"><summary>三姐妹身材</summary><div id="measure"></div><button id="fit-default">恢复游戏比例</button><button id="fit-save">导出比例</button></details>
-<footer><nav><button>合照</button> <button>Jane · 笑声</button> <button>青蒸 · 木头人</button> <button>老周 · 哼唱</button></nav><div><button id="laugh" hidden>奶蛙大笑</button> <button id="stare">青蒸探头</button> <button id="smile">笑容对照</button> <button id="gift">老周开盒</button> <button id="strike">预览挥击</button> <button id="beard">摘下白胡子</button> <button id="hair">头发 · 贴图</button> <button id="side">侧面 / 背面</button> <button id="turn">自动旋转</button> <button id="reset">回正</button></div></footer>
+<footer><nav><button>合照</button> <button>Jane · 笑声</button> <button>青蒸 · 木头人</button> <button>老周 · 哼唱</button> <button hidden>老潘</button></nav><div><button id="laugh" hidden>奶蛙大笑</button> <button id="stare">青蒸探头</button> <button id="smile">笑容对照</button> <button id="gift">老周开盒</button> <button id="retreat">老周回箱</button> <button id="faceMode">对比原脸</button> <button id="strike">预览挥击</button> <button id="beard">摘下白胡子</button> <button id="hair">头发 · 贴图</button> <button id="side">侧面 / 背面</button> <button id="turn">自动旋转</button> <button id="reset">回正</button></div></footer>
 <script type="module" src="./src/showcase.ts"></script></body></html>

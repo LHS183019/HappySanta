@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {sisterFace} from './sister-face'
-import {model} from './uniform'
+import {model,neutralFit,fitSister} from './uniform'
 const {sin,cos,PI}=Math
 const round=new T.SphereGeometry(1,14,10),block=new T.BoxGeometry()
 const paints=new Map<number,T.Material>()
@@ -29,6 +29,7 @@ export function eggModel(){
 
 export function general(){
   const rig=model(1)
+  fitSister(rig.root,neutralFit)
   const {head,body,arms}=rig
   head.clear()
   const face=sisterFace(1)
@@ -122,14 +123,14 @@ function handPainted(kind:'floor'|'silk'|'moon'){
   texture.anisotropy=4
   if(kind==='floor'){
     texture.wrapS=texture.wrapT=T.RepeatWrapping
-    texture.repeat.set(9,9)
+    texture.repeat.set(6,6)
   }
   return texture
 }
 
 export function arena(){
-  const scene=new T.Scene()
-  scene.background=new T.Color(0x281117);scene.fog=new T.FogExp2(0x32141a,.042)
+  const scene=new T.Scene(),mist=new T.FogExp2(0x32141a,.042)
+  scene.background=new T.Color(0x281117);scene.fog=mist
   scene.add(new T.HemisphereLight(0xffcead,0x92628c,1.25))
   const rim=new T.DirectionalLight(0xff9453,2.65)
   rim.position.set(-6,9,-6);scene.add(rim)
@@ -137,7 +138,7 @@ export function arena(){
   faceLight.position.set(5,8,7);scene.add(faceLight)
   const moon=piece(scene,red,0,11,-28,5,5,1)
   moon.material=new T.MeshBasicMaterial({map:handPainted('moon'),fog:false})
-  const floor=new T.Mesh(new T.PlaneGeometry(52,52),new T.MeshPhongMaterial({map:handPainted('floor'),specular:0x47332c,shininess:18}))
+  const floor=new T.Mesh(new T.CircleGeometry(16.6,84),new T.MeshPhongMaterial({map:handPainted('floor'),specular:0x47332c,shininess:18}))
   floor.rotation.x=-PI/2;scene.add(floor)
   const silk=new T.MeshLambertMaterial({map:handPainted('silk'),emissive:0x250907})
   const ring=(radius:number,width:number,color:number)=>{
@@ -145,6 +146,40 @@ export function arena(){
     m.rotation.x=-PI/2;m.position.y=.006;scene.add(m)
   }
   for(const r of [3,7,10.85,11])ring(r,.032,0x975943)
+  const passage=new T.Group()
+  scene.add(passage)
+  const path=piece(passage,0x655967,0,-.215,21,5.6,.42,14,block)
+  const paving=floor.material.map!.clone()
+  paving.repeat.set(1,2.5)
+  path.material=new T.MeshPhongMaterial({map:paving})
+  for(const s of [-1,1]){
+    for(let j=0;j<7;j++){
+      const z=15.7+2*j
+      piece(passage,black,2.69*s,.39,z,.21,.89,.21,block)
+      if(j%2===0)piece(passage,red,2.69*s,1,z,.19,.27,.19).material=new T.MeshBasicMaterial({color:0xff7238})
+    }
+    piece(passage,black,s*2.69,.58,21.7,.14,.16,12.3,block)
+    piece(passage,red,s*2.6,2.35,15,.46,4.7,.46,block)
+    piece(passage,gold,s*2.6,4.02,15,.53,.19,.53,block)
+    const lamp=new T.PointLight(0xff6021,6,5)
+    lamp.position.set(s*2,2.1,15);passage.add(lamp)
+    piece(passage,red,s*1.96,2.45,15,.23,.39,.23).material=new T.MeshBasicMaterial({color:0xff6937})
+    piece(passage,black,s*1.96,3.5,15,.03,1.64,.03,block)
+    for(let j=0;j<9;j++)piece(passage,0x37202a,s*(6+sin(j)),0,16+2*j,3,3+sin(j*6),3,new T.ConeGeometry(1,1,6))
+  }
+  piece(passage,black,0,4.64,15,7.4,.55,1.4,block)
+  piece(passage,gold,0,4.34,15,6.8,.09,1,block)
+  // One broken runner and a tipped box matching the escape sled.
+  const wreck=new T.Group()
+  wreck.position.set(1.78,.64,24.55);wreck.rotation.set(.12,-.33,1.22)
+  passage.add(wreck)
+  piece(wreck,red,0,0,0,1.28,.29,2.12,block)
+  piece(wreck,red,-.48,.36,0,.17,.65,2.12,block)
+  piece(wreck,gold,-.48,.71,0,.19,.05,2.12,block)
+  piece(wreck,gold,-.38,-.32,0,.09,.08,2.86,block)
+  for(const s of [-1,1])piece(wreck,gold,-.38,-.2,.63*s,.09,.26,.09,block)
+  piece(passage,gold,-1.77,.059,23.75,.097,.1,2.24,block).rotation.y=.58
+  for(let j=0;j<8;j++)piece(passage,j%2?red:gold,sin(2*j)*2,.041,25.7+.71*cos(j),.39,.081,.17,block).rotation.y=j
   const flags:T.Mesh[]=[]
   for(let i=0;i<42;i++){
     const a=i*PI/21,x=sin(a),z=cos(a),r=15.6+Math.sin(i*6.1)*1.1
@@ -162,12 +197,13 @@ export function arena(){
   const motes=new T.BufferGeometry()
   motes.setAttribute('position',new T.Float32BufferAttribute(Array.from({length:1080},(_,i)=>sin(i*987.2)*(i%3===1?9:16)),3))
   const sparks=new T.Points(motes,new T.PointsMaterial({size:.046,color:0xffb679}));scene.add(sparks)
-  return {scene,clearView(eye:T.Vector3){
+  return {scene,passage,clearView(eye:T.Vector3){
+    mist.density=passage.visible?.023:.042
     // The camera can retreat beyond the arena fence. Hide only posts
     // in front of it, including their lamps, flags and bases.
     for(const flag of flags){
       const post=flag.parent!
-      post.visible=Math.hypot(eye.x-post.position.x,eye.z-post.position.z)>6.9
+      post.visible=!(passage.visible&&post.position.z>14&&Math.abs(post.position.x)<3.6)&&Math.hypot(eye.x-post.position.x,eye.z-post.position.z)>6.9
     }
   },wind(t:number){
     sparks.rotation.y=t*.16;sparks.position.y=1+sin(t*1.81)

@@ -23,7 +23,7 @@
 #fusion-line.dialogue{bottom:13%;font-size:clamp(19px,3vw,38px);letter-spacing:.09em}
 #fusion-line.danger{bottom:auto;top:21%;font-size:clamp(17px,2.1vw,30px);letter-spacing:.13em;color:#ffda96;text-shadow:0 1px 4px #000,0 0 11px #8b0800}
 #fusion-line.now{font-weight:bold;color:#fff5d7;text-shadow:0 0 8px red,0 2px 4px #000}
-#overlay[data-page=jump] #jump{max-height:63vh;overflow-y:auto}
+#overlay[data-page=jump] #jump{max-height:63vh;overflow:hidden auto}
 @media(max-width:980px){
   #hud #attacks button{font-size:14px;padding:7px;gap:4px}
 }

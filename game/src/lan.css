@@ -1,0 +1,70 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#ffedcd;--gold:#efc07b;--rule:#efcd933d;--ink:#0a1718;--wine:#942f27}
+body{margin:0;overflow:hidden;background:var(--ink);font:clamp(14px,1.16vw,21px)/1.65 Georgia,"Songti SC",SimSun,serif;color:var(--paper);user-select:none}
+#stage,#screen,.cover,.hud,.veil{position:fixed;inset:0;width:100%;height:100%}
+#stage{image-rendering:pixelated}
+#screen,.hud{pointer-events:none}
+.cover,.veil,.map{pointer-events:auto}
+.cover{display:flex;align-items:center;justify-content:space-between;padding:5vh 7vw;background:linear-gradient(90deg,#060e10f7,#0b1718ce 32%,transparent 68%),linear-gradient(#02040566,transparent 40%,#09040877)}
+.cover.select{padding:4vh 5vw;background:linear-gradient(90deg,#030a0bea 14%,#030a0bba 33%,transparent 43% 57%,#030a0bc7 67%,#030a0be8 89%)}
+main,aside{width:min(36vw,32em);max-height:92vh;overflow:auto;padding:.35em}
+.select main{width:33vw}
+aside{width:30vw}
+.seal,label,b,small,strong{color:var(--gold);letter-spacing:.07em}
+.seal{font:600 .81em/1.6 Georgia,serif;letter-spacing:.21em}
+h1,h2{font-family:STKaiti,KaiTi,serif;font-weight:400;line-height:1.2;letter-spacing:.08em;margin:.28em 0;text-shadow:2px 2px #871e20,-1px -1px #4d6964}
+h1{font-size:clamp(2.2em,7vw,7em)}
+h2{font-size:2.65em}
+ol{border-block:1px solid var(--gold);list-style:none;padding:0;margin:1.6em 0 1.2em}
+li,.bottom,.share{display:flex;align-items:center;justify-content:space-between;gap:.6em}
+li{border-bottom:1px solid var(--rule);min-height:3.8em;font-size:.94em;overflow-wrap:anywhere}
+li span+span{white-space:nowrap}
+.empty{color:#c8beac80}
+.share{margin:.6em 0}
+.bottom{margin-top:1.5em}
+small,label{display:block;font-size:.81em}
+small{margin:.8em 0;color:#d8cbb1}
+form{padding:1.55em 0 .75em;border-top:1px solid var(--rule);width:80%;margin-top:2em}
+button,input,select{font:inherit;background:#142425dc;color:inherit;padding:.62em .96em;border:1px solid #ba9360a6;border-radius:0;min-width:0;transition:color .16s,background .16s}
+input{width:100%;margin:.4em 0 1em;user-select:text}
+select{flex:1;font: .78em/1.5 monospace;padding:1em .6em}
+button,select{cursor:pointer}
+button{letter-spacing:.08em}
+.primary{background:var(--wine);border-color:#db9363;box-shadow:inset 0 0 0 3px #7e251d,inset 0 0 0 4px #ffd38b55;padding:.76em 1.72em}
+.link{border:0;background:transparent;color:#dac7ac}
+.mini{margin-left:.8em;padding:.2em .48em;font-size:.84em}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:.58em;margin:1.5em 0}
+.roles button{border-color:var(--rule)}
+.roles .active,button:hover,button:focus-visible{background:var(--paper);color:#50251f}
+.scarlet{color:#ff9183}
+.veil{background:#060b10ca;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.veil ol{width:min(90vw,30em)}
+.veil h1{font-size:5em}
+.veil .primary{margin:1.1em}
+.hud{background:radial-gradient(ellipse,transparent 53%,#0006);text-shadow:0 .1em .22em black}
+.hurt{box-shadow:inset 0 0 8em #d01d0ec9}
+.orders,.team,.feed,.prompt,.controls,.aim{position:absolute}
+.orders,.team,.controls,.prompt:not(:empty){background:#081315d9;padding:.65em 1em;border-left:3px solid var(--gold)}
+.orders{left:2vw;top:3vh}
+.team{right:2vw;top:3vh}
+.feed{left:2vw;bottom:10vh;font-size:.85em;opacity:.89}
+.prompt,.controls,.aim{left:50%;transform:translateX(-50%);text-align:center}
+.controls{bottom:3vh;white-space:nowrap;font-size:clamp(11px,1.02vw,18px)}
+.prompt{bottom:15vh;font-size:1.18em}
+.aim{top:50%;line-height:0;font-size:2em}
+i,em{display:block;height:.26em}
+i{background:#ffffff35;width:13em;margin:.42em auto}
+em{background:#f5c681}
+.map{position:absolute;inset:4vh 5vw;background:#101d1ef7;border:1px solid #ac936c;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#plan{width:min(87vw,146vh)}
+.map p{margin:.1em}
+#notice:not(:empty){position:fixed;top:4vh;left:50%;transform:translateX(-50%);padding:.72em 1.45em;background:#411a19ed;border:1px solid var(--gold)}
+@media(max-width:920px){
+.cover{padding:3vh 3vw}
+main{width:44vw}
+.select main{width:36vw}
+.select{font-size:12px}
+.roles{grid-template-columns:1fr}
+li,.bottom{flex-wrap:wrap}
+.controls{white-space:normal;width:80%}
+}

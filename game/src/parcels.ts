@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { items,ready } from './factory'
 
-function starLamp(){
+export function starLamp(){
   const star=new T.Group()
   const s=new T.Shape()
   for(let i=0;i<10;i++){
@@ -24,7 +24,7 @@ function starLamp(){
   star.add(jewel)
   return star
 }
-function letter(name:boolean){
+export function letter(name:boolean){
   const canvas=document.createElement('canvas');canvas.width=256;canvas.height=176
   const g=canvas.getContext('2d')!
   g.fillStyle='#f6dfab';g.fillRect(0,0,256,176)

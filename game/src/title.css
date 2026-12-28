@@ -4,7 +4,7 @@
 #overlay:not([data-mode=intro]) #enable-music{display:none}
 body #overlay[data-mode]{
   position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
-  gap:clamp(40px,10vw,190px);padding:5vh 6vw;overflow:auto;pointer-events:auto;
+  gap:clamp(40px,10vw,190px);padding:5vh 6vw;overflow:hidden auto;pointer-events:auto;
   background:linear-gradient(105deg,#040304ba 0%,#110b09aa 43%,#0001 100%);
   color:#f5e1c5;font-family:"Songti SC",SimSun,serif
 }
@@ -19,13 +19,13 @@ body #overlay[data-mode=intro]:not([data-mode=lost]):not([data-mode=won]){
   margin:.27em 0 0;color:#efe6d1;text-shadow:2px 0 #862326,-2px 1px #334652,0 8px 32px #000;
   transform:rotate(-3deg)
 }
-#overlay #choices{width:min(40vw,425px);text-align:left;text-shadow:0 2px 8px #000}
+#overlay #choices{min-width:0;max-width:100%;overflow-x:hidden;width:min(40vw,425px);text-align:left;text-shadow:0 2px 8px #000}
 #choices :is(nav,#prefs){display:grid;align-items:start;gap:clamp(1px,.75vh,10px)}
 #choices #menu-heading{font:normal clamp(23px,4vh,46px) KaiTi,serif;letter-spacing:.14em;color:#eccdac;margin:0 0 3vh}
 #choices #menu-heading:empty,#choices #controls:empty{display:none}
 #choices #controls{font:clamp(14px,2.1vh,20px)/1.9 SimSun,serif;color:#e9d5b4;background:none;padding:0;margin-bottom:1.6em}
 #overlay #choices button{
-  display:block;position:static;min-width:0;min-height:42px;width:100%;margin:0;
+  display:block;position:static;min-width:0;min-height:42px;width:calc(100% - 10px);margin:0;
   padding:6px 0;text-align:left;letter-spacing:.13em;outline:none;
   font:normal clamp(18px,3.05vh,32px)/1.3 SimSun,serif;
   color:#cead86;background:none;border:none;box-shadow:none;
@@ -37,7 +37,8 @@ body #overlay[data-mode=intro]:not([data-mode=lost]):not([data-mode=won]){
 #overlay #choices button:is(#quit,#title-screen,#back):is(:hover,:focus-visible){color:#fff0d4}
 #overlay #choices button:focus-visible{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.3em}
 body #overlay[data-mode=pause] #choices{width:min(95vw,570px);text-align:center}
-body #overlay[data-mode=pause] #choices button{text-align:center}
+body #overlay[data-mode=pause] #choices button{width:100%;text-align:center}
+body #overlay[data-mode=pause] #choices button:is(:hover,:focus-visible){transform:none}
 #overlay [hidden],body #overlay[hidden]{display:none!important}
 #hud #warning{top:64%;pointer-events:none;background:none}
 #hud #cue{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
@@ -52,6 +53,7 @@ body:not(.guided) #hud #prompt.door{display:block}
  body #overlay[data-mode=intro]:not([data-mode=lost]):not([data-mode=won]),body #overlay[data-mode]{flex-direction:column;justify-content:center;gap:5vh;padding:5vh 6vw}
  #overlay #masthead h1{font-size:min(13vw,8vh)}
  #overlay #choices,#overlay #choices button{width:100%;text-align:center}
+ #overlay #choices button:is(:hover,:focus-visible){transform:none}
  #overlay #outcome{width:min(88vw,365px)}
 }
 @media(max-height:540px){

@@ -9,6 +9,7 @@ const slots = {
   walk:['自己的脚步',.32],boot:['Jane 长靴',.69],heel:['青蒸鞋跟',.52],drag:['老周拖步',.6],
   hinge:['进柜',.51],leave:['出柜',.5],door:['推门',.5],gate:['闸门开启',.48],
   paper:['展开清单',.29],fold:['收起清单',.39],light:['手电开关',.36],
+  sputter:['手电低电量杂音',.3],
   star:['拿星灯',.41],tree:['点亮圣诞树',.44],
   name:['拿姓名联',.53],address:['拿住址联',.54],
   press:['压印礼签',.44],lever:['拉下放行闸',.49],
@@ -154,8 +155,8 @@ export function mixer(audio:Foley,night:boolean){
     if(h.reaching&&!peek&&!night)play('giggle',.31,.92,1.06)
     peek=h.reaching
     if(h.giftTime<0)opened=false
-    if(h.giftTime>=.64&&!opened){play('lid',side(c),.92);opened=true}
-    if(!oldAsh&&c.visible)play('drag',side(c))
+    if(night&&h.giftTime>=.64&&!opened){play('lid',side(c),.92);opened=true}
+    if(night&&!oldAsh&&c.visible)play('drag',side(c))
     if(h.beats&&h.beats!==lastBeat){
       play('heel',side(b),.78)
       play((['three','two','one'] as const)[h.beats-1],side(b)*.7,1.08,.96)

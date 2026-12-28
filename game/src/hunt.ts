@@ -2,7 +2,8 @@ import {portals,suites,westEdge} from './plant.ts'
 import {within,wings} from './annex.ts'
 type Point = { x: number; z: number }
 type Box = Point & { w: number; d: number; kind: string }
-type Player = Point & { moving: boolean; running: boolean; hidden: boolean }
+import {radii,parcelsAt} from './setting.ts'
+type Player = Point & { crouching?:boolean; moving: boolean; running: boolean; hidden: boolean }
 type Girl = Point & { yaw: number; visible: boolean; action: string }
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -147,6 +148,21 @@ export const ghostStarts={
   manor:[[-9,0],[32,-1],[48,6],[48,-6]]
 }
 export class Hunt {
+  awake=false
+  thought=''
+  private thoughtTime=0
+  private met=false
+  private round=0
+  private wait=6+Math.random()*19
+  private tempo=1
+  private pursuitStep=0
+  private nextStep?:Point
+  private shuffle=0
+  private occupied:Point[]=[]
+  private speak(text:string){
+    this.thought=text;this.thoughtTime=3
+  }
+  private get route(){return this.wide?this.patrol.slice(0,this.stage+1).flat():this.patrol[this.stage]}
   get beats(){
     if(this.count<=0)return 0
     return this.count>3.2?1:this.count>2.4?2:3
@@ -216,6 +232,7 @@ export class Hunt {
   }
 
   doorNoise(p:Box){
+    if(p.kind==='opened')this.awake=true
     this.crossing=[]
     this.floor.rebuild(this.boxes,this.stage)
     this.previousDoor=undefined
@@ -242,7 +259,7 @@ export class Hunt {
     const g = this.girls[0], d = dist(g, p)
     const alert = g.action === 'warn' || g.action === 'chase'
     const front = (p.x - g.x) * Math.sin(g.yaw) + (p.z - g.z) * Math.cos(g.yaw)
-    const sees = !p.hidden && this.quiet <= 0 && d <= (this.wide && !alert ? 12 : 16) &&
+    const sees = !p.hidden && this.quiet <= 0 && d <= (this.wide ? alert?radii.track:radii.sight*(p.crouching?.7:1) : 16) &&
       (alert || d < 1.6 || front >= .707 * d) && this.floor.clear(g, p)
     if (p.hidden && !this.hidden && alert && this.saw && this.floor.clear(g, p)) {
       this.caughtHiding = 1.5
@@ -260,7 +277,7 @@ export class Hunt {
       this.target = copy(p)
       this.search = 0
       if (!alert) {
-        if (this.smoke > 0) this.cancelSmoke()
+        if (!this.wide&&this.smoke > 0) this.cancelSmoke()
         g.action = 'warn'
         this.huntTime = 1.2
         this.waypoint = undefined
@@ -276,7 +293,7 @@ export class Hunt {
     if (g.action === 'chase') {
       this.warning = sees ? '快跑！切断视线再进柜' : '她追丢了 · 藏好'
       const moving = this.walk(this.target, chaseSpeed, dt)
-      if (!p.hidden && sees && dist(g, p) <= .85 && this.floor.clear(g, p)) {
+      if (!p.hidden && sees && dist(g, p) <= (this.wide?radii.grab:.85) && this.floor.clear(g, p)) {
         return 'Jane追上了你。直跑甩不掉她，绕过障碍再藏起来。'
       }
       if (!sees && (!moving || dist(g, this.target) < .55)) {
@@ -292,12 +309,12 @@ export class Hunt {
       this.search -= dt
       g.yaw += dt * 1.25
       if (this.search <= 0) {
-        const route = this.patrol[this.stage]
+        const route = this.route
         this.target = route.reduce((a, b) => dist(a, g) > dist(b, g) ? a : b)
       }
       return ''
     }
-    const hearing = this.wide ? (p.running ? 7 : 2.5) : (p.running ? 10 : 4)
+    const hearing = this.wide ? radii.hear*(p.running?1:p.crouching?.09:.36) : (p.running ? 10 : 4)
     if (this.quiet <= 0 && !p.hidden && ((press && d < 14) || (this.ear <= 0 && p.moving && d < hearing))) {
       this.crossing=[]
       this.target = copy(p)
@@ -306,7 +323,7 @@ export class Hunt {
     }
     g.action = 'walk'
     if (dist(g, this.target) < .6 || !this.walk(this.target, this.wide ? 1.7 : 1.95, dt)) {
-      const route = this.patrol[this.stage]
+      const route = this.route
       if(this.crossing.length){
         this.target=this.crossing.shift()!
         this.waypoint=undefined
@@ -349,13 +366,13 @@ export class Hunt {
   }
 
   private onStripe(p: Player) {
-    if (this.wide && (p.x < 38 || p.x > 59)) return false
+    if(this.wide)return !p.hidden&&dist(this.girls[1],p)<=radii.stripe
     return !p.hidden && p.x >= 12 && Math.abs(p.z) <= 2.3 && this.floor.clear(this.girls[1], p)
   }
 
   private inspect(dt: number, p: Player, travel: number) {
     const g = this.girls[1]
-    this.count -= dt
+    this.count -= dt*(this.count>1.6?this.tempo:1)
     if (this.count > 1.6) {
       if(p.moving&&!p.hidden)this.reaching=true
       g.action = 'warn'
@@ -379,7 +396,7 @@ export class Hunt {
     this.freeze = false
     g.action = 'idle'
     this.release = 1
-    if (this.wide) this.quiet = 7
+    if (this.wide) this.quiet = 2
     this.warning = '通过 · 可以走了'
     return ''
   }
@@ -425,8 +442,75 @@ export class Hunt {
     return ''
   }
 
-  update(dt: number, p: Player, stage: number, mask: number): string {
-    if(p.hidden)this.reaching=false
+  private steam(dt:number,p:Player,travel:number,looking:(g:Point)=>boolean){
+    const g=this.girls[1]
+    this.round+=dt
+    if(this.round>=180){
+      this.nextStep=undefined
+      this.round=0;this.wait=6+Math.random()*19
+      this.speak('一、二、三……木头人。')
+    }
+    if(this.round<120){
+      if(this.count>0){
+        const caught=this.inspect(dt,p,travel)
+        if(!this.count)this.wait=6+Math.random()*19
+        return caught
+      }
+      g.action='idle'
+      this.wait-=dt
+      if(this.wait<=0&&this.onStripe(p)&&this.round<114.9){
+        this.tempo=[.7,1,1.55][Math.floor(Math.random()*3)]
+        this.moved=0;this.count=4
+        return this.inspect(dt,p,0)
+      }
+      return ''
+    }
+    if(this.round-dt<120)this.speak('轮到你喽')
+    g.action='idle'
+    if(p.hidden||dist(g,p)>radii.stalk||(looking(g)&&this.floor.clear(g,p)))return ''
+    this.pursuitStep-=dt
+    if(!this.nextStep||this.pursuitStep<=0||dist(g,this.nextStep)<.04){
+      this.nextStep=this.floor.next(g,p);this.pursuitStep=.24
+    }
+    const n=this.nextStep,k=Math.min(1,dt*1.75/Math.max(.001,dist(g,n)))
+    if(this.floor.clear(g,n,.28)){
+      g.x+=(n.x-g.x)*k;g.z+=(n.z-g.z)*k;g.action='walk'
+    }
+    return dist(g,p)<radii.touch&&this.floor.clear(g,p)?'轮到青蒸了。让她留在视野里，她就走不动。':''
+  }
+  private gifts(dt:number,p:Player){
+    const g=this.girls[2]
+    const clear=(a:Point)=>!this.boxes.some(b=>b.kind!=='parcel'&&b.kind!=='opened'&&b.kind!=='gate'&&blocked(a,p,b,0))
+    this.shuffle-=dt
+    if(!g.visible){
+      if(this.shuffle<=0){
+        const list=parcelsAt.slice()
+        this.occupied=[]
+        for(let i=0;i<6;i++)this.occupied.push(...list.splice(Math.floor(Math.random()*list.length),1))
+        this.shuffle=16+Math.random()*17
+      }
+      if(p.hidden||this.chimneyWait>0)return ''
+      const near=this.occupied.filter(a=>dist(a,p)<radii.alert&&clear(a)).sort((a,b)=>dist(a,p)-dist(b,p))[0]
+      if(!near)return ''
+      const free=parcelsAt.filter(a=>!this.occupied.includes(a))
+      this.occupied.splice(this.occupied.indexOf(near),1,free[Math.floor(Math.random()*free.length)])
+      Object.assign(g,near,{visible:true,action:'ash'})
+      this.smoke=6
+    }
+    this.smoke-=dt
+    if(this.smoke<=0){this.cancelSmoke();this.chimneyWait=3;return ''}
+    this.giftTime=Math.min(6-this.smoke,this.smoke*1.4)
+    face(g,p)
+    g.action=this.giftTime>=1.85?'block':'ash'
+    return g.action==='block'&&!p.hidden&&dist(g,p)<=radii.trap&&clear(g)?'那只礼盒在哼歌。盒盖打开前，离它远一点。':''
+  }
+  update(dt: number, p: Player, stage: number, mask: number,looking:(g:Point)=>boolean=()=>false): string {
+    if((this.thoughtTime-=dt)<=0)this.thought=''
+    if(p.hidden){
+      this.reaching=false
+      this.count=this.moved=0
+      this.freeze=false
+    }
     this.reach=Math.max(0,Math.min(1,this.reach+(this.reaching?2.25:-3.4)*dt))
     const [hunter, inspector] = this.girls
     const door = (stage - .5) * (this.wide ? 40 : 24)
@@ -450,29 +534,25 @@ export class Hunt {
       this.resetThreats()
       this.target = this.patrol[stage][0]
       this.patrolIndex = 0
-      this.safe = stage ? (this.wide ? 5 : 2) : 0
+      this.safe = stage&&!this.wide ? 2 : 0
       this.chimneyWait = 0
-      this.demo = stage < 2
+      this.demo = !this.wide&&stage < 2
     }
-    inspector.visible = stage >= 1
+    inspector.visible = this.wide?stage===1||stage===2&&this.entered===1&&p.x<door:stage>=1
     if (inspector.visible) face(inspector, p)
-    if (!(mask & 1)) return ''
+    if (!(mask & 1)&&!(this.wide&&this.awake)) return ''
     if (!hunter.visible) {
       hunter.visible = true
-      if (!stage) {
+      if (!stage&&!this.wide) {
         face(hunter, p)
         this.target = copy(p)
         this.firstBell = 1.8
-        if (this.wide) {
-          this.release = 0
-          this.quiet = 6
-        }
       }
     }
     if (this.entered < stage && p.x >= door) {
       this.entered = stage
       this.resetThreats()
-      this.safe = this.wide ? 8 : 6
+      this.safe = this.wide ? 0 : 6
       this.chimneyWait = 0
     }
     if (this.safe > 0) {
@@ -482,13 +562,23 @@ export class Hunt {
     }
     this.cooldown -= dt
     this.chimneyWait -= dt
-    // First the bell behind the shelves, then the sound of approaching boots.
-    if (this.wide && !stage && this.firstBell > 0) {
-      this.firstBell -= dt
-      this.warning = '铃声响起 · Jane开始巡逻'
-      return ''
-    }
     this.quiet -= dt
+    if(this.wide){
+      if(!this.met&&!p.hidden&&dist(hunter,p)<=20&&this.floor.clear(hunter,p)&&looking(hunter)){
+        this.met=true;this.speak('老天爷，那是什么东西...')
+      }
+      if(inspector.visible&&this.entered===1){
+        const caught=this.steam(dt,p,travel,looking)
+        if(caught||this.count>0||this.freeze)return caught
+      }
+      if(stage===2&&this.entered===2){
+        const caught=this.gifts(dt,p)
+        if(caught)return caught
+      }
+      const result=this.pursue(dt,p,press)
+      this.hidden=p.hidden
+      return result
+    }
     if (this.count > 0) return this.inspect(dt, p, travel)
     if (this.release > 0) {
       this.release -= dt

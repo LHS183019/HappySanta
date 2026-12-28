@@ -52,7 +52,7 @@ export function locks(head:T.Bone,index:number){
       [[-.308,.199,.212,long?-.131:-.099],[-.484,.224,.192,long?-.26:-.155],
         [long?-.91:-.631,.213,.128,long?-.403:-.218]])
   ]
-  back.forEach(([y,w,d,z],k)=>{
+  if(index!==0)back.forEach(([y,w,d,z],k)=>{
     for(let j=0;j<=8;j++){
       const a=(j/8-.5)*Math.PI
       const tip=k===back.length-1
@@ -110,5 +110,13 @@ export function locks(head:T.Bone,index:number){
   const tresses=new T.Mesh(g,hair??=strands())
   tresses.name=['披肩发','低双马尾','长直发'][index]
   head.add(tresses)
+  if(index===0){
+    // Match the parted fringe and side locks on both faces, leaving the
+    // centre clear instead of pushing the second face through a hair sheet.
+    const rear=tresses.clone()
+    rear.name='后侧刘海与披肩发'
+    rear.rotation.y=Math.PI
+    head.add(rear)
+  }
 }
 

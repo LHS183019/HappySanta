@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {suites,fixtures,openings,bays,bayGaps} from './plant'
+import {clues} from './search-spots'
+import {frog} from './champions'
 const iron=0x384140,coal=0x1c2323,enamel=0xd8d3ba,oak=0x805234,brass=0xc3934e,
   berry=0xa02822,pine=0x245348,steel=0x758080,glass=0x456265,ink=0x111618
 const pi=Math.PI
@@ -10,8 +12,13 @@ export function plantInteriors(scene:T.Scene){
   // Static furniture shares one coloured mesh per suite, with small separate
   // light sources and articulated folk figures.
   const glow=new T.MeshBasicMaterial({color:0xffe3af})
-  const heads:{group:T.Group,x:number,z:number,q:number}[]=[]
-  const rooms=[...suites,...bays].map((r,i)=>{
+  const spaces=[...suites,...bays]
+  // Group moved props with the nearest room for distance culling, even out in a hall.
+  const owner=fixtures.map(([,x,z])=>{
+    const gap=spaces.map(r=>Math.hypot(Math.max(r.l-x,0,x-r.r),Math.max(r.t-z,0,z-r.b)))
+    return gap.indexOf(Math.min(...gap))
+  })
+  const rooms=spaces.map((r,i)=>{
     const x=(r.l+r.r)/2,z=(r.t+r.b)/2,w=r.r-r.l,d=r.b-r.t
     const root=new T.Group(),batch:T.BufferGeometry[]=[]
     scene.add(root)
@@ -126,7 +133,7 @@ export function plantInteriors(scene:T.Scene){
     function bowl(a:number,y:number,b:number){
       part(a,y+.071,b,.316,.167,.316,berry,new T.CylinderGeometry(.5,.29,1,12))
       tube(a,y+.155,b,.298,.016,0xffe6af)
-      part(a,y+.174,b,.078,.038,.084,0xffb529,cube,.12)
+      for(let j=0;j<20;j++)part(a+.094*Math.sin(j),y+.165,b+.09*Math.cos(j*1.78),.065,.024+j%3*.008,.052,[0x636841,0x838054,0x641719,0xddd0a2][j%4],ball)
       tube(a+.12,y+.213,b,.022,.27,oak,-1)
     }
     function mug(a:number,y:number,b:number,c:number){
@@ -137,11 +144,239 @@ export function plantInteriors(scene:T.Scene){
       part(0,y,0,W,.084,D,oak)
       for(const s of [-1,1])for(const t of [-1,1])part(s*(W/2-.09),y/2,t*(D/2-.09),.074,y,.074,iron)
     }
-    for(const [kind,a,b,W,D,q=0] of fixtures){
-      if(a<r.l||a>=r.r||b<r.t||b>=r.b)continue
+    const rust=0x783d22,stain=0x551513
+    const loop=new T.TorusGeometry(.42,.08,5,10)
+    function stroke(x:number,y:number,u:number,v:number,z:number,c:number,width=.02){
+      part((x+u)/2,(y+v)/2,z,Math.hypot(x-u,y-v),width,width,c,cube,Math.atan2(v-y,u-x))
+    }
+    // Tapering, crooked ribs lashed together above head height.
+    if(i===2){
+      place(-27.6,9.39)
+      type Tip=[number,number,number]
+      function twig([a,h,b]:Tip,[u,k,v]:Tip,size:number,c:number){
+        const dx=u-a,dy=k-h,dz=v-b
+        tube((a+u)/2,(h+k)/2,(b+v)/2,size,Math.hypot(dx,dy,dz)+.02,c,
+          -Math.atan2(dx,Math.hypot(dy,dz)),Math.atan2(dz,dy))
+      }
+      const foot=1.99
+      const point=(j:number,t:number):Tip=>{
+        const a=j*2*pi/3+i*.56+.16*Math.sin(t*7),radius=t*.42
+        return [radius*Math.sin(a)+.04*(1-t),3.01-(3.01-foot)*t,radius*Math.cos(a)]
+      }
+      twig([0,3.28,0],point(0,0),.019,coal)
+      for(let j=0;j<3;j++){
+        for(let n=1;n<=6;n++){
+          const t=n/6,a=point(j,t)
+          twig(point(j,t-1/6),a,.036,oak)
+          twig(a,point(j+1,t),n===6?.029:.014,n%2?0xb48a56:0x624632)
+          if(n%2)twig(a,point(j+1,t+1/6),.016,0x907243)
+        }
+        const [a,h,b]=point(j,1)
+        twig([a,h,b],[1.17*a,h-.087,1.17*b],.024,oak)
+        part(a,h,b,.064,.053,.066,0xaa733b,ball)
+      }
+      {
+        twig(point(0,0),[0,foot+.36,0],.012,coal)
+        part(0,foot+.302,0,.154,.163,.146,0xb89b73,ball,-.47)
+        part(.014,foot+.166,0,.135,.182,.105,berry,cube,-.22)
+        for(const s of [-1,1]){
+          part(s*.031,foot+.31,.068,.024,.025,.016,ink,ball)
+          stroke(.02,foot+.102,s*.074,foot+.024,0,oak,.047)
+          stroke(.02,foot+.22,s*.14,foot+.2+s*.055,0,enamel,.031)
+        }
+      }
+    }
+    if(i===9){
+      // Soot and yellow wash on the return office's uninterrupted south wall.
+      const paper=document.createElement('canvas');paper.width=768;paper.height=512
+      const ctx=paper.getContext('2d')!
+      let seed=721
+      const grain=()=>{seed=seed*16807%2147483647;return seed/2147483647}
+      const yellow='#d59d30',ash='#171311'
+      function scratch(c:string,size:number,...coords:number[]){
+        ctx.strokeStyle=c;ctx.lineWidth=size
+        for(let k=0;k<3;k++){
+          ctx.beginPath()
+          for(let j=0;j<coords.length;j+=2)ctx.lineTo(coords[j]+grain()*7,coords[j+1]+grain()*8)
+          ctx.stroke()
+        }
+      }
+      for(let j=0;j<86;j++){
+        const f=grain()-.5
+        scratch(yellow,3,373+f*69,191,369+f*191,319,378+f*318,407+grain()*32)
+      }
+      for(let j=0;j<150;j++){
+        const a=.127*j,radius=102-.58*j
+        scratch(ash,4,374+radius*Math.cos(a),134+radius*Math.sin(a),
+          374+(radius-1)*Math.cos(a+.15),134+(radius-1)*Math.sin(a+.15))
+      }
+      for(const s of [-1,1]){
+        scratch(ash,6,374,192,374+s*117,233,374+s*174,163,374+s*238,158)
+        scratch(yellow,5,374+s*55,113,374+s*111,91,374+s*144,32)
+        scratch(yellow,3,374+s*126,65,374+s*99,28)
+        for(let j=0;j<3;j++){
+          const a=374+s*(201+j*52),b=371-j*32
+          scratch(ash,4,a,b,a-10,b-19,a+8,b-25,a,b,a,b+45,a-16,b+72)
+          scratch(ash,3,a-23,b-2,a,b+18,a+21,b-8)
+          scratch(ash,4,a,b+45,a+16,b+73)
+        }
+      }
+      for(let j=0;j<13500;j++)ctx.clearRect(grain()*768,grain()*512,grain()*8,grain()*4)
+      const map=new T.CanvasTexture(paper);map.colorSpace=T.SRGBColorSpace
+      const mural=new T.Mesh(new T.PlaneGeometry(3.15,2.1),new T.MeshLambertMaterial({map,transparent:true,depthWrite:false}))
+      mural.rotation.y=pi;mural.position.set(37.72,1.74,r.b-.159);root.add(mural)
+    }
+    function print(x:number,y:number,z:number,angle:number){
+      part(x,y,z,.157,.198,.016,stain,ball,angle)
+      for(let j=-2;j<=2;j++){
+        const dx=.044*j,dy=.143-.012*j*j
+        part(x+dx*Math.cos(angle)-dy*Math.sin(angle),y+dy*Math.cos(angle)+dx*Math.sin(angle),z,.029,.147-.012*j*j,.014,0x6a211b,ball,angle-j*.16)
+      }
+      for(let j=0;j<3;j++)part(x-.05+j*.045,y-.09,z,.01,.15+.075*Math.sin(50*x+j),.008,stain)
+    }
+    if([1,7,10,15].includes(i)){
+      const warning=document.createElement('canvas');warning.width=768;warning.height=256
+      const ctx=warning.getContext('2d')!
+      ctx.font='bold 76px KaiTi,serif';ctx.fillStyle=ctx.strokeStyle='#231e19';ctx.lineWidth=6
+      ctx.rotate(-.026)
+      ctx.fillText(({1:'她有两张脸',7:'别出声',10:'盯住她',15:'别拆礼物'} as Record<number,string>)[i],240,165)
+      ctx.beginPath()
+      for(let j=0;j<112;j++)ctx.lineTo(118+Math.cos(j*.19)*j*.83,134+Math.sin(j*.19)*j*.77)
+      ctx.stroke()
+      for(let j=0;j<5000;j++)ctx.clearRect(j*37%768,Math.cos(j*49)*123+128,4,1.8)
+      const decal=new T.Mesh(new T.PlaneGeometry(2.65,.88),new T.MeshBasicMaterial({map:new T.CanvasTexture(warning),transparent:true,depthWrite:false}))
+      decal.position.set(i===10?28.45:x,1.73,r.t+.155)
+      root.add(decal)
+    }
+    // Each hanging prop has a solid anchor, independent of movable furniture.
+    if(i===2){
+      place(-28.04,r.b-.156,2)
+      part(0,2.14,.014,.73,.119,.06,oak)
+      tube(0,2.14,.089,.056,.155,steel,0,pi/2)
+      for(const s of [-1,1])stroke(s*.24,1.77,0,2.14,.101,oak,.048)
+      part(0,1.35,.101,.57,.93,.034,0x71513a)
+      for(let j=0;j<51;j++)part(.235*Math.sin(j*8),1.18+.25*Math.cos(j*1.01),.122,.017+j%4*.016,.027,.014,j%4?stain:brass,cube,j)
+    }
+    if(i===16){
+      place(81.6,r.t+.155)
+      for(const s of [-1,1]){
+        part(.36*s,2.54,.024,.18,.22,.06,iron)
+        tube(.36*s,2.54,.10,.054,.18,steel,0,pi/2)
+      }
+      for(let j=0;j<=28;j++){
+        const a=pi*j/28
+        part(-.36*Math.cos(a),2.54-1.31*Math.sin(a),.11,j%2?.067:.118,.197,.14,rust,loop,-Math.atan2(.36*Math.sin(a),-1.31*Math.cos(a)))
+      }
+    }
+    if(i===11){
+      place(39.14,r.t+.16)
+      const X=-.09,Z=.104
+      part(X,2.42,.046,.09,.1,.14,iron)
+      for(let j=0;j<6;j++){
+        const t=j*pi/3,u=t+2*pi/3
+        stroke(X+.56*Math.sin(t),1.6+.56*Math.cos(t),X+.56*Math.sin(u),1.6+.56*Math.cos(u),0,coal,.031)
+      }
+      for(const s of [-1,1]){
+        stroke(X,2.46,X+s*.43,.85,Z,oak,.046)
+        stroke(X,1.69,X+s*.31,1.4,Z,0xac7545,.087)
+        stroke(X,1.34,X+s*.16,.98,Z,oak,.11)
+      }
+      stroke(X-.43,.85,X+.43,.85,Z,oak,.048)
+      part(X,1.86,Z,.26,.29,.21,oak,ball)
+      tube(X,1.51,Z,.247,.46,0x94613b)
+      for(let j=0;j<7;j++)part(X,1.32+j*.065,Z,.364,.354,.26,rust,loop,j*.14,pi/2-.13)
+    }
+    function fallen(a:number,b:number,yaw:number,roll:number,level=0){
+      const {root:doll,legs}=frog()
+      doll.scale.setScalar(.6)
+      doll.rotation.set(-.16,yaw,roll,'YXZ')
+      legs[0].rotation.x=.31;legs[1].rotation.x=-.21
+      doll.position.set(a,.272+level,b);root.add(doll)
+      const red=new T.Mesh(cone,new T.MeshLambertMaterial({color:berry}))
+      red.scale.set(.51,.56,.51);red.position.y=.96;doll.add(red)
+      const pom=new T.Mesh(ball,new T.MeshLambertMaterial({color:enamel}))
+      pom.position.y=1.24;pom.scale.setScalar(.133);doll.add(pom)
+      place(a,b,yaw*2/pi)
+      part(.08,.027,0,.77,.012,.57,stain,ball)
+    }
+    function sack(a:number,b:number,yaw:number,level=0){
+      place(a,b,yaw)
+      part(0,.213+level,0,.92,.413,.54,0x18191d,ball,.03)
+      tube(.412,.247+level,0,.155,.066,oak,pi/2)
+      part(.505,.26+level,0,.295,.214,.288,0x232428,cone,1.62)
+      for(const s of [-1,1])part(.224,.254+level,s*.13,.39,.18,.175,0x212126,ball,s*.18)
+    }
+    for(const [room,a,b,q] of [[0,-7,-18.3,.15],[2,-24.65,10.67,.52],[8,28.34,-22.74,1.06],
+      [11,36.85,-27.8,.91],[15,76.75,-18.38,.36],[17,86.04,13.06,.07],[19,94.28,19.6,1.17]]){
+      if(i!==room)continue
+      sack(a,b,q)
+      sack(a+.57*Math.sin(q*pi/2),b+.57*Math.cos(q*pi/2),q+2.12)
+      if(i%2)fallen(a+.21,b+.13,pi*q,-1.67,.32)
+      else sack(a+.18,b+.19,q+.42,.344)
+    }
+    if(i===8)fallen(29.84,-22.88,-.64,1.48)
+    if(i===17)fallen(85.24,14.25,.43,-1.52)
+    for(const [idx,[kind,a,b,W,D,q=0]] of fixtures.entries()){
+      if(owner[idx]!==i)continue
       place(a,b,q)
       part(0,.016,0,W+.04,.006,D+.04,0x302c26)
       const lip=D*.5
+      // A kneeling wooden effigy on the dispatch cabinet. All pieces move
+      // with the cabinet, including the tied blindfold and forked antlers.
+      if(kind==='files'&&i===13){
+        const bone=0xbe985d
+        part(0,1.55,0,.87,.06,.61,0x36251c)
+        part(0,1.946,0,.365,.456,.234,0xb37a22,cone,0,.11)
+        part(0,2.248,.054,.285,.314,.254,oak,ball,0,.17)
+        part(0,2.257,.068,.307,.082,.264,ink,ball,-.08)
+        part(.14,2.124,.015,.045,.294,.047,ink,cube,.22)
+        part(0,2.37,.035,.365,.323,.076,0x5d391b,loop,0,pi/2)
+        for(const s of [-1,1]){
+          part(.106*s,1.638,.01,.125,.116,.42,oak,ball)
+          part(.106*s,1.74,.075,.127,.276,.129,oak,cube,0,-.74)
+          stroke(.154*s,2.064,.211*s,1.894,.093,oak,.082)
+          stroke(.211*s,1.894,.022*s,2.022,.177,oak,.061)
+          part(.028*s,2.06,.192,.059,.152,.076,bone,ball)
+          stroke(.108*s,2.376,.314*s,2.514,.05,bone,.045)
+          stroke(.314*s,2.514,.426*s,2.759,.05,bone,.031)
+          stroke(.24*s,2.46,.194*s,2.672,.05,bone,.023)
+          stroke(.36*s,2.615,.538*s,2.688,.05,bone,.018)
+          stroke(.194*s,2.596,.275*s,2.711,.05,bone,.013)
+        }
+      }
+      if(kind==='table'||kind==='coffee'){
+        // Cut-out tin figures with folded feet, pull-tab faces and scraps of enamel.
+        const y=kind==='table'?.813:.961
+        for(let j=0;j<(kind==='table'?3:1);j++){
+          const a=kind==='table'?(j-1)*.218:1.298,b=kind==='table'?.338:.19
+          const tin=0xbfc4bc,paint=[berry,0xdaa739,pine][j]
+          part(a,y+.154,b,.082,.12,.022,tin)
+          part(a,y+.159,b+.013,.078,.05,.008,paint,cube,-.1)
+          part(a,y+.244,b,.073,.087,.029,tin,loop,j*.2)
+          for(const s of [-1,1]){
+            stroke(a+s*.027,y+.11,a+s*.047,y+.008,b,tin,.024)
+            part(a+s*.047,y+.006,b+.018,.032,.01,.058,paint)
+            stroke(a+s*.032,y+.19,a+s*.097,y+.225+.049*Math.sin(j*3+s),b,tin,.022)
+          }
+        }
+      }
+
+      if(kind==='bench'&&i!==20||kind==='cart'&&i===2){
+        const Y=kind==='bench'?.48:.78
+        for(let j=0;j<12;j++){
+          const x=.04*Math.cos(j),z=.13*Math.sin(j)
+          tube(x,Y+.13+.04*Math.cos(j*13),z,.046,1.5+j%5*.092,j%2?0xb19678:oak,pi/2+.08*Math.sin(j))
+          for(const s of [-1,1])part(s*(.55+j%3*.08),Y+.19,z,.04,.2,.045,oak,cone,.64*s)
+        }
+        for(const s of [-1,1])part(s*.36,Y+.13,0,.045,.285,.346,coal)
+      }
+      if(kind==='bins'||kind==='mail'){
+        const x=W*.32
+        part(x,.42,lip+.15,.56,.83,.46,0x26221d,ball,.16)
+        tube(x-.043,.81,lip+.15,.161,.071,oak)
+        part(x-.05,.913,lip+.15,.32,.208,.3,0x27211d,new T.CylinderGeometry(.5,.21,1,8))
+      }
+
       switch(kind){
       case 'files':case 'lockers':case 'power':{
         const n=Math.max(1,Math.round(W/(kind==='power'?1.18:.63))),u=W/n
@@ -166,10 +401,19 @@ export function plantInteriors(scene:T.Scene){
             part(x,.65,lip+.05,.28,.26,.02,brass)
             part(x,.65,lip+.07,.048,.212,.02,ink,cube,-.46)
           }else{
+            const [[cx,cz]]=clues[0]
+            const ajar=q===1&&Math.abs(b-x-cz)<u/2&&Math.abs(a+lip-cx)<.45
+            if(ajar){
+              part(x,1,lip,u-.04,1.85,.018,ink)
+              frame.multiply(new T.Matrix4().makeTranslation(x+u/2,0,lip))
+                .multiply(new T.Matrix4().makeRotationY(.64))
+                .multiply(new T.Matrix4().makeTranslation(-x-u/2,0,-lip))
+            }
             part(x,1,lip,u-.044,1.85,.043,j%3===1?0x46655b:0x385448)
             for(let k=0;k<4;k++)part(x,1.59+.052*k,lip+.028,u*.5,.018,.016,ink)
             part(x,1.41,lip+.033,.17,.083,.02,enamel)
             part(x-u*.32,1.02,lip+.052,.045,.219,.069,steel)
+            if(ajar)place(a,b,q)
           }
         }
         break
@@ -233,9 +477,17 @@ export function plantInteriors(scene:T.Scene){
         part(0,.91,0,W,.077,D,enamel)
         for(const s of [-1,1]){
           const x=s*W*.238
-          if(i===6){
-            part(x,1.63,-lip+.117,.19,.214,.019,0x5a1b14,ball)
-            for(let j=-2;j<=2;j++)part(x+.045*j,1.777-.014*j*j,-lip+.118,.03,.18,.014,0x6a2519,cube,-j*.118)
+          const z=-lip+.12
+          if(W>4&&s<0)print(x,1.72,z,.31)
+          if(W>4&&s>0)for(let j=0;j<6;j++)print(x+.6*Math.sin(j*7.3),1.68+.25*Math.cos(j*9),z,-.47+j*.19)
+          if(W<4&&s<0){
+            for(let j=0;j<9;j++){
+              const u=.23*Math.sin(j*2.4),v=.18*Math.cos(j*2.4)
+              stroke(x,1.78,x+u,1.78+v,z,ink,.012)
+              stroke(x+u,1.78+v,x+u*2.46+.05,1.78+v*2.6,z,ink,.009)
+            }
+            part(x,.967,.1,.34,.019,.17,stain,ball)
+            for(let j=0;j<10;j++)part(x+.35*Math.sin(j),.025,lip+.48+.31*Math.cos(j),.6,.012,.59,stain,ball)
           }
           part(x,1.74,-lip+.047,W*.438,1.2,.061,steel)
           part(x,1.74,-lip+.089,W*.429,1.15,.034,glass)
@@ -300,13 +552,14 @@ export function plantInteriors(scene:T.Scene){
       case 'terminal':case 'mail':
         worktop(W,D)
         if(kind==='terminal'){
-          part(-.39,1.237,-.19,.725,.617,.635,0xa69777)
-          part(-.39,1.244,.142,.58,.469,.07,ink)
-          for(let j=0;j<6;j++)part(-.47,1.382-.049*j,.18,.294+.062*(j%3),.011,.01,0xa7b58b)
-          part(-.39,.954,.407,.703,.053,.224,0xb2a989)
-          part(.74,.967,0,.452,.129,.334,coal)
-          part(.74,1.06,.085,.523,.084,.119,ink,cube,.09)
-          mug(.163,.92,.21,enamel)
+          const dx=i===13?.31:0
+          part(dx-.39,1.237,-.19,.725,.617,.635,0xa69777)
+          part(dx-.39,1.244,.142,.58,.469,.07,ink)
+          for(let j=0;j<6;j++)part(dx-.47,1.382-.049*j,.18,.294+.062*(j%3),.011,.01,0xa7b58b)
+          part(dx-.39,.954,.407,.703,.053,.224,0xb2a989)
+          part(i===18?1.2:.74,.967,0,.452,.129,.334,coal)
+          part(i===18?1.2:.74,1.06,.085,.523,.084,.119,ink,cube,.09)
+          mug(.163+dx,.92,.21,enamel)
         }else{
           part(0,1.46,-lip+.1,W,.975,.17,iron)
           for(let k=0;k<3;k++){
@@ -371,32 +624,8 @@ export function plantInteriors(scene:T.Scene){
         break
       }
       case 'nisse':{
-        // An empty wool coat, a red stocking cap and a bowl for the fjøsnisse.
-        for(const s of [-1,1]){
-          part(s*.152,.105,.039,.231,.211,.412,coal,ball)
-          tube(.148*s,.338,0,.178,.435,0x4f4b45)
-          tube(.325*s,.799,0,.179,.592,0x794339,.31*s)
-          part(.395*s,.505,.029,.183,.224,.211,pine,ball)
-        }
-        part(0,.769,0,.666,.77,.538,0x903026,new T.CylinderGeometry(.304,.49,1,11))
-        tube(0,.677,0,.603,.108,0x291f1b)
-        part(0,.671,.3,.153,.117,.034,brass)
-        for(const s of [-1,1])for(let j=-2;j<=2;j++)
-          part(.086*j,.938+.044*s,.208-.012*j*j,.061,.061,.047,enamel,cube,Math.PI/4)
-        const group=new T.Group();group.position.set(a,1.234,b);root.add(group)
-        const piece=(geo:T.BufferGeometry,c:number,x:number,y:number,z:number,w:number,h:number,d:number,angle=0)=>{
-          const m=new T.Mesh(geo,new T.MeshLambertMaterial({color:c,emissive:c,emissiveIntensity:.21}))
-          m.scale.set(w,h,d);m.position.set(x,y,z);m.rotation.z=angle;group.add(m)
-        }
-        piece(ball,0x291919,0,0,0,.48,.465,.473)
-        piece(cone,0xcabda3,0,-.298,.173,.441,.61,.277,Math.PI)
-        piece(ball,0xbb7452,0,-.048,.247,.151,.144,.168)
-        for(const s of [-1,1])piece(ball,0xecba64,.124*s,.038,.199,.037,.04,.044)
-        piece(cone,0xb6201b,-.078,.407,0,.622,.797,.58,.201)
-        piece(ball,0x8c241c,0,.104,0,.621,.174,.58)
-        piece(ball,enamel,-.154,.805,0,.126,.124,.129)
+        fallen(a,b,q*pi/2+.23*Math.sin(idx),i===3?-1.58:1.54)
         bowl(-.247,.02,.291)
-        heads.push({group,x:a,z:b,q})
         break
       }
       }
@@ -407,7 +636,7 @@ export function plantInteriors(scene:T.Scene){
   })
   const lamps=[0,1].map(()=>{const l=new T.PointLight(0xffcc83,0,6.5,1.55);scene.add(l);return l})
   const byRange=rooms.slice()
-  return (dt:number,t:number,p:{x:number,z:number},still:boolean)=>{
+  return (_dt:number,t:number,p:{x:number,z:number},still:boolean)=>{
     for(const r of rooms){
       r.dist=Math.hypot(p.x-r.x,p.z-r.z)
       r.root.visible=r.dist<30
@@ -420,10 +649,6 @@ export function plantInteriors(scene:T.Scene){
       l.position.set(r.x,2.83,r.z)
       l.intensity=(r.light.visible?5.7:.31)*(1-T.MathUtils.smoothstep(r.dist,6,11))
     })
-    for(const h of heads){
-      const a=h.q*pi/2,delta=Math.atan2(p.x-h.x,p.z-h.z)-a
-      const turn=Math.hypot(p.x-h.x,p.z-h.z)<6?T.MathUtils.clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-.83,.83):0
-      h.group.rotation.y=still?a:T.MathUtils.damp(h.group.rotation.y,a+turn,3,dt)
-    }
+
   }
 }

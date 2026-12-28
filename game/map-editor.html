@@ -27,6 +27,11 @@ footer{margin:13px 0;gap:15px}footer i{display:inline-block;width:11px;height:11
 #mount .flex{margin:5px 0 10px;flex-wrap:nowrap}
 #mount p{font-size:12px;line-height:1.5;margin:8px 0 0}
 #rotate{white-space:nowrap}
+#story :is(input,textarea,img){display:block;width:100%;margin:4px 0 10px;max-height:28vh;font-size:14px;line-height:1.55;object-fit:contain}
+#story textarea{resize:vertical;font:14px/1.6 sans-serif}
+#distances{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+summary{cursor:pointer;font-weight:600}
+@media(min-width:931px){aside{max-height:81vh;overflow:auto;padding-right:10px}}
 </style>
 <body>
 <header><h1><small>HAPPY SANTA / 01</small>场地编辑室</h1><select id="map"><option value="factory">圣诞工厂</option><option value="manor">纸嫁夜</option></select><div class="push" id="save"></div><button id="load">导入 JSON</button><input type="file" accept=".json" hidden id="file"><button id="export">导出配置 ↓</button></header>
@@ -36,7 +41,7 @@ footer{margin:13px 0;gap:15px}footer i{display:inline-block;width:11px;height:11
 <select id="grid" aria-label="吸附间距"><option value=".1">0.1 m</option><option value=".5" selected>0.5 m</option><option value="1">1 m</option></select></nav>
 <div id="frame"><svg id="plan" aria-label="可拖动的场地图"></svg></div>
 <footer id="key"></footer><div class="flex"><span id="xy">X →　 Z ↓</span><span class="push" id="notice"></span></div>
-<p>拖动物件改变位置，拖动空地平移，滚轮缩放。方向键微调，按住 Shift 可按 0.1 米移动。道具连同承载它的桌台一起移动。墙体和门闸固定。<span id="spot-help">紫色标记代表线索，蓝色标记代表候选补给架。箭头指向玩家站立的一侧，选中后按 R 旋转。</span>导出的 JSON 只包含当前章节，可发回来继续调整。</p>
+<p>拖动物件改变位置，拖动空地平移，滚轮缩放。方向键微调，按住 Shift 可按 0.1 米移动。道具连同承载它的桌台一起移动。墙体和门闸固定。<span id="spot-help">紫色标记代表线索，蓝色标记代表候选补给架。箭头指向玩家站立的一侧，选中后按 R 旋转。</span>选择紫色线索可编辑图文。导出工厂 JSON 后，在游戏设置中导入地图即可生效。</p>
 </section>
 <aside>
 <div class="flex"><button id="undo">撤销</button><button id="redo">重做</button><button id="reset" class="push">重置</button></div>
@@ -50,6 +55,13 @@ footer{margin:13px 0;gap:15px}footer i{display:inline-block;width:11px;height:11
 <p id="spot-info"></p>
 </div>
 <button id="focus">定位</button> <button id="restore">恢复原位</button>
+<div hidden id="story"><h3>剧情物品</h3>
+<label>名称<input id="story-title" maxlength="80"></label><label>落款 / 日期<input id="story-date" maxlength="80"></label>
+<label>正文<textarea id="story-text" rows="7" maxlength="1800"></textarea></label>
+<label>背面题字（留空使用原背面）<textarea id="story-back" rows="3" maxlength="300"></textarea></label>
+<label>替换正面图片 · 游戏内拖动旋转，按 T 阅读正文<input type="file" id="picture" accept="image/jpeg,image/png,image/webp"></label>
+<img id="reference" alt="自定义正面"><button id="clear-image">移除图片</button></div>
+<details id="ranges"><summary>追击与感知距离（米）</summary><div id="distances"></div></details>
 <p id="desc"></p><b id="count"></b><p id="status"></p>
 </aside></main>
 <script type="module" src="./src/map-editor.ts"></script></body></html>

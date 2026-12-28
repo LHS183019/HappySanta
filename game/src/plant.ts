@@ -49,7 +49,7 @@ export const portals=[
   [-7,-17,'包装耗材库',[0]],[3,-17,'休息室',[4,5]],[-3,17,'盥洗室',[6,7]],
   [-20,-4,'员工通道',[1,3]],[-20,4,'更衣室',[3,1]],
   [29,-17,'退件检查',[8,10,11,9]],[41,-17,'退信处',[9,11,10,8]],
-  [31,17,'打单室',[12,13,14]],[48,17,'调度办公室',[14,13,12]],
+  [31,17,'打单室',[12,13,14]],[46,17,'调度办公室',[14,13,12]],
   [72,-17,'备件库',[15,16]],[84,-17,'维修间',[16,15]],
   [84,12,'配电间',[17,18]],[97,11,'装卸值班室',[18,17]],[-12.5,17,'暂存间',[20]]
 ] as const
@@ -86,7 +86,7 @@ export const fixtures:[Fixture,number,number,number,number,number?][]=[
   ['files',40.3,-27.2,4.74,.95,3],['files',38.05,-28.53,2.26,.9,1],
   ['printer',30,23,1.36,1.06,2],['files',34,23.36,2.86,.8,2],
   ['terminal',39.15,20.1,2.8,1.46,2],['files',41.42,22.3,3.9,.83,2],
-  ['clock',46.2,19.58,2.41,.4,2],['shelves',74,-21.24,6.8,1.01],
+  ['clock',47.6,19.58,2.41,.4,2],['shelves',74,-21.24,6.8,1.01],
   ['boiler',79.36,-23.69,1.92,1.94],['tools',84.82,-24.13,4.66,1.02],
   ['cart',79.4,-18.25,1.82,1.03],['nisse',81.55,-24.15,.96,.85],
   ['power',86,16.17,6.88,1.11,2],['power',88.28,12.7,2.85,.81],
@@ -94,6 +94,7 @@ export const fixtures:[Fixture,number,number,number,number,number?][]=[
   ['mail',97.26,21.06,4.3,1.14,2],['bench',99.34,18.55,2.28,.68,3]
 ]
 
+export const fixtureBoxes:Box[][]=[]
 export function plant(boxes:Box[]){
   const doors:Box[]=[]
   // Merge shared room edges before cutting the openings. A jamb cannot leave
@@ -150,10 +151,12 @@ export function plant(boxes:Box[]){
     }
   }
   for(const [kind,x,z,w,d,q=0] of fixtures){
+    const first=boxes.length
     if(kind==='stall'){
       for(const s of [-1,1])boxes.push({kind:'scenery',x:x+s*w/3,z,w:w/3,d})
       boxes.push({kind:'scenery',x,z:z+.42,w:w/3,d:1.52})
     }else boxes.push({kind:'scenery',x,z,w:q%2?d:w,d:q%2?w:d})
+    fixtureBoxes.push(boxes.slice(first))
   }
   return doors
 }

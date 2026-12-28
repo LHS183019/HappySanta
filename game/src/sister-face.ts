@@ -41,17 +41,19 @@ function point(row:number,j:number,extra=0){
   const u=.5+Math.sin(a)*.497*Math.min(1,w/.145)
   return {pos:[x+extra*Math.sin(a),y,z+extra*side],u,v,shade:.59+.42*Math.max(0,side)}
 }
-function shell(kind:'head'|'cap'|'printed'){
+function shell(kind:'head'|'cap'|'printed',twoSided=false){
   const p:number[]=[],uv:number[]=[],rgb:number[]=[],idx:number[]=[]
   const geometry=new T.BufferGeometry()
   const scalp=kind!=='head',mesh=kind==='cap'
   for(let row=0;row<rings.length;row++)for(let j=0;j<=total;j++){
     const {pos,u,v,shade}=point(row,j,scalp?(mesh?.009:.0015):0)
+    // Jane's two portraits meet at the ears on a single skull under the brim.
+    if(twoSided&&(j===0||j===front))pos[2]=0
     const col=scalp?(.77+.17*Math.cos(j*3.4)+.13*Math.sin(row)) :shade
     p.push(...pos);rgb.push(col,col,col)
     // The nape samples the unmarked edge below the chin, never the eyes.
     uv.push(...(scalp?[j/total,1-row/12]:[u,j>front&&j<total?.003:1-v]))
-    if(!row||!j)continue
+    if(!row||!j||(twoSided&&j>front))continue
     if(scalp){
       const edge=Math.min(j-1,front-j)
       const stop=edge<0?9:edge===0?7:edge===1?4:edge===2?3:2
@@ -69,11 +71,21 @@ function shell(kind:'head'|'cap'|'printed'){
 }
 const face=shell('head'),cap=shell('cap'),print=shell('printed')
 face.name='photographicFace';cap.name='meshHair';print.name='inkHair'
-export function sisterFace(index:number){
+const jane=[shell('head',true),shell('cap',true),shell('printed',true)]
+jane.forEach((mesh,i)=>mesh.name=[face,cap,print][i].name)
+export function sisterFace(index:number,double=false){
   const group=new T.Group()
   group.name='sisterFace'
-  group.add(face.clone(),cap.clone(),print.clone())
-  group.children[1].visible=false
+  for(const mesh of double?jane:[face,cap,print]){
+    const front=mesh.clone()
+    front.visible=mesh.name!=='meshHair'
+    group.add(front)
+    if(double){
+      const rear=front.clone()
+      rear.rotation.y=Math.PI
+      group.add(rear)
+    }
+  }
   group.scale.x=[1,.972,1.025][index]??1
   return group
 }

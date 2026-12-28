@@ -60,12 +60,14 @@ export function placeFlashlight(scene:T.Scene,x:number,z:number){
 
 // Remaining charge doubles as the animation clock. Turning the light off
 // or pausing cannot restart a warning or drain the battery while dark.
+export const warningLevels=[10,3,1.28] as const
 export function beamStrength(charge:number,cells:number,still:boolean){
-  if(cells>0||charge>10)return 1
+  const [low,critical,fading]=warningLevels
+  if(cells>0||charge>low)return 1
   if(charge<=0)return 0
   const dip=still?.55:.08
-  if((charge<=10&&charge>9.81)||(charge<=3&&charge>2.81))return dip
-  if(charge>1.28)return 1
+  if(charge>low-.19||(charge<=critical&&charge>critical-.19))return dip
+  if(charge>fading)return 1
   // Three short interruptions, then the filament fades out.
   if(charge>1.1||(charge<.86&&charge>.67)||(charge<.44&&charge>.27))return dip
   return Math.min(.82,charge*4)
