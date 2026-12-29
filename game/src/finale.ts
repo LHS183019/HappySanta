@@ -83,21 +83,22 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
   function sound(e:Event){
     switch(e){
       case 'fusion':case 'win':
-        shake=.56;mix.play('slam',0,1.5,.72);mix.play('gate',0,.64,.6);audio.rasp(.2);break
+        if(e==='win')mix.play('battle3')
+        shake=.56;mix.play('slam',0,1.5,.72);audio.rasp(.2);break
       case 'roar':mix.play('roar',-.15,1.35,1.22);mix.play('roar',.28,.82,.78);audio.hit(126,.82,.55,0,false,31);shake=.4;break
       case 'hurt':shake=.32;mix.play('slam');break
       case 'hit':shake=.17;mix.play('slam',0,.82,1+fight.chain*.12);break
       case 'bolt':mix.play('blade',-.16,.74,1.46);break
       case 'charge':mix.play('blade',.2,1,.69);break
-      case 'phase':mix.play('hum',-.28,.91,.68);audio.rasp(.21);break
+      case 'phase':mix.play('battle2');mix.play('hum',-.28,.91,.68);audio.rasp(.21);break
       case 'discard':mix.play('blade',-.46,1.2,.85);mix.play('giggle',.24,.95,.72);break
-      case 'unseal':shake=.73;mix.play('gate',0,1.4,.55);mix.play('slam',0,1.5,.68);audio.hit(106,1.85,.48,0,false,34);break
+      case 'unseal':shake=.73;mix.play('slam',0,1.5,.68);audio.hit(106,1.85,.48,0,false,34);break
       case 'land':shake=.61;mix.play('slam',0,1.6,.57);audio.hit(92,.95,.52,0,false,26);break
       case 'summon':mix.play('roar',-.3,1.12,.87);mix.play('laugh',.35,.88,1.38);break
       case 'strike':mix.play('slam',.24,1.1,.76);shake=.23;break
       case 'bat':mix.play('blade',-.28,.66,1.36);break
       case 'throw':mix.play('egg');break
-      case 'roll':mix.play('fold',0,.72,.7);break
+      case 'roll':break
       case 'break':audio.hit(1770,.71,.17,0,false,321);break
     }
   }
@@ -114,7 +115,7 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     if(retry)scene.add(hero.root)
     else movies.seat(hero)
     fight=new Duel(sound,retry);shake=0
-    if(!retry){mix.play('hum',.33);mix.play('laugh',-.6,.74,.66);audio.hit(77,3.44,.36,0,false,173)}
+    if(!retry){mix.play('mergeVoice');mix.play('hum',.33);mix.play('laugh',-.6,.74,.66);audio.hit(77,3.44,.36,0,false,173)}
   }
   function act(a:Action){if(!waking&&!screening())fight.input(a)}
   function render(aspect:number,dt:number,still:boolean){
@@ -404,7 +405,6 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
   let motion=0
   function tick(dt:number,x:number,z:number,gather=false){
     if(ride<rideLength){
-      if(ride<6&&ride+dt>=6)mix.play('gate',0,.8,.81)
       ride+=dt
       if(ride>=rideLength){
         scene.add(hero.root)
@@ -423,7 +423,7 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
         const advance=step(entering,0,2.1)
         p.x=entryX*(1-advance);p.z=15-9*advance
         bearing=PI;motion=sin(advance*PI)
-        if(advance>=1){waking=false;entering=0;mix.play('hum',0,.88)}
+        if(advance>=1){waking=false;entering=0;mix.play('battle1');mix.play('hum',0,.88)}
         return
       }
       const limit=p.z>23?1:2.08

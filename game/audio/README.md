@@ -1,28 +1,43 @@
 # 夜班录音带
 
-在开场或暂停页打开「录音带」。点左列试听，再点一次停止。点中列选本地 MP3 或 WAV，右列「还原」恢复打包音频。两章共用音色，在中国篇会听到更慢的配乐。浏览器的 IndexedDB 保存替换文件。隐私窗口、禁用存储或更换离线文件路径时，替换可能无法保留。试听独立于游戏的静音开关。
+在标题页、候场室或暂停页打开「录音带」。切换分类，点名称试听，再点停止。中列上传本地 WAV 或 MP3，右侧「还原」恢复原始素材或清空未配音的槽位。录音保存在本机浏览器的 IndexedDB 中，按来源隔离，不向房主或其他客户端上传。同来源同名槽位共用替换。换端口、换浏览器或使用隐私模式可能需要重新导入。
 
-| 文件 | 游戏内用途 | 录音建议 |
-| --- | --- | --- |
-| score.mp3 | 环境配乐，追逐、藏身和报数时降低音量 | 48 秒占位，可换任意长度的无缝循环 |
-| laugh.wav | Jane靠近、发现玩家和追逐 | 单次短笑，建议 2 秒内，留出脚步空间 |
-| three.wav、two.wav、one.wav | 青蒸依次说三、二、一 | 每个文件一个字，去掉开头空白，建议短于 0.7 秒 |
-| freeze.wav | 青蒸说木头人，停止移动，听铃后再走 | 建议 1.3 秒以内 |
-| hum.mp3 | 老周在岔路封路时哼唱 | 约 6 秒，单次播放 |
-| paper.mp3 | 举起清单 | 短纸响 |
-| unlatch.wav、relatch.wav | 进柜、出柜，搜柜时开门与关门 | 各用一段独立的门锁声 |
-| press.mp3 | 压印和机械操作 | 短撞击声 |
+本次新拟音全部由 [cut-foley.py](../scripts/cut-foley.py) 从项目根目录 SFX 裁切，保留旧的占位音、人声和配乐。表中省略 WAV 扩展名。录音混音及触发逻辑见 [mixer.ts](../src/mixer.ts) 和 [lan.ts](../src/lan.ts)。
 
-单人和联机共用音效表，以下文件除特别标注外均为 WAV。
+## 单人模式
 
-- 硬地、木板、软地各使用三段脚步（hard1–3、wood1–3、soft1–3）。同一材质连续两步不会重复，并有小幅音高变化。录音带中的第一条硬地音保留旧的 walk 存储键。boot、heel、drag 分别是 Jane、青蒸和老周。
-- push、shut 是开门和关门。lightOn、lightOff 是手电开关。gate、lid 分别是开闸和礼盒掀盖。
-- pursuit、wrap、pray 分别是进入追击、套麻袋、祈祷。挥击、命中、扎口、维修和校准失败默认复用 blade、slam、fold、lever 和 sputter 的素材，可在录音带中单独替换。
-- fold 是收清单。star、tree、name、address、cut、lever、boat 对应星灯、点树、两联、剪票、拉闸和登车。
-- giggle 是青蒸探头。blade、egg、slam、roar 对应终战的拔剑、投掷、重击及奶娃大笑。
+| 触发 | 对应文件 |
+| --- | --- |
+| 环境配乐、礼盒 | score.mp3、lid |
+| 工厂主地面、杂物间、休息室、茶水间、盥洗室、洗手间、档案走廊、备件库、配电间 | hard1–3 |
+| 包装耗材库、退件检查、退信处、打单室、维修间、暂存间，另含纸嫁夜 | wood1–3 |
+| 员工通道、更衣室、档案室、调度办公室、交班廊、装卸值班室、司机签收处 | soft1–3 |
+| Jane 长靴、青蒸鞋跟、老周拖步 | boot、heel、drag |
+| 进柜、出柜、开门、关门、升闸 | unlatch、relatch、push、shut、liftGate |
+| 展开、收起清单，开灯、关灯、低电量 | listOpen、fold、lightOn、lightOff、sputter |
+| 星灯、树、姓名联、住址联 | pickupB、success、pickupA、pickupB |
+| 压印、拉闸、剪票、登车 | stamp、switch、punch、boat |
 
-新增拟音由 [cut-foley.py](../scripts/cut-foley.py) 从项目根目录的 SFX 录音中裁切。构建只依赖已裁好的文件。
+## 多人模式
 
-要给其他人分发自定义音频，请在此目录按原格式、原文件名替换，回到 game 目录运行 `npm run build`。如果试听仍是旧版，请先点对应音轨的「还原」，浏览器内的版本优先。
+| 触发 | 对应文件 |
+| --- | --- |
+| 环境、地面和追猎者脚步、进出柜 | 同单人模式。脚步按落脚位置挑选，连续两步避免同一段 |
+| 侧室房门开、关，放行 | swingDoor、latchDoor、liftGate |
+| 礼盒、拾取、完成、两联、压印、剪票、登车 | lid、pickupB、success、pickupA / pickupB、stamp、punch、boat |
+| 追击循环、校准预警 | pursuit（巡逻铃声）、warning（巡逻铃声2 片段） |
+| 挥击、击中、套袋、扎口 | blade、slam、wrap、fold |
+| 祈祷起音、维修、校准失败、治疗 | pray、lever、sputter、listOpen |
 
-占位配乐、合成哼唱及拟音的生成代码见 [score.mjs](../scripts/score.mjs)，中文报数及笑声使用 [系统合成语音](../scripts/voice-placeholders.ps1)。它们没有使用照片中人物的声音。重新运行生成脚本会覆盖对应的占位素材。混音、触发条件与各轨音量在 [mixer.ts](../src/mixer.ts)。新增的笑声来自[系统合成语音](../scripts/night-cues.ps1)，其余新增拟音来自[音效脚本](../scripts/foley-bank.mjs)。心跳、铃声和部分事件短音由 [foley.ts](../src/foley.ts) 实时合成。已移除旧版的常驻低音及定时响起的扫频风声。
+## 终战
+
+| 触发 | 对应文件 |
+| --- | --- |
+| 背景、出剑与蓄力、投掷、重击 | score.mp3、blade、egg、slam |
+| 翻滚、切阶段、解封、落地、胜利 | 不使用清单或大闸音。部分撞击共用 slam |
+
+## 角色语音
+
+旧笑声、哼唱、报数及奶啸仍可替换。单人发现、捕获、跳盒、合体及战斗台词，六位追猎者的登场、攻击、搜柜，老许砸设备、老王隐身，以及幸存者受伤、入柜、念经均有独立上传位。空位不播放。念经推荐首尾能衔接的干声，在祈祷和赎罪期间按人物位置循环，12 米外静音。
+
+旧占位素材来自 [配乐脚本](../scripts/score.mjs)、[拟音脚本](../scripts/foley-bank.mjs) 和系统占位语音。心跳等旧效果仍由 [foley.ts](../src/foley.ts) 生成。本次没有生成新配音。构建读取已裁切的音频，不需运行原占位脚本。

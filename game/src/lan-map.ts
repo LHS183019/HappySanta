@@ -1,7 +1,7 @@
 import {boxes as original,distance,type Box} from './factory'
 import {applyFactory} from './layout'
 import {fixtures,fixtureBoxes,onPlant} from './plant'
-import {blocked} from './hunt'
+import {blocked,lowCover} from './hunt'
 import {racks} from './search-spots'
 
 export type Point={x:number,z:number}
@@ -28,12 +28,28 @@ for(const b of original){
 }
 const find=(kind:string)=>boxes.find(b=>b.kind===kind)!
 export const tree=find('tree'),lever=find('lever'),sled=find('sled')
+export const sleds=[sled,{...sled,x:-16,z:-9}]
+boxes.push(sleds[1])
+export const thresholds=original.filter(b=>b.kind==='door')
+const shut:Box[]=[]
+// One host process serves one match. The collision cache is rebuilt only on a door change.
+let current:readonly number[]=[]
+export function syncDoors(doors:readonly number[],force=false){
+  if(current===doors&&!force)return
+  current=doors;shut.length=0
+  for(let i=0;i<doors.length;i++)if(doors[i]>0&&doors[i]<4)shut.push(thresholds[i])
+}
 export const presses=[find('press'),{...find('press'),x:24,z:3}]
 export const cutters=[[86,-19.8],[76,13.7]].map(([x,z])=>({kind:'scenery',x,z,w:1.5,d:1.1}))
 boxes.push(presses[1],...cutters)
 export const lockers=boxes.filter(b=>b.kind==='locker')
 export const solids=boxes.filter(b=>b.kind!=='gate'&&b.kind!=='opened')
-export const clear=(a:Point,b:Point,ignore?:Box)=>!solids.some(s=>s!==ignore&&s!==sled&&blocked(a,b,s,0))
+export const clear=(a:Point,b:Point,ignore?:Point)=>!shut.some(s=>s!==ignore&&blocked(a,b,s,0))&&!solids.some(s=>s!==ignore&&s.kind!=='sled'&&blocked(a,b,s,0))
+export function inSight(g:Point&{yaw:number},p:Point&{crouch:boolean},launched:boolean){
+  const dot=(p.x-g.x)*Math.sin(g.yaw)-(p.z-g.z)*Math.cos(g.yaw)
+  return dot>gap(p,g)*.45&&!shut.some(s=>blocked(g,p,s,0))&&
+    !solids.some(s=>(s.kind!=='sled'||launched)&&(p.crouch||!lowCover(s))&&blocked(g,p,s,0))
+}
 // Static broad phase. Include the largest query radius on all four cell
 // edges; keep the original circle-vs-box test and dynamic sled condition.
 const buckets=new Map<number,Box[]>()
@@ -50,8 +66,9 @@ export function free(x:number,z:number,crouch:boolean,launched:boolean,r=.31){
   if(!onPlant(x,z)&&!(x>=12&&x<=29&&Math.abs(z-ventZ)<=1-r))return false
   if(!crouch&&inVent({x,z}))return false
   if(x>44-r&&x<70+r&&Math.abs(z-cableZ)<1.2)return false
+  for(const b of shut)if(distance(x,z,b)<r)return false
   const nearby=r>1?solids:buckets.get(cell(x)*256+cell(z))
-  if(nearby)for(const s of nearby)if((launched||s!==sled)&&distance(x,z,s)<r)return false
+  if(nearby)for(const s of nearby)if((launched||s.kind!=='sled')&&distance(x,z,s)<r)return false
   return true
 }
 // The door is on the side with room for both the searcher and the swing arc.

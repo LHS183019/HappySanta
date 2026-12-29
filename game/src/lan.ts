@@ -1,12 +1,12 @@
 import {Foley} from './foley'
 import {mixer} from './mixer'
 import {powers,danger,patient} from './lan-powers'
-import {shrines,gap,lockerFront} from './lan-map'
+import {shrines,gap,lockerFront,thresholds,inSight,syncDoors} from './lan-map'
 import {merge} from './lan-delta'
 import './lan.css'
 import {stage} from './lan-art'
-import {boxes,tree,lever,sled,presses,cutters,cableZ,ventZ} from './lan-map'
-import {initial,idle,living,powered,access,done,labels,roster,type Player,type State} from './lan-rules'
+import {boxes,tree,lever,sleds,presses,cutters,cableZ,ventZ} from './lan-map'
+import {initial,idle,strikeStart,living,powered,access,done,labels,roster,type Player,type State} from './lan-rules'
 
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const screenRoot=$('screen'),canvas=$<HTMLCanvasElement>('stage')
@@ -38,10 +38,10 @@ function send(op:string,data:object={}){
 const button=(op:string,text:string,css='')=>'<button data-op="'+op+'" class="'+css+'">'+text+'</button>'
 const header='<div class="seal">✦　HAPPY SANTA　 /　局域网对抗</div>'
 function splash(){
-  screenRoot.innerHTML='<div class="cover"><main>'+header+'<h1>圣诞夜班</h1><p>一名追猎者　 /　至多三名幸存者</p>'+
+  screenRoot.innerHTML='<div class="cover"><main>'+header+'<h1>圣诞夜班</h1><p>一名追猎者　 /　至多四名幸存者</p>'+
     '<form><label for="name">值班人姓名</label><input id="name" maxlength="12" autocomplete="nickname" required placeholder="输入名字">'+
     '<button class="primary">'+(location.hash?'创建房间':'加入房间')+'　→</button></form>'+
-    '<small>IPv6 LAN　 ·　 2 – 4 人　 ·　 工厂</small></main></div>'
+    '<small>IPv6 LAN　 ·　 2 – 5 人　 ·　 工厂</small></main></div>'
   $<HTMLInputElement>('name').value=localStorage.getItem('nightName')||''
   screenRoot.querySelector('form')!.onsubmit=e=>{
     e.preventDefault()
@@ -57,14 +57,14 @@ async function connect(op:string,name=''){
     sessionStorage.setItem(cache,key)
     events?.close();events=new EventSource('/events?key='+key)
     events.onmessage=e=>receive(merge(state,JSON.parse(e.data)))
-    events.onerror=()=>{stale=true;clearKeys();note('正在恢复与房主的连接…')}
+    events.onerror=()=>{stale=true;endAudio();clearKeys();note('正在恢复与房主的连接…')}
   }catch(err){
-    if(op==='resume'){key='';sessionStorage.removeItem(cache);splash()}
+    if(op==='resume'){key='';endAudio();sessionStorage.removeItem(cache);splash()}
     note((err as Error).message)
   }
 }
 function resetView(){
-  footsteps.clear();inChase=false
+  endAudio()
   events?.close();events=undefined
   sessionStorage.removeItem(cache);key='';uid=0;me=undefined;state=initial()
   dialog='';loading=menu=stale=false;choice=-1;clearKeys();document.exitPointerLock?.()
@@ -73,11 +73,16 @@ function resetView(){
 let dirty=false
 function receive(s:State){
   const old=state.phase,prev=me,wasLaunched=state.launched,installed=state.installed
+  if(s.players.length<state.players.length)mix.silencePrayer()
+  const doors=state.doors
+  syncDoors(s.doors)
   state=s;stale=false
   me=s.players.find(p=>p.id===uid)
   if(!me)return resetView()
   if(me.ghost!==prev?.ghost)choice=me.ghost?3:0
   if(old!==s.phase){
+    if(s.phase==='play'&&me.ghost)mix.voice(me.hero,'intro')
+    if(old==='play')endAudio()
     clearKeys();menu=false;dialog=''
     if(!['play','count'].includes(s.phase))document.exitPointerLock?.()
     if(s.phase==='lobby'||s.phase==='select')loading=false
@@ -94,6 +99,11 @@ function receive(s:State){
     void send('ready')
   }
   if(prev&&s.phase==='play'){
+    if(doors!==s.doors&&old==='play')s.doors.forEach((v,i)=>{
+      if(doors[i]===v||v<0||v>1)return
+      const b=thresholds[i],level=1-gap(me!,b)/14
+      if(level>0)mix.play(v?'latchDoor':'swingDoor',panFrom(me!,b),level)
+    })
     sound(prev,me)
     if(prev.locker<0&&me.locker>=0){yaw=lockerFront[me.locker]>0?Math.PI:0;pitch=.1}
     if(!wasLaunched&&s.launched)mix.play('gate')
@@ -111,7 +121,7 @@ function receive(s:State){
 const status=(p:Player)=>p.life==='bag'?'麻袋 '+Math.ceil(p.ttl)+'s':p.life==='dead'?'淘汰':p.life==='down'?'倒地':p.life==='aboard'?'已上车':p.hp===1?'受伤':'健康'
 function seats(){
   const select=state.phase==='select'
-  return Array.from({length:4},(_,i)=>{
+  return Array.from({length:5},(_,i)=>{
     const p=state.players[i]
     if(!p)return '<li class="empty">0'+(i+1)+'　等待加入</li>'
     const role=p.ghost?'追猎者':'幸存者'
@@ -134,10 +144,10 @@ function room(p:Player){
   const intro='<div class="cover '+(select?'select':'')+'"><main>'+header+'<h2>'+(select?'确认身份':'夜班候场室')+'</h2><ol>'+seats()+'</ol>'
   const exit=button('leave','离开房间','link')
   if(!select)return intro+preferences()+(owner?invites():'')+'<div class="bottom">'+
-    (owner&&state.players.length<4?button('bot','＋ 机器人','mini'):'')+(owner?button('start','开始选角　→','primary'):'等待房主开始选角')+exit+'</div></main></div>'
+    (owner&&state.players.length<5?button('bot','＋ 机器人','mini'):'')+(owner?button('start','开始选角　→','primary'):'等待房主开始选角')+exit+'</div></main></div>'
   const roles=roster.map((name,i)=>(i>=3)===p.ghost?button('hero-'+i,name,i===choice?'active':''):'').join('')
   return intro+'<small>♛ 房主　 ·　 双方未确认时可换位</small><div class="bottom">'+
-    (owner?button('reset','撤回候场室','link'):'')+exit+'</div>'+(owner&&state.players.length<4?invites():'')+'</main><aside><div class="seal">'+(p.ghost?'追猎者':'幸存者')+'　/　'+
+    (owner?button('reset','撤回候场室','link'):'')+exit+'</div>'+(owner&&state.players.length<5?invites():'')+'</main><aside><div class="seal">'+(p.ghost?'追猎者':'幸存者')+'　/　'+
     (p.ghost?'选择保密':'共同逃生')+'</div><h2>'+roster[choice]+'</h2><div class="roles">'+roles+'</div>'+
     '<div class="trait"><b>'+powers[choice][0]+'</b><br>'+powers[choice][1]+'</div>'+
     (p.locked?'<p>✓ 已确认，等待其他人</p>':button('lock','确认角色','primary'))+
@@ -162,7 +172,7 @@ function tactical(ctx:CanvasRenderingContext2D,p:Player){
   rect(20.5,ventZ,17,1.5,'#478786');rect(57,cableZ,26,1.5,'#915738')
   text('C 通风管',20.5,ventZ+.45);text('E 吊带',57,cableZ+.45)
   text('树',tree.x,tree.z);text('放行闸',lever.x,lever.z)
-  if(state.launched)text('雪橇',sled.x,sled.z)
+  if(state.launched)for(const sled of sleds)text('雪橇',sled.x,sled.z)
   for(const a of presses)text('压印',a.x,a.z)
   for(const a of cutters)text('剪票',a.x,a.z)
   if(p.ghost&&p.hero===8)for(const a of shrines)text('祈祷',a.x,a.z,'#fff4aa')
@@ -207,9 +217,10 @@ function update(id:string,html:string){
   $(id).innerHTML=html
   panelCache.set(id,html)
 }
+let shown:State|undefined
 function matchHUD(p:Player,s:State){
   if(dialog!=='match'){
-    dialog='match';panelCache.clear()
+    dialog='match';panelCache.clear();shown=undefined
     screenRoot.innerHTML='<div id="match" class="hud"><div id="slats" hidden></div><div id="pulse"></div><div class="aim"></div>'+
       panels.map(id=>'<div id="'+id+'" class="'+id+'"></div>').join('')+'</div>'
   }
@@ -218,16 +229,26 @@ function matchHUD(p:Player,s:State){
     powered(s)?s.launched?'雪橇已到站':'前往三区拉闸':'点亮树或接电'
   const task=(i:number,name:string,n:string,ready:boolean)=>'<span class="'+(ready?'lit':'')+'">'+icons[i]+name+' '+(ready?'✓':n)+'</span>'
   const printed=done(s.print),cut=done(s.cut)
-  update('orders','<b>'+goal+'</b><div>'+task(9,'树饰','',s.tree>=40)+task(10,'电闸','',s.wire>=60)+
-    task(11,'礼签',printed+'/'+need,printed>=need)+task(12,'剪票',cut+'/'+need,cut>=need)+'</div>'+
-    (p.ghost?'':'<small>'+['球','星','姓名联','住址联','电箱'].map((name,i)=>{
-      if(powered(s)&&i!==2&&i!==3)return ''
-      const bit=1<<i,owner=team.find(a=>a.has&bit)
-      return '<span class="'+(s.installed&bit?'lit':owner?'held':'')+'">'+name+
-        (s.installed&bit?'✓':owner?' · '+(owner===p?'我':esc(owner.name)):'')+'</span>'
-    }).join('')+'</small>'))
-  update('team',s.players.filter(a=>!a.ghost).map(a=>'<div class="'+(a.life==='dead'?'lost':a.hp<2?'scarlet':'')+'">'+
-    icons[15+a.hero]+'<div>'+esc(a.name)+'<small>'+status(a)+'</small></div></div>').join(''))
+  // Skip assembling SVG and escaped names while only positions change.
+  const prior=shown
+  if(!prior||prior.installed!==s.installed||prior.launched!==s.launched||(prior.tree>=40)!==(s.tree>=40)||
+    (prior.wire>=60)!==(s.wire>=60)||done(prior.print)!==printed||done(prior.cut)!==cut||
+    prior.players.length!==s.players.length||s.players.some((a,i)=>{
+      const b=prior.players[i]
+      return a.id!==b.id||a.life!==b.life||a.hp!==b.hp||a.has!==b.has||Math.ceil(a.ttl)!==Math.ceil(b.ttl)
+    })){
+    shown=s
+    update('orders','<b>'+goal+'</b><div>'+task(9,'树饰','',s.tree>=40)+task(10,'电闸','',s.wire>=60)+
+      task(11,'礼签',printed+'/'+need,printed>=need)+task(12,'剪票',cut+'/'+need,cut>=need)+'</div>'+
+      (p.ghost?'':'<small>'+['球','星','姓名联','住址联','电箱'].map((name,i)=>{
+        if(powered(s)&&i!==2&&i!==3)return ''
+        const bit=1<<i,owner=team.find(a=>a.has&bit)
+        return '<span class="'+(s.installed&bit?'lit':owner?'held':'')+'">'+name+
+          (s.installed&bit?'✓':owner?' · '+(owner===p?'我':esc(owner.name)):'')+'</span>'
+      }).join('')+'</small>'))
+    update('team',s.players.filter(a=>!a.ghost).map(a=>'<div class="'+(a.life==='dead'?'lost':a.hp<2?'scarlet':'')+'">'+
+      icons[15+a.hero]+'<div>'+esc(a.name)+'<small>'+status(a)+'</small></div></div>').join(''))
+  }
   const supply=(i:number,n:number,k:string,title:string)=>n?'<span aria-label="'+title+' ×'+n+'">'+icons[i]+'<b>'+n+'</b><kbd>'+k+'</kbd></span>':''
   update('inventory',p.ghost||p.life==='dead'?'':supply(13,p.drinks,'1','饮料')+supply(2,p.med,'2','急救')+
     supply(14,Math.ceil(p.tool),'秒','维修箱')+(p.boost?'加速 '+sec(p.boost):'')+
@@ -244,7 +265,7 @@ function matchHUD(p:Player,s:State){
   }
   if(p.grace){value='倒地 '+sec(p.grace);fill=p.grace/10}
   if(p.stuck){value='定身 '+sec(p.stuck);fill=p.stuck/5}
-  const extra=power===5?s.gifts.map((b,i)=>'<kbd>'+(i+1)+'</kbd> '+(!b?'空':(p.alarm&(1<<i))?'<b class="scarlet">感应</b>':'传送')).join('　'):
+  const extra=power===5?s.gifts.map((b,i)=>'<kbd>'+(i+1)+'</kbd> '+(!b?'空':(p.alarm&(1<<i))?'<b class="scarlet">感应</b>':'长按传送')).join('　'):
     power===7?(p.crouch?'无预警':'警戒减半'):power===2&&p.med?'可自救':power===1?'工作 ×'+(p.tool?'1.56':'1.25'):power===8?'移速 +15%':power===6?'攻距 +30%':''
   const faith=!p.ghost&&ghost?.hero===8?'<div class="faith '+(p.penance||p.faith<20?'scarlet':'')+'">'+
     (p.penance?'赎罪 '+Math.floor(p.prayed)+' / 15s · '+sec(p.penance):'虔诚 '+sec(p.faith))+bar(p.penance?p.penance/60:p.faith/120)+'</div>':''
@@ -257,20 +278,24 @@ function matchHUD(p:Player,s:State){
   const strength=(p.stuck||p.grace||p.active||incoming)?.68:danger(p,ghost)*.78
   $('pulse').style.boxShadow=strength?'inset 0 0 13vw rgba('+tint+','+strength.toFixed(2)+')':''
   $('match').classList.toggle('hurt',!!p.hurt)
-  $('slats').hidden=p.locker<0
+  const slats=$('slats'),hideSlats=p.locker<0||ghost?.search===p.locker&&ghost.searchTime<=2.19
+  if(slats.hidden!==hideSlats)slats.hidden=hideSlats
   const a=patient(s,p)
   const med=a&&!p.heal?'2 '+(p.life==='down'?'自救':a===p?'治疗自己':'治疗 '+esc(a.name)+(p.hp===1?' · Shift+2 自疗':'')):''
   const line=p.life==='bag'?'麻袋中 · '+sec(p.ttl):p.life==='dead'?'已淘汰 · 观战中':p.life==='down'?'倒地':p.hint
-  const timed=p.action&&!p.ghost&&!p.ride
+  const timed=p.action&&(!p.ghost||p.warpLeft)&&!p.ride
   const prompt=p.stall?'校准失败 · 回退 3 秒':p.recover?'':p.action||line
   update('prompt',(incoming?'<b class="scarlet">礼盒正在打开！</b><br>':'')+esc(prompt)+(timed?bar(0):med?'<small>'+med+'</small>':''))
   if(timed)$('prompt').querySelector('em')!.style.width=(100*p.progress).toFixed(2)+'%'
   update('latency',rtt?Math.round(rtt)+' ms':'…')
-  update('challenge',p.qte?'<div class="check">指针进入金色区按空格<i><em></em></i></div>':'')
+  update('challenge',p.qte?'<div class="check">依次按两次空格 · 橙色额外 +3 秒<i><b></b><b></b><strong></strong><em></em></i></div>':'')
   if(p.qte){
     const dial=$('challenge').querySelector('i')!
     dial.style.setProperty('--zone',100*p.zone+'%')
-    dial.querySelector('em')!.style.left=100*(1-p.qte/1.5)+'%'
+    dial.style.setProperty('--second',100*p.second+'%')
+    dial.style.setProperty('--perfect',100*p.perfect+'%')
+    dial.classList.toggle('passed',p.passed)
+    dial.querySelector('em')!.style.left=100*(1-p.qte/2)+'%'
   }
   update('layer',overlay())
   const plan=$<HTMLCanvasElement>('plan')
@@ -286,7 +311,7 @@ function play(p:Player){
   const s=state
   if(s.phase==='loading'||s.phase==='count'){
     return '<div class="veil"><div class="seal">厂区全开　 /　 '+(p.ghost?'追猎者':'幸存者')+'</div><h1>'+
-      (s.phase==='count'?Math.ceil(-s.time):'装载中')+'</h1><p>'+(p.ghost?'左键挥击　 ·　 E 装袋或处决':'Tab 找任务　 ·　 长按 E 协作　 ·　 2 急救')+'</p><small>WASD 移动　 ·　 '+(p.ghost?'':'Shift 跑　 ·　 ')+'C 蹲下　 ·　 点击画面锁定视角</small>'+
+      (s.phase==='count'?Math.ceil(-s.time):'装载中')+'</h1><p>'+(p.ghost?'左键挥击　 ·　 E 装袋或处决':'Tab 找任务　 ·　 点 E 工作　 ·　 长按 E 救人　 ·　 2 急救')+'</p><small>WASD 移动　 ·　 '+(p.ghost?'':'Shift 跑　 ·　 ')+'C 蹲下　 ·　 点击画面锁定视角</small>'+
       (s.phase==='loading'&&s.owner===p.id?button('reset','返回候场室','link'):'')+'</div>'
   }
   if(s.phase==='end')return '<div class="veil">'+header+'<h1>'+(s.win?'雪夜出逃':'全员失踪')+'</h1><p>'+esc(s.reason)+'</p><ol>'+
@@ -315,8 +340,12 @@ function render(){
   if($('plan'))tactical($<HTMLCanvasElement>('plan').getContext('2d')!,me)
 }
 
-const foley=new Foley(),mix=mixer(foley,false)
-let beat=0,inChase=false
+const foley=new Foley(),mix=mixer(foley,false,true)
+let beat=0,inChase=false,releaseAt=0
+const panFrom=(p:Player,a:{x:number,z:number})=>((a.x-p.x)*Math.cos(yaw)+(a.z-p.z)*Math.sin(yaw))/Math.max(1,gap(p,a))
+function endAudio(){
+  inChase=false;releaseAt=0;mix.chase(false);footsteps.clear();mix.silencePrayer()
+}
 function unlock(){
   if(!foley.ctx){foley.start();mix.start()}
   else if(foley.ctx.state==='suspended')void foley.ctx.resume()
@@ -325,13 +354,17 @@ const footsteps=new Map<number,number>()
 function sound(old:Player,p:Player){
   if(!foley.ctx||foley.ctx.state!=='running')return
   const g=state.players.find(a=>a.ghost),risk=danger(p,g),now=foley.ctx.currentTime
-  if(!inChase&&risk>.36){mix.play('pursuit');inChase=true}
-  if(risk<.12)inChase=false
+  if(!inChase&&risk>.55&&g&&p.locker<0&&inSight(g,p,state.launched))inChase=true
+  if(risk>=.36)releaseAt=now+2
+  if(now>=releaseAt||p.life!=='free')inChase=false
+  mix.chase(inChase)
   if(risk&&now>=beat){
     beat=now+1.04-risk*.69
     for(const t of [0,.137])foley.hit(110,.15,.04+.43*risk,t,false,39)
   }
   for(const a of state.players){
+    const praying=a.action==='祈祷'||a.action==='赎罪'
+    mix.prayer(a.id,praying?Math.max(0,1-gap(p,a)/12):0,praying?panFrom(p,a):0)
     if(!a.moving||a.locker>=0||a.life!=='free'||a.ride||a.crouch&&a!==p||now<(footsteps.get(a.id)??0))continue
     const level=a===p?a.crouch?.24:.82:Math.max(0,1-gap(p,a)/12)
     if(!level)continue
@@ -348,9 +381,16 @@ function sound(old:Player,p:Player){
   if(p.hp<old.hp||p.grace>old.grace)mix.play('impact')
   if(p.stuck>old.stuck)mix.play('freeze')
   if(p.stall>old.stall)mix.play('miss')
-  const swingTime=(p.hit?3:2)*.775
-  if(old.recover>swingTime&&p.recover<=swingTime)mix.play('slash')
-  if(p.hit&&old.recover>2.01&&p.recover<=2.01)mix.play('impact')
+  if(p.working&&old.untilCheck>.45&&p.untilCheck<=.45)mix.play('warning')
+  if(p.recover&&old.recover&&(old.hit?3:2)-old.recover<strikeStart&&(p.hit?3:2)-p.recover>=strikeStart){
+    mix.play('slash');mix.voice(p.hero,'attack')
+  }
+  if(p.hit&&!old.hit)mix.play('impact')
+  if(!old.searchTime&&p.searchTime)mix.voice(p.hero,'search')
+  if(p.hp<old.hp)mix.play('pain')
+  if(old.locker<0&&p.locker>=0)mix.play('breath')
+  if(p.hero===7&&old.still<10&&p.still>=10)mix.play('hushWang')
+  if(p.channel==='破坏设备'&&p.channel!==old.channel)mix.play('smashXu')
   if(p.action!==old.action){
     if(p.action==='祈祷'||p.action==='赎罪')mix.play('pray')
     if(p.working)mix.play(p.action==='剪票根'?'cut':p.action==='打印礼签'?'press':'repair')
@@ -360,7 +400,7 @@ function sound(old:Player,p:Player){
   const wrap=p.wrap|| (p.pack>=0?p.progress:0),before=old.wrap||(old.pack>=0?old.progress:0)
   if(wrap>=.38&&before<.38)mix.play('wrap')
   if(wrap>=.77&&before<.77)mix.play('tie')
-  if(p.channel==='破坏设备')for(const at of [.243,.513,.9])if(p.progress>=at&&(old.channel!==p.channel||old.progress<at))mix.play('impact',-.3,at>.8?1.35:.7)
+  if(p.channel==='破坏设备'||p.channel==='破坏房门')for(const at of [.243,.513,.9])if(p.progress>=at&&(old.channel!==p.channel||old.progress<at))mix.play('impact',-.3,at>.8?1.35:.7)
   if(p.alarm&~old.alarm||p.active>old.active||p.warpLeft>old.warpLeft)mix.play('lid')
   if(p.flourish>old.flourish)mix.play('tree')
   if(p.channel!==old.channel&&p.hero===5)mix.play('lid')
@@ -435,19 +475,25 @@ addEventListener('mousemove',e=>{
   yaw+=e.movementX*.003
   pitch=Math.max(-.44,Math.min(.82,pitch+e.movementY*.002))
 })
-let pending=false,lastReady=-1000,lastSent=0,previous=''
+let pending=false,lastReady=-1000,lastSent=0,previous=idle(NaN)
 const axis=(a:string,b:string)=>Number(keys.has(a))-Number(keys.has(b))
 async function transmit(){
   if(!key||pending)return
   const play=active()
-  const values=play?{...edges,yaw,f:axis('KeyW','KeyS'),r:axis('KeyD','KeyA'),run:!me?.ghost&&(keys.has('ShiftLeft')||keys.has('ShiftRight')),hold:keys.has('KeyQ'),use:keys.has('KeyE')}:idle(yaw)
-  const current=JSON.stringify(values)
-  if(performance.now()-lastSent<(state.phase==='play'?240:1200)&&previous===current)return
-  previous=current;lastSent=performance.now();pending=true;edges=idle()
+  const now=performance.now(),f=play?axis('KeyW','KeyS'):0,r=play?axis('KeyD','KeyA'):0
+  const run=play&&!me?.ghost&&(keys.has('ShiftLeft')||keys.has('ShiftRight'))
+  const hold=play&&keys.has('KeyQ'),use=play&&keys.has('KeyE')
+  const warpKey=play&&me?.hero===5?(keys.has('Digit1')?1:keys.has('Digit2')?2:0):0
+  // A change of any held input or a discrete event bypasses the idle keepalive.
+  if(now-lastSent<(state.phase==='play'?240:1200)&&previous.yaw===yaw&&previous.f===f&&previous.r===r&&
+    previous.run===run&&previous.hold===hold&&previous.use===use&&previous.warpKey===warpKey&&
+    !edges.tap&&!edges.swing&&!edges.skill&&!edges.check&&!edges.drink&&!edges.med&&!edges.c)return
+  const values=play?{...edges,yaw,f,r,run,hold,use,warpKey}:idle(yaw)
+  previous=values;lastSent=now;pending=true;edges=idle()
   try{await post(state.phase==='play'?'input':'ping',values)}
   catch(err){
     if((err as Error).message==='房间连接已过期'){resetView();note('连接已过期，请重新加入')}
-    else{previous='';note('正在重连房主…')}
+    else{previous=idle(NaN);note('正在重连房主…')}
   }finally{pending=false}
 }
 let last=0

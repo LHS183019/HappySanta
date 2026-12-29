@@ -213,12 +213,6 @@ export function films(){
   piece(campus,0xceb9a1,0,-.12,0,70,.235,70)
   const queen=general();square.add(queen.root);queen.sword.visible=false
   const friends=[0,1,2].map(i=>friend(square,i))
-  // Lao Zhou is the green-caped sister, separate from Jingyi and Wang.
-  const zhou=model(2)
-  square.add(zhou.root)
-  zhou.root.getObjectByName('星灯杖')?.removeFromParent()
-  zhou.root.position.set(2.2,0,-5.2)
-  zhou.root.rotation.y=-.41
   const warmth=new T.PointLight(0xffb460,14,9)
   warmth.position.set(0,2.8,1.6);square.add(warmth)
   // Red campus gate, eaves, stone steps and a bicycle by the wall.
@@ -338,17 +332,13 @@ export function films(){
       arm.shoulder.rotation.x=-arm.s*stride
     }
     queen.drape(stride)
-    zhou.root.visible=day<.5
-    zhou.root.scale.setScalar(2.3)
-    zhou.head.rotation.x=.3+.035*sin(t*2)
-    zhou.drape(.06*sin(t*2))
     for(const [i,g] of friends.entries()){
       const appear=step(t,i*.4,1.2+i*.4),say=step(t,1.5+i*3.6,2.2+i*3.6)*(1-step(t,4.5+i*3.6,5.1+i*3.6))
       const a=(i-1)*1.54
-      g.root.position.set((i===1?-.98:0)*(1-day)+sin(a)*((i===1?3:4.3)+4*(1-appear))*(1-day)+[-1.68,.61,1.8][i]*day,0,-cos(a)*((i===1?3:4.3)+4*(1-appear))*(1-day)+day*(-2.3+walk*5+.22*Math.sin(i*3)))
+      g.root.position.set(sin(a)*(4.3+4*(1-appear))*(1-day)+[-1.68,.61,1.8][i]*day,0,-cos(a)*(4.3+4*(1-appear))*(1-day)+day*(-2.3+walk*5+.22*Math.sin(i*3)))
       g.root.rotation.y=-a*(1-day)
       const arriving=sin(appear*PI)*.41*sin(t*10)
-      g.root.scale.setScalar(i===1||day>=.5?1:2.3)
+      g.root.scale.setScalar(day>=.5?1:2.3)
       g.drape(stride+arriving)
       g.head.rotation.x=(1-day)*(.39+.082*sin(t*5)*say)
       for(const {hip,shoulder,s} of g.limbs){
@@ -360,10 +350,10 @@ export function films(){
       // Look back from above Jingyi's shoulder as each friend speaks.
       const a=(who-1)*1.54,side=who===2?-.37:.37
       const push=still?0:step(t,1.5+who*3.6,5.1+who*3.6)
-      const giant=who!==1,d=giant?4.3:3
-      const r=d-(giant?4.38-.36*push:1.97-.28*push)*Math.max(1,.91/eye.aspect)
-      eye.position.set((giant?0:-.98)+sin(a)*r+cos(a)*side,1.30+push*.105,-cos(a)*r+sin(a)*side)
-      eye.lookAt((giant?0:-.98)+d*sin(a),giant?3.17:1.39,-d*cos(a))
+      const d=4.3
+      const r=d-(4.38-.36*push)*Math.max(1,.91/eye.aspect)
+      eye.position.set(sin(a)*r+cos(a)*side,1.30+push*.105,-cos(a)*r+sin(a)*side)
+      eye.lookAt(d*sin(a),3.17,-d*cos(a))
     }else if(t>=12.3&&t<14.8){
       const response=step(t,12.3,14.8)
       eye.position.set(.97*(1-response),2.25+response,(2.52+8.8*response)*wide)

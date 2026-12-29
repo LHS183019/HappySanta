@@ -1,10 +1,10 @@
 import {portals,suites,westEdge} from './plant.ts'
 import {within,wings} from './annex.ts'
 type Point = { x: number; z: number }
-type Box = Point & { w: number; d: number; kind: string }
+type Box = Point & { w: number; d: number; kind: string; low?:boolean }
 import {radii,parcelsAt} from './setting.ts'
 type Player = Point & { crouching?:boolean; moving: boolean; running: boolean; hidden: boolean }
-type Girl = Point & { yaw: number; visible: boolean; action: string }
+type Girl = Point & { yaw: number; visible: boolean; action: string; opening?:number; latch?:Box }
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 const copy = (p: Point) => ({ x: p.x, z: p.z })
@@ -37,6 +37,7 @@ export function blocked(a: Point, b: Point, box: Box, margin: number) {
   return Math.max(lo, (z - Math.sign(dz) * d) / dz) <= Math.min(hi, (z + Math.sign(dz) * d) / dz)
 }
 
+export const lowCover=(b:Box)=>!!b.low||b.kind==='desk'||b.kind==='press'||b.kind==='lever'
 export class Floor {
   private walls: Box[] = []
   private open = new Uint8Array(SIZE)
@@ -53,6 +54,9 @@ export class Floor {
     }
   }
 
+  clearSight(a:Point,b:Player){
+    return !this.walls.some(box=>(b.crouching||!lowCover(box))&&blocked(a,b,box,0))
+  }
   clear(a: Point, b: Point, pad = 0) {
     return !this.walls.some(box => blocked(a, b, box, pad))
   }
@@ -162,7 +166,7 @@ export class Hunt {
   private speak(text:string){
     this.thought=text;this.thoughtTime=3
   }
-  private get route(){return this.wide?this.patrol.slice(0,this.stage+1).flat():this.patrol[this.stage]}
+  private get route(){return this.wide?this.patrol.slice(Math.max(0,this.stage-1),this.stage+1).flat():this.patrol[this.stage]}
   get beats(){
     if(this.count<=0)return 0
     return this.count>3.2?1:this.count>2.4?2:3
@@ -234,10 +238,21 @@ export class Hunt {
   doorNoise(p:Box){
     if(p.kind==='opened')this.awake=true
     this.crossing=[]
-    this.floor.rebuild(this.boxes,this.stage)
+    // Door collision is resolved while walking.
     this.previousDoor=undefined
     this.waypoint=undefined
     if(this.girls[0].action==='walk'&&dist(this.girls[0],p)<17)this.target=p.kind==='door'?copy(this.girls[0]):p.d>p.w?{x:p.x-2.1,z:p.z}:{x:p.x,z:p.z+Math.sign(p.z)*2.1}
+  }
+  openDoor?:(door:Box)=>boolean
+  private canSee(a:Point,p:Player){
+    return this.floor.clearSight(a,p)&&!this.boxes.some(b=>b.kind==='door'&&blocked(a,p,b,0))
+  }
+  private atDoor(g:Girl,to:Point){
+    if(g.latch)return true
+    const b=this.boxes.find(b=>b.kind==='door'&&dist(b,g)<1.6&&blocked(g,to,b,.31))
+    if(!b)return false
+    g.latch=b;g.opening=.001;face(g,b)
+    return true
   }
   private walk(to: Point, speed: number, dt: number) {
     const g = this.girls[0]
@@ -248,6 +263,7 @@ export class Hunt {
     }
     const n = this.waypoint, gap = dist(g, n)
     if (gap <= .001) return false
+    if(this.atDoor(g,n))return true
     face(g, n)
     const step = Math.min(1, dt * speed / gap)
     g.x += (n.x - g.x) * step
@@ -260,8 +276,8 @@ export class Hunt {
     const alert = g.action === 'warn' || g.action === 'chase'
     const front = (p.x - g.x) * Math.sin(g.yaw) + (p.z - g.z) * Math.cos(g.yaw)
     const sees = !p.hidden && this.quiet <= 0 && d <= (this.wide ? alert?radii.track:radii.sight*(p.crouching?.7:1) : 16) &&
-      (alert || d < 1.6 || front >= .707 * d) && this.floor.clear(g, p)
-    if (p.hidden && !this.hidden && alert && this.saw && this.floor.clear(g, p)) {
+      (alert || d < 1.6 || front >= .707 * d) && this.canSee(g,p)
+    if (p.hidden && !this.hidden && alert && this.saw && this.canSee(g,p)) {
       this.caughtHiding = 1.5
     }
     this.saw = sees
@@ -293,7 +309,7 @@ export class Hunt {
     if (g.action === 'chase') {
       this.warning = sees ? '快跑！切断视线再进柜' : '她追丢了 · 藏好'
       const moving = this.walk(this.target, chaseSpeed, dt)
-      if (!p.hidden && sees && dist(g, p) <= (this.wide?radii.grab:.85) && this.floor.clear(g, p)) {
+      if (!p.hidden && sees && dist(g, p) <= (this.wide?radii.grab:.85) && this.canSee(g,p)) {
         return 'Jane追上了你。直跑甩不掉她，绕过障碍再藏起来。'
       }
       if (!sees && (!moving || dist(g, this.target) < .55)) {
@@ -330,7 +346,7 @@ export class Hunt {
         return ''
       }
       const options=route.filter((v,i)=>i!==this.patrolIndex&&dist(g,v)>3)
-      const doors=this.boxes.filter(b=>b.kind==='opened'&&b!==this.previousDoor&&dist(g,b)<30&&dist(g,b)>3)
+      const doors=this.boxes.filter(b=>(b.kind==='opened'||b.kind==='door')&&(!this.wide||b.x<20+40*this.stage&&(this.stage<2||b.x>=20))&&b!==this.previousDoor&&dist(g,b)<30&&dist(g,b)>3)
       if(doors.length&&Math.random()<.47){
         const door=doors[Math.floor(Math.random()*doors.length)]
         this.target={x:door.x,z:door.z+Math.sign(door.z)*2}
@@ -366,7 +382,7 @@ export class Hunt {
   }
 
   private onStripe(p: Player) {
-    if(this.wide)return !p.hidden&&dist(this.girls[1],p)<=radii.stripe
+    if(this.wide)return !p.hidden&&dist(this.girls[1],p)<=radii.stripe&&this.canSee(this.girls[1],p)
     return !p.hidden && p.x >= 12 && Math.abs(p.z) <= 2.3 && this.floor.clear(this.girls[1], p)
   }
 
@@ -469,20 +485,21 @@ export class Hunt {
     }
     if(this.round-dt<120)this.speak('轮到你喽')
     g.action='idle'
-    if(p.hidden||dist(g,p)>radii.stalk||(looking(g)&&this.floor.clear(g,p)))return ''
+    if(p.hidden||dist(g,p)>radii.stalk||(looking(g)&&this.canSee(g,p)))return ''
     this.pursuitStep-=dt
     if(!this.nextStep||this.pursuitStep<=0||dist(g,this.nextStep)<.04){
       this.nextStep=this.floor.next(g,p);this.pursuitStep=.24
     }
     const n=this.nextStep,k=Math.min(1,dt*1.75/Math.max(.001,dist(g,n)))
+    if(this.atDoor(g,n))return ''
     if(this.floor.clear(g,n,.28)){
       g.x+=(n.x-g.x)*k;g.z+=(n.z-g.z)*k;g.action='walk'
     }
-    return dist(g,p)<radii.touch&&this.floor.clear(g,p)?'轮到青蒸了。让她留在视野里，她就走不动。':''
+    return dist(g,p)<radii.touch&&this.canSee(g,p)?'轮到青蒸了。让她留在视野里，她就走不动。':''
   }
   private gifts(dt:number,p:Player){
     const g=this.girls[2]
-    const clear=(a:Point)=>!this.boxes.some(b=>b.kind!=='parcel'&&b.kind!=='opened'&&b.kind!=='gate'&&blocked(a,p,b,0))
+    const clear=(a:Point)=>!this.boxes.some(b=>(p.crouching||!lowCover(b))&&b.kind!=='parcel'&&b.kind!=='opened'&&b.kind!=='gate'&&blocked(a,p,b,0))
     this.shuffle-=dt
     if(!g.visible){
       if(this.shuffle<=0){
@@ -502,11 +519,20 @@ export class Hunt {
     this.smoke-=dt
     if(this.smoke<=0){this.cancelSmoke();this.chimneyWait=3;return ''}
     this.giftTime=Math.min(6-this.smoke,this.smoke*1.4)
-    face(g,p)
+    if(!g.latch&&!p.hidden)this.atDoor(g,p)
+    face(g,g.latch??p)
     g.action=this.giftTime>=1.85?'block':'ash'
     return g.action==='block'&&!p.hidden&&dist(g,p)<=radii.trap&&clear(g)?'那只礼盒在哼歌。盒盖打开前，离它远一点。':''
   }
   update(dt: number, p: Player, stage: number, mask: number,looking:(g:Point)=>boolean=()=>false): string {
+    for(const g of this.girls){
+      const b=g.latch
+      if(!b)continue
+      g.opening=(g.opening||0)+dt
+      face(g,b)
+      if(g.opening>=.28&&b.kind==='door')this.openDoor?.(b)
+      if(g.opening>=.86&&b.kind==='opened'||g.opening>1.7){g.latch=undefined;g.opening=0}
+    }
     if((this.thoughtTime-=dt)<=0)this.thought=''
     if(p.hidden){
       if(this.count>0)this.wait=10+Math.random()*35
@@ -531,7 +557,7 @@ export class Hunt {
       }
       this.crossing=[]
       this.stage = stage
-      this.floor.rebuild(this.boxes, stage)
+      this.floor.rebuild(this.boxes.filter(b=>b.kind!=='door'&&b.kind!=='opened'), stage)
       if (!hunter.visible) Object.assign(hunter, point(this.floor.nearest(hunter)))
       Object.assign(inspector, point(this.floor.nearest(inspector)))
       this.resetThreats()
@@ -567,7 +593,7 @@ export class Hunt {
     this.chimneyWait -= dt
     this.quiet -= dt
     if(this.wide){
-      if(!this.met&&!p.hidden&&dist(hunter,p)<=20&&this.floor.clear(hunter,p)&&looking(hunter)){
+      if(!this.met&&!p.hidden&&dist(hunter,p)<=20&&this.canSee(hunter,p)&&looking(hunter)){
         this.met=true;this.speak('老天爷，那是什么东西...')
       }
       if(inspector.visible&&this.entered===1){

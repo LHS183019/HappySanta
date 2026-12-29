@@ -19,6 +19,17 @@ writeFileSync('dist/reach-fixture.mjs',code.replace('tick(s, inputs);',`
 `)+`
 process.on('message',op=>{
   const p=s.players[1]
+  if(op==='distance'||op==='near'||op==='behind'){
+    Object.assign(p,{x:0,z:10})
+    const g=s.players[0]
+    Object.assign(g,op==='distance'?{x:40,z:0}:op==='near'?{x:-2.55,z:6.85}:{x:1,z:10.5})
+    return
+  }
+  if(op==='search'){
+    const g=s.players[0],b=lockers[p.locker]
+    Object.assign(g,{x:b.x,z:b.z-1.5})
+    return
+  }
   if(op==='supplies'){
     Object.assign(p,{x:0,z:10})
     for(const [i,kind] of [0,2,6,5,7].entries())s.loot.push({x:(i-2)*.72,z:8.55-.12*Math.abs(i-2),kind,taken:false})
@@ -57,6 +68,16 @@ try{
   const guest=await browser.newPage({viewport:{width:960,height:540}})
   guest.on('pageerror',e=>errors.push(e.message))
   await guest.addInitScript(()=>{
+    const proto=AudioBufferSourceNode.prototype,start=proto.start,stop=proto.stop
+    window.chaseStarts=window.chaseStops=0
+    proto.start=function(...args){
+      if(this.loop&&this.buffer.duration<12)window.chaseStarts++
+      return start.apply(this,args)
+    }
+    proto.stop=function(...args){
+      if(this.loop&&this.buffer.duration<12)window.chaseStops++
+      return stop.apply(this,args)
+    }
     const Stream=window.EventSource
     window.EventSource=class extends Stream{
       constructor(...args){
@@ -77,6 +98,20 @@ try{
   await guest.click('[data-op="lock"]')
   await guest.waitForSelector('.latency',{timeout:30000})
   await page.waitForSelector('.latency',{timeout:30000})
+  await guest.waitForFunction(()=>window.chaseStarts===1)
+  child.send('behind')
+  await guest.waitForTimeout(2200)
+  assert.equal(await guest.evaluate(()=>window.chaseStops),0)
+  child.send('distance')
+  await guest.waitForTimeout(1050)
+  assert.equal(await guest.evaluate(()=>window.chaseStops),0)
+  await guest.waitForFunction(()=>window.chaseStops===1)
+  child.send('behind')
+  await guest.waitForTimeout(500)
+  assert.equal(await guest.evaluate(()=>window.chaseStarts),1)
+  child.send('near')
+  await guest.waitForFunction(()=>window.chaseStarts===2)
+  console.log('Near + facing acquisition, close retention, delayed release and reacquisition OK')
   await page.keyboard.press('q')
   await guest.waitForFunction(()=>window.team[0].active>0)
   await page.keyboard.down('w')
@@ -100,8 +135,12 @@ try{
   await guest.waitForFunction(()=>window.team[1].exitCD===0)
   assert.equal(await guest.locator('#slats').isVisible(),true)
   await guest.screenshot({path:'dist/locker.png'})
-  await guest.keyboard.press('e')
+  child.send('search')
+  await guest.waitForFunction(()=>window.team[0].hint.includes('搜柜'))
+  await page.keyboard.press('e')
   await guest.waitForSelector('#slats',{state:'hidden'})
+  assert.ok(await guest.evaluate(()=>window.team[1].locker>=0))
+  await guest.waitForFunction(()=>window.team[1].locker<0)
   child.send('supplies')
   await guest.waitForFunction(()=>window.team[1].hint.includes('拾取'))
   await guest.waitForTimeout(450)
@@ -110,11 +149,12 @@ try{
   await guest.waitForSelector('[aria-label="饮料 ×1"]')
   child.send('work')
   await guest.waitForFunction(()=>window.team[1].hint.includes('装饰'))
-  await guest.keyboard.down('e')
+  await guest.keyboard.press('e')
   await guest.waitForSelector('.check')
   await guest.waitForSelector('#prompt i em')
   await guest.screenshot({path:'dist/qte.png'})
   assert.doesNotMatch(await guest.locator('#match').innerText(),/\d+%/)
-  await guest.keyboard.up('e')
+  assert.equal(await guest.locator('.check b').count(),2)
+  assert.equal(await guest.locator('.check strong').count(),1)
   assert.deepEqual(errors,[])
 }finally{await browser.close();child.kill()}

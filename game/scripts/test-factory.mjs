@@ -1,5 +1,5 @@
 // Current factory regression checks. Run with node --experimental-strip-types.
-import {Hunt} from '../src/hunt.ts'
+import {Hunt,Floor} from '../src/hunt.ts'
 import {boxes} from '../src/factory.ts'
 import {parcelsAt} from '../src/setting.ts'
 import assert from 'node:assert/strict'
@@ -33,3 +33,33 @@ assert.equal(new Set(h.occupied).size,6)
 assert.ok(h.occupied.every(a=>parcelsAt.includes(a)))
 for(let i=0;i<400;i++)assert.equal(h.gifts(dt,{...near,hidden:true}),'')
 console.log('replacement without duplicates, hidden during gift attack OK')
+
+const table={x:0,z:0,w:2,d:1,kind:'desk'}
+const floor=new Floor()
+floor.rebuild([table],0)
+assert.equal(floor.clearSight({x:0,z:2},{x:0,z:-2,crouching:false}),true)
+assert.equal(floor.clearSight({x:0,z:2},{x:0,z:-2,crouching:true}),false)
+assert.equal(floor.clear({x:0,z:2},{x:0,z:-2}),false)
+const testDoor={x:0,z:0,w:2,d:.2,kind:'door'}
+const patrol=new Hunt([...boxes,testDoor])
+const wait={...player,x:0,z:-3,hidden:true}
+patrol.update(dt,wait,1,0)
+assert.deepEqual(patrol.route,patrol.patrol.slice(0,2).flat())
+patrol.update(dt,wait,2,0)
+assert.deepEqual(patrol.route,patrol.patrol.slice(1,3).flat())
+let opened=0
+patrol.openDoor=b=>{b.kind='opened';opened++;return true}
+for(const girl of patrol.girls){
+  testDoor.kind='door'
+  Object.assign(girl,{x:0,z:1})
+  assert.ok(patrol.atDoor(girl,wait))
+  for(let i=0;i<15;i++)patrol.update(dt,wait,2,0)
+  assert.equal(testDoor.kind,'door')
+  for(let i=0;i<5;i++)patrol.update(dt,wait,2,0)
+  assert.equal(testDoor.kind,'opened')
+  assert.ok(girl.latch)
+  for(let i=0;i<35;i++)patrol.update(dt,wait,2,0)
+  assert.ok(!girl.latch)
+}
+assert.equal(opened,3)
+console.log('Standing and crouched sight, patrol zones and door stop/open/resume OK')

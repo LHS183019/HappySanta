@@ -10,8 +10,10 @@ import {tape} from './tape'
 import {danger} from './lan-powers'
 import {friend} from './films'
 import {starLamp,letter} from './parcels'
-import {clear,free,lockerFront,boxes,cableZ,ventZ,docks,shrines,tree,lever,sled,cutters,lockers,gap} from './lan-map'
-import {searchDuration,labels,member,type Player,type State} from './lan-rules'
+import {shutters} from './shutters'
+import {wearyPaint} from './printworks'
+import {thresholds,free,lockerFront,boxes,cableZ,ventZ,docks,shrines,tree,lever,sleds,cutters,lockers,gap} from './lan-map'
+import {strikeStart,strikeEnd,searchDuration,labels,member,type Player,type State} from './lan-rules'
 
 const cube=new T.BoxGeometry(),round=new T.SphereGeometry(.5,12,10)
 const mats=new Map<number,T.Material>()
@@ -22,25 +24,6 @@ function piece(root:T.Object3D,c:number,x:number,y:number,z:number,w:number,h:nu
   return m
 }
 const gold=-0xffcc76,mint=-0x91e6cb,iron=0x25363b,red=0xac3228
-const signs=new Map<string,T.SpriteMaterial>()
-function badge(parent:T.Object3D,name:string,x:number,y:number,z:number,cache=true){
-  let material=cache?signs.get(name):undefined
-  if(!material){
-    const canvas=document.createElement('canvas')
-    canvas.width=320;canvas.height=76
-    const c=canvas.getContext('2d')!
-    c.fillStyle='#112725ea';c.fillRect(0,0,320,68)
-    c.fillStyle='#edb45f';c.fillRect(0,64,320,4)
-    c.font='bold 36px serif';c.fillStyle='#ffeac2';c.textAlign='center'
-    c.fillText(name,160,47,296)
-    const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
-    material=new T.SpriteMaterial({map,depthWrite:false})
-    if(cache)signs.set(name,material)
-  }
-  const m=new T.Sprite(material)
-  m.scale.set(1.55,.37,1);m.position.set(x,y,z);parent.add(m)
-  return m
-}
 const hoop=new T.TorusGeometry(.51,.013,5,36)
 function surprise(parent:T.Object3D){
   const box=new T.Group(),lid=new T.Group()
@@ -95,14 +78,14 @@ function rituals(parent:T.Group){
       update(i===g.warp?1-g.warpLeft/2:0,t)
     })
     for(const m of tubes)m.visible=false
-    if(g.hero!==4||!g.active)return
+    if(g.hero!==4||!g.active||self===g)return
     const path=[...s.neck,g]
     for(let i=0;i<path.length-1;i++){
       if(!tubes[i])tubes.push(piece(parent,0xdb9975,0,0,0,1,1,1,tube))
       const m=tubes[i],a=path[i],b=path[i+1]
       const A=neckStart.set(a.x,i?1.29:g.homeDuck?.95:1.5,a.z)
       const B=neckEnd.set(b.x,b===g?(g.crouch?.89:1.65):1.29,b.z)
-      const direction=dir.subVectors(B,A),length=direction.length()-(self===g&&b===g?.4:0)
+      const direction=dir.subVectors(B,A),length=direction.length()
       if(length<.01)continue
       m.visible=true;m.scale.y=length+.025
       m.position.copy(A).addScaledVector(direction.normalize(),length/2)
@@ -189,13 +172,18 @@ function aura(root:T.Group){
 }
 const smooth=T.MathUtils.smoothstep
 function swingPose(p:Player){
-  const f=p.searchTime?(p.found?(searchDuration-p.searchTime-1.56)/1.12:0):p.recover?1-p.recover/(p.hit?3:2):0
-  const lift=smooth(f,0,.17)*(1-smooth(f,.23,.33))
-  const drive=T.MathUtils.clamp((f-.225)/.115,0,1)
-  const back=T.MathUtils.clamp((f-.46)/.54,0,1)
-  const swing=drive**3*(1-back**2.6)
-  const wipe=p.hit&&!p.searchTime?Math.sin(Math.PI*smooth(f,.45,1)):0
-  return {swing,wipe,lift}
+  if(p.channel==='破坏房门'){
+    const k=blow(p.progress)
+    return {swing:k.impact,wipe:0,lift:k.lift,phase:p.progress}
+  }
+  const t=p.searchTime?(p.found?(searchDuration-p.searchTime-1.56)*1.84:0):p.recover?(p.hit?3:2)-p.recover:0
+  const lift=smooth(t,0,.32)*(1-smooth(t,strikeStart,.68))
+  const drive=T.MathUtils.clamp((t-strikeStart)/.235,0,1)
+  const hit=p.hit&&!p.searchTime&&p.recover>0
+  const back=smooth(t,strikeEnd,hit?1.45:2)
+  const swing=drive**2.7*(1-back**1.8)
+  const wipe=hit?smooth(t,1.07,1.62)*(1-smooth(t,2.43,3)):0
+  return {swing,wipe,lift,phase:t}
 }
 function blow(f:number){
   const heavy=f>.56
@@ -242,9 +230,12 @@ function equip(hand:T.Object3D,id:number){
       piece(pivot,j>15?0xb9452c:j%4?0x492017:0xb47a44,0,-.034,0,d,.076,d,cylinder)
       links.push(pivot);last=pivot
     }
-    return {prop,flex:(t:number,swing:number)=>links.forEach((link,j)=>{
-      link.rotation.x=-.194*(1-.80*swing)+.064*Math.sin(t*3-.45*j)+swing*.155*Math.sin(t*8-.5*j)
-      link.rotation.z=-.065+.052*Math.cos(t*2-.24*j)
+    return {prop,flex:(t:number,swing:number,phase:number)=>links.forEach((link,j)=>{
+      // A bend runs down the tapered lash, followed by a smaller rebound.
+      const travel=phase-.36-.39*(j/17)**.83
+      const kick=Math.exp(-110*travel*travel)-.74*Math.exp(-84*(travel-.18)**2)
+      link.rotation.x=-.194*(1-.88*swing)+.048*Math.sin(t*3-.45*j)+.46*kick
+      link.rotation.z=-.065+.052*Math.cos(t*2-.24*j)-.24*kick
     })}
   }else{
     band(-.174,.046,.51,0x6b3020)
@@ -267,7 +258,7 @@ function viewpoint(id:number,side:number){
     [0x131827,0x6fdac8],[0xefe9d9,0x1a2334],[0xffe6bb,0x8c4925]][id-3]
   const sleeve=new T.Group();hand.add(sleeve)
   sleeve.rotation.set(-.89,0,side*.24)
-  piece(sleeve,color,0,-.201,0,1,1,1,new T.CylinderGeometry(.044,.079,.32,12))
+  piece(sleeve,color,0,-.321,0,1,1,1,new T.CylinderGeometry(.044,.101,.56,12))
   piece(sleeve,trim,0,-.064,0,.103,.061,.103,new T.CylinderGeometry(.5,.5,1,12))
   piece(sleeve,id===6?0x16252f:0xd5ac65,0,-.093,0,.11,.009,.11,new T.CylinderGeometry(.5,.5,1,12))
   return {hand,weapon,sleeve,pose}
@@ -345,10 +336,10 @@ function actor(id:number){
     const weapon=equip(a.root.getObjectByName('grip')!,id)
     const headPoint=new T.Vector3()
     animate=(t,walk,p)=>{
-      const {swing,wipe,lift}=swingPose(p)
+      const {swing,wipe,lift,phase}=swingPose(p)
       const smash=blow(p.progress)
-      weapon.flex?.(t,swing)
-      const packing=p.action==='装入麻袋'||!!p.channel||!!p.warpLeft
+      weapon.flex?.(t,swing,phase)
+      const packing=p.action==='装入麻袋'||!!p.channel&&p.channel!=='破坏房门'||!!p.warpLeft
       const reach=p.channel==='破坏设备'?1+smash.lift-.47*smash.impact:packing?.9+.23*Math.sin(t*7):p.searchTime?smooth(p.progress,.1,.26)*(1-smooth(p.progress,.87,1)):0
       a.root.position.y=-.35*duck
       if(id===5&&p.target===-2&&p.flourish)a.root.position.y+=.16*Math.sin(Math.PI*p.flourish/.65)
@@ -361,11 +352,14 @@ function actor(id:number){
         shoulder.rotation.set(-reach*(packing?.68:1.39)+.72*s*walk-(s<0?1.42*swing+wipe:.67*wipe),0,s*(.12+.26*wipe+.22*swing))
         if(s<0){
           shoulder.rotation.x-=1.86*lift
+          if(id===6){shoulder.rotation.z+=.51*swing;wrist.rotation.x=-1.48*swing}
+          if(id===7)shoulder.rotation.y=.92*swing-.45*lift
           if(p.searchTime)shoulder.rotation.x+=reach*1.1
         }
+        if(s>0)shoulder.rotation.x+=.82*swing-.27*lift-.65*wipe
         weapon.prop.visible=p.pack<0||p.progress<.24||p.progress>.89
         if(id===3&&p.active)shoulder.rotation.x-=.52+.1*Math.cos(t*11)
-        elbow.rotation.x=-.34-.89*wipe-(p.run?.53:0)-reach*.41
+        elbow.rotation.x=-.34+(id===6&&s<0?.34*swing:0)-.89*wipe-(p.run?.53:0)-reach*.41
         if(id===5&&p.target===-2&&p.flourish)shoulder.rotation.z+=s*1.36*Math.sin(Math.PI*p.flourish/.7)
         wrist.rotation.z=s<0?-.49*wipe+.17*swing:0
       }
@@ -395,17 +389,47 @@ function actor(id:number){
     carrier.visible=p.ride>0
     shadow.visible=!carrier.visible&&invisibility(p)<.24
     const down=p.life==='down'
-    duck+=((p.pack>=0||p.hero===5&&p.channel?smooth(p.progress,.05,.3)*(1-smooth(p.progress,.75,1)):(id===4&&p.active?p.homeDuck:p.crouch)||p.ride?1:0)-duck)*.24
+    duck+=((p.pack>=0||p.hero===5&&p.channel&&p.channel!=='破坏房门'?smooth(p.progress,.05,.3)*(1-smooth(p.progress,.75,1)):(id===4&&p.active?p.homeDuck:p.crouch)||p.ride?1:0)-duck)*.24
     figure.rotation.x=down?-1.5*(1-smooth(p.wrap,.38,.68)):0;figure.position.y=down?.32*(1-smooth(p.wrap,.38,.68)):p.ride?.3:0
     animate(t,p.moving&&!(id===4&&p.active)?Math.sin(t*(p.run?13:8))*(p.run?.83:p.crouch?.28:.46):0,p)
   }}
 }
+function roomDoors(scene:T.Scene){
+  const panels=shutters(scene,thresholds.map(b=>({...b})),false)
+  const scars=panels.frames.map(({leaves})=>leaves.map((panel,j)=>{
+    const cuts=new T.Group();panel.add(cuts)
+    for(const s of [-1,1])for(let k=0;k<4;k++){
+      const x=(j?1:-1)*(.32+k*.086)
+      piece(cuts,0x301d18,x,1.31+.105*k,.293*s,.035,.38,.012).rotation.z=-.68+k*.14
+      piece(cuts,0xbf9462,x+.027,1.33+.105*k,.293*s,.012,.32,.013).rotation.z=-.68+k*.14
+    }
+    return cuts
+  }))
+  return (s:State,p:T.Vector3,dt:number)=>{
+    panels.frames.forEach((f,i)=>{
+      f.b.kind=s.doors[i]===0?'opened':'door'
+      if(f.root.userData.last===undefined)f.amount=Number(s.doors[i]===0)
+      f.root.userData.last=s.doors[i]
+    })
+    panels.step(dt,p,false)
+    panels.frames.forEach((f,i)=>{
+      const state=s.doors[i]??-1
+      if(state<0||!f.root.visible){f.root.visible=false;return}
+      f.leaves.forEach((leaf,j)=>{
+        leaf.visible=state<4
+        scars[i][j].visible=state>=2+j
+        leaf.rotation.z=state===3?(j?-.09:.07):0
+        leaf.position.y=state===3?-.09:0
+      })
+    })
+  }
+}
 function routes(parent:T.Group){
+  const begin=parent.children.length
   // The two apertures have physical lintels and fully enclosed ductwork.
   for(const x of [12,29]){
     piece(parent,iron,x,2.26,ventZ,.33,1.8,2)
     piece(parent,mint,x,1.42,ventZ,.39,.07,1.96)
-    badge(parent,'C  通风管',x+(x===12?-.21:.21),1.77,ventZ)
   }
   piece(parent,0x465558,20.5,0,ventZ,17,.04,2)
   piece(parent,iron,20.5,1.37,ventZ,17,.12,2)
@@ -435,7 +459,6 @@ function routes(parent:T.Group){
     piece(parent,iron,a.x,.027,a.z,1.64,.042,1.61)
     for(let j=-3;j<=3;j++)piece(parent,gold,a.x+j*.21,.052,a.z,.1,.015,1.47)
     piece(parent,red,a.x,2.91,a.z,.86,.4,1.14)
-    badge(parent,'E  悬吊转运',a.x,2.36,a.z)
   }
   for(const b of cutters){
     piece(parent,iron,b.x,.61,b.z,1.5,1.22,1.1)
@@ -446,6 +469,31 @@ function routes(parent:T.Group){
       piece(parent,mint,b.x,1.48,b.z+.57*k,.84,.041,.04)
       piece(parent,0xeedaa6,b.x,1.33,b.z+.63*k,.42,.03,.19)
     }
+  }
+  for(const x of [12,29]){
+    const side=x===12?-1:1
+    for(const k of [-1,1]){
+      piece(parent,0x76422e,x,.7,ventZ+k*.986,.48,1.42,.126)
+      for(let j=0;j<6;j++)piece(parent,0xd3a04d,x+side*.25,.14+j*.22,ventZ+k*.987,.035,.044,.147).rotation.x=.48
+    }
+    for(let j=-4;j<=4;j++)piece(parent,0x152222,x+side*.173,1.75+j*.108,ventZ,.056,.050,1.56)
+  }
+  for(const a of docks)for(const k of [-1,1]){
+    piece(parent,0x7b3028,a.x,.75,a.z+.91*k,.21,1.48,.14)
+    piece(parent,0xc69247,a.x,1.42,a.z+.91*k,.26,.13,.2)
+    for(const y of [.24,.66,1.08])piece(parent,0xdfad58,a.x,y,a.z+.91*k,.23,.15,.152).rotation.x=.34
+    piece(parent,iron,a.x,2.71,a.z+.38*k,.45,.45,.12,round)
+  }
+  // Keep moving benches independent from static painted steel.
+  const fixed=parent.children.slice(begin).filter((o):o is T.Mesh=>o instanceof T.Mesh&&o.geometry===cube)
+  const paint=wearyPaint()
+  for(const mat of new Set(fixed.map(o=>o.material as T.Material))){
+    const group=fixed.filter(o=>o.material===mat)
+    const surface=mat.clone()
+    if(surface instanceof T.MeshLambertMaterial)surface.map=paint
+    const batch=new T.InstancedMesh(cube,surface,group.length)
+    group.forEach((part,i)=>{part.updateMatrix();batch.setMatrixAt(i,part.matrix);parent.remove(part)})
+    parent.add(batch)
   }
   const box=piece(parent,0x3b817c,lever.x,2.24,lever.z,.84,.32,.54)
   const bands=Array.from({length:40},(_,i)=>{
@@ -517,6 +565,7 @@ export function stage(canvas:HTMLCanvasElement){
     try{localStorage.setItem('santa-pixels',pixels?'on':'off')}catch{}
   }
   const feed=tape(renderer,grade)
+  const animateRooms=roomDoors(scene)
   const updateSet=routes(set),ritual=rituals(set),cloak=shimmer(filtered)
   scene.add(new T.HemisphereLight(0xffe5ce,0x61758b,.95))
   const fill=new T.PointLight(0xffddae,4,8)
@@ -552,7 +601,7 @@ export function stage(canvas:HTMLCanvasElement){
   let joined=0
   function gesture(p:Player,t:number,dt:number){
     const pack=p.pack>=0,pray=p.action==='祈祷'||p.action==='赎罪',breaking=p.channel==='破坏设备'
-    const present=p.hero===5&&!!p.channel,search=!!p.searchTime,f=p.progress
+    const present=p.hero===5&&!!p.channel&&p.channel!=='破坏房门',search=!!p.searchTime,f=p.progress
     const sec=searchDuration-p.searchTime
     const placing=p.channel==='放置礼盒'
     const carry=placing?smooth(f,.1,.28)*(1-smooth(f,.5,.62)):smooth(f,.5,.62)*(1-smooth(f,.81,1))
@@ -577,7 +626,7 @@ export function stage(canvas:HTMLCanvasElement){
     sack.visible=covering>0
     sack.position.set(.13-.12*reach,-.06-.27*(1-covering),-.47-.14*reach)
     sack.rotation.set(-.8-.48*reach,0,-.2)
-    const {swing,wipe,lift}=swingPose(p),smash=blow(f)
+    const {swing,wipe,lift,phase}=swingPose(p),smash=blow(f)
     if(search){
       camera.worldToLocal(aim.copy(handlePoint))
       aim.multiplyScalar(.52/Math.max(.35,aim.length()))
@@ -594,14 +643,36 @@ export function stage(canvas:HTMLCanvasElement){
       hand.rotation.set(-.83+.38*extend+.13*Math.sin(beat)*extend,side*(.69+.54*extend),side*(.43-.33*extend),'ZXY')
       if(weapon){
         weapon.prop.visible=grip
-        weapon.flex?.(t,swing)
+        weapon.flex?.(t,swing,phase)
         const lower=search?.114*(1-smooth(sec,1.29,1.56)+smooth(sec,2.1,2.35))*(1-smooth(sec,2.6,2.85)):present||breaking?.049:0
         hand.position.set(.189-.27*swing-.053*wipe+.045*lift,
           -.157+bob+.16*lift-.065*swing+.05*wipe-lower-.33*stow,-.435-.135*swing+.03*lift)
         hand.rotation.set(-(p.hero===6?.79:p.hero===7?.11:.43)+.74*lift-1.32*swing-.24*wipe,.26,
           (p.hero===7?-.2:.21)+.71*swing+.75*wipe-.47*lift,'ZXY')
+        if(p.hero===6&&p.channel!=='破坏房门'){
+          hand.position.x+=.185*swing;hand.position.y+=.145*swing
+          hand.position.z-=.21*swing-.09*lift
+          hand.rotation.x+=.54*swing-.56*lift
+          hand.rotation.z-=.58*swing
+        }
+        if(p.hero===7){
+          hand.position.x+=.146*lift+.081*swing
+          hand.rotation.y+=.52*lift-.72*swing;hand.rotation.z-=.6*lift
+        }
+        hand.position.y+=.112*wipe;hand.rotation.z+=.65*wipe
       }else if(p.ghost){
-        hand.position.x+=.048*swing-.038*lift;hand.position.y+=.04*swing-.02*lift
+        const recoil=smooth(swing,0,1)
+        hand.position.x+=-.095*recoil+.018*lift+.153*wipe
+        hand.position.y+=-.066*recoil+.05*lift+.158*wipe
+        hand.position.z+=.116*recoil-.03*lift-.027*wipe
+        hand.rotation.y+=.83*wipe
+        hand.rotation.z+=.72*wipe
+        curl+=.42*wipe
+      }
+      if(!i&&wipe){
+        const rub=smooth(phase,1.62,2.42)
+        hand.position.x-=.136*rub*wipe
+        hand.position.y+=.06*rub*wipe
       }
       if(!i&&search){
         const k=smooth(sec,.4,.7)*(1-smooth(sec,2.72,2.85))
@@ -694,18 +765,9 @@ export function stage(canvas:HTMLCanvasElement){
   }
   const actorCounts=new Uint8Array(9)
   let wasMenu=true,primed=false
-  // Draw legible nameplates after the tape, with a wall check before projection.
-  const names=new T.Scene(),friendly=new Map<number,T.Sprite>()
   function draw(s:State,me:Player|undefined,id:number,yaw:number,pitch:number,t:number,dt:number){
     const menu=!me||['lobby','select'].includes(s.phase)
     for(const list of people.values())for(const a of list)if(a)a.root.visible=false
-    for(const [id,sprite] of friendly){
-      if(!s.players.some(p=>p.id===id)){
-        sprite.removeFromParent();friendly.delete(id)
-        sprite.material.map?.dispose();sprite.material.dispose()
-      }
-      sprite.visible=false
-    }
     let fade=0
     set.visible=!menu
     hands.visible=false
@@ -742,18 +804,9 @@ export function stage(canvas:HTMLCanvasElement){
         g.rotation.y=revealed?ghost.yaw:Math.PI-(anchor?p.homeYaw:p===me?yaw:p.yaw)
         if(g.visible&&!anchor&&gap(self,p)>48)g.visible=false
         if(g.visible)a.update(t,p)
-        if(p!==self){
-          if(!me.ghost&&!p.ghost&&g.visible&&self.locker<0&&gap(self,p)<18&&clear(self,p)){
-            if(!friendly.has(p.id))friendly.set(p.id,badge(names,p.name,0,0,0,false))
-            const tag=friendly.get(p.id)!
-            const scale=Math.max(.74,gap(self,p)*.19)
-            tag.scale.set(1.36*scale,.33*scale,1)
-            tag.visible=true;tag.position.set(g.position.x,p.life!=='free'?1.28:p.crouch?1.39:1.98,g.position.z)
-          }
-          continue
-        }
+        if(p!==self)continue
         const x=g.position.x,z=g.position.z
-        const action=p.pack>=0||p.channel&&p.hero===5
+        const action=p.pack>=0||p.channel&&p.hero===5&&p.channel!=='破坏房门'
         const kneel=action?smooth(p.progress,.075,.31)*(1-smooth(p.progress,.78,1)):0
         const h=p.life==='bag'||p.life==='down'?.51:p.ride?1.37:p.crouch?.92:p.ghost?1.61:1.32
         const rise=p.hero===5&&p.target===-2&&p.flourish?.86*T.MathUtils.smoothstep(p.flourish,.1,.65):0
@@ -775,6 +828,7 @@ export function stage(canvas:HTMLCanvasElement){
           if(free(x,z2,false,s.launched))camera.position.z=z2
         }
         if(p.life==='aboard'){
+          const sled=sleds[p.seat]
           camera.position.set(sled.x-.46,1.78,sled.z)
           yaw=Math.PI/2;pitch=.11
         }else if(p.wrap)yaw=p.yaw
@@ -805,6 +859,7 @@ export function stage(canvas:HTMLCanvasElement){
       updateSet(s);pickups(s,t)
     }
     wasMenu=menu
+    animateRooms(s,camera.position,dt)
     interiors(dt,t,camera.position,false)
     const working=s.players.some(p=>p.action==='打印礼签')
     world(t,2,(menu||s.tree>=40?2:0)|(working&&t%1<.5?16:0)|(s.launched?32:0))
@@ -826,12 +881,6 @@ export function stage(canvas:HTMLCanvasElement){
     if(wang)cloak(renderer,wang.root,fade,t)
     if(!menu&&filtered)feed(scene,camera,t,dt,danger(me,s.players.find(p=>p.ghost))*.32,0,0,false)
     else renderer.render(scene,camera)
-    if(!menu&&names.children.some(m=>m.visible)){
-      renderer.autoClear=false
-      renderer.clearDepth()
-      renderer.render(names,camera)
-      renderer.autoClear=true
-    }
   }
   return {draw,build,toggle,look:()=>pixels?'像素':'旧电视'}
 }

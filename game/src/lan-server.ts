@@ -49,9 +49,9 @@ function snapshot(p:Player){
 function publish(){
   if(!clients.size)return
   // Player fields are scalar. Ground items and route points are replaced on change.
-  const frame={...s,players:s.players.map(p=>({...p})),loot:s.loot.slice(),
-    gifts:s.gifts.slice(),neck:s.neck.slice(),pressAt:s.pressAt.slice(),print:s.print.slice(),cut:s.cut.slice()}
-  const packets=new Map<State|undefined,string>()
+  const frame={...s,doors:s.doors.slice(),players:s.players.map(p=>({...p})),loot:s.loot.slice(),
+    gifts:s.gifts.slice(),neck:s.neck.slice(),cutAt:s.cutAt.slice(),pressAt:s.pressAt.slice(),print:s.print.slice(),cut:s.cut.slice()}
+  let latest:State|undefined,packet=''
   for(const client of clients.values()){
     const {out,p,base}=client
     if(!out||out.writableEnded||out.writableLength>8192)continue
@@ -60,8 +60,11 @@ function publish(){
       client.base=undefined
       continue
     }
-    if(!packets.has(base))packets.set(base,'data: '+JSON.stringify(delta(base,frame))+'\n\n')
-    out.write(packets.get(base)!)
+    if(!packet||base!==latest){
+      packet='data: '+JSON.stringify(delta(base,frame))+'\n\n'
+      latest=base
+    }
+    out.write(packet)
     client.base=frame
   }
 }
@@ -70,7 +73,7 @@ function accept(p:Player,v:Record<string,unknown>){
   const axis=(n:unknown)=>n===-1||n===1?n:0
   const yaw=typeof v.yaw==='number'&&Number.isFinite(v.yaw)?v.yaw%(2*Math.PI):p.yaw
   inputs.set(p.id,{f:axis(v.f),r:axis(v.r),yaw,run:!!v.run,use:!!v.use,
-    hold:!!v.hold,skill:old.skill||!!v.skill,c:old.c||!!v.c,med:old.med||!!v.med,check:old.check||!!v.check,
+    warpKey:v.warpKey===1||v.warpKey===2?v.warpKey:0,hold:!!v.hold,skill:old.skill||!!v.skill,c:old.c||!!v.c,med:old.med||!!v.med,check:old.check||!!v.check,
     drink:old.drink||!!v.drink,tap:old.tap||!!v.tap,swing:old.swing||!!v.swing})
 }
 function command(v:Record<string,unknown>,local:boolean){
@@ -80,7 +83,7 @@ function command(v:Record<string,unknown>,local:boolean){
     if(!host&&v.code!==invite)throw Error('请使用房主分享的邀请链接')
     if(!host&&!s.players.length)throw Error('请等待房主创建房间')
     if(!['lobby','select'].includes(s.phase))throw Error('对局已经开始')
-    if(s.players.length>=4)throw Error('房间已满')
+    if(s.players.length>=5)throw Error('房间已满')
     const name=String(v.name||'').trim().replace(/[\x00-\x1f<>]/g,'').slice(0,12)
     if(!name||s.players.some(p=>p.name===name))throw Error('请输入不重复的名字')
     const token=secret(),p=member(next++,name,!s.players.length)
@@ -95,7 +98,7 @@ function command(v:Record<string,unknown>,local:boolean){
     case 'resume':return {key,id:p.id,urls,adapters}
     case 'leave':leave(key);break
     case 'bot':
-      if(owner&&s.phase==='lobby'&&s.players.length<4){
+      if(owner&&s.phase==='lobby'&&s.players.length<5){
         const id=next++
         s.players.push({...member(id,'练习机 '+id,false),bot:true,ready:true})
       }
@@ -146,9 +149,11 @@ function serve(req:IncomingMessage,res:ServerResponse){
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('X-Frame-Options','DENY')
-  if(!allowed.check(addr,'ipv6')||!/^\[[a-f0-9:]+\]:\d+$/i.test(host)||
-    (req.headers.origin&&req.headers.origin!=='http://'+host)){
-    res.writeHead(403,{'Content-Type':'text/plain; charset=utf-8'}).end('邀请被拒绝。请从同一局域网的 IPv6 /64 直连，检查系统代理，或使用联机加入。');return
+  const refusal=!allowed.check(addr,'ipv6')?'访客 IPv6 与房主不在同一 /64 子网。校园网可能分配不同前缀，请改用同一路由器的局域网。':
+    !/^\[[a-f0-9:]+\]:\d+$/i.test(host)?'邀请地址格式错误，请复制完整链接。':
+    req.headers.origin&&req.headers.origin!=='http://'+host?'浏览器来源与邀请地址不一致，请直接打开原始邀请。':''
+  if(refusal){
+    res.writeHead(403,{'Content-Type':'text/plain; charset=utf-8'}).end('邀请被拒绝。'+refusal);return
   }
   const [path,query]=(req.url||'/').split('?')
   if(req.method==='GET'&&path==='/events'){

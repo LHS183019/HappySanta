@@ -110,5 +110,5 @@ export function shutters(scene:T.Scene,doors:Box[],manor:boolean){
     }
     return cleared
   }
-  return {step,reset,toggle}
+  return {step,reset,toggle,frames}
 }

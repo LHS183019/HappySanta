@@ -463,7 +463,7 @@ function collect(m:Pickup){
     return
   }
   if(!letter){
-    mix.play('light',0,.8,1.28)
+    mix.play('name',0,.8,1.08)
     if(m.kind==='cell'&&hasLamp()&&!pack.state.charge){
       pack.state.cells--;pack.state.charge=100
       if(!lit)toggleLight()
@@ -807,7 +807,6 @@ const held=(k:string)=>Number(keys.has(k))
 function simulate(dt:number){
   clock+=dt
   if(battling){
-    mix.step(clock,p,yaw,hunt)
     const result=arena!.tick(dt,held('KeyD')-held('KeyA')+stickX,held('KeyW')-held('KeyS')+stickY,chargeFinger!==-1||keys.has('KeyR'))
     if(result){if(result==='won')save(0);panel(result)}
     return
@@ -850,6 +849,12 @@ function simulate(dt:number){
   const opened=roomUpdate(dt,clock,p,still,preview)
   if(opened&&!preview)hunt.doorNoise(opened)
   if(preview){toastTime-=dt;mix.step(clock,p,yaw,hunt);return}
+  hunt.openDoor??=b=>{
+    if(!roomUpdate.toggle(b))return false
+    mix.play('door',0,Math.max(0,1-distance(p.x,p.z,b)/16))
+    navStage=-1;routeKey=''
+    return true
+  }
   const dead=hunt.update(dt,p,stage,mask,g=>{
     if(g===hunt.girls[0]){
       const dx=g.x-p.x,dz=g.z-p.z
@@ -858,7 +863,7 @@ function simulate(dt:number){
     const q=new T.Vector3(g.x,1.4,g.z).project(camera)
     return Math.abs(q.x)<=1&&Math.abs(q.y)<=1&&Math.abs(q.z)<=1
   })
-  if(dead){sound.alarm(3);el('slats').hidden=true;dread.die(dead,still);panel('lost',dead);return}
+  if(dead){mix.play(dead.includes('第三拍')||dead.includes('青蒸')?'caughtQing':dead.includes('灰圈')||dead.includes('老周')||dead.includes('礼盒')?'caughtZhou':'caughtJane');sound.alarm(3);el('slats').hidden=true;dread.die(dead,still);panel('lost',dead);return}
   dread.step(dt,clock,p,stage,mask,hunt,yaw,still)
   mix.step(clock,p,yaw,hunt)
   const cue=hunt.warning

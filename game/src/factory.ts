@@ -1,5 +1,5 @@
 import {annex} from './annex.ts'
-export type Box = {x:number,z:number,w:number,d:number,kind:string}
+export type Box = {x:number,z:number,w:number,d:number,kind:string,low?:boolean}
 export const rooms = [0, 40, 80]
 export const doors = [20, 60]
 export const spawns = [{x:-12.5,z:22}, ...doors.map(x=>({x:x+1.4,z:0}))]

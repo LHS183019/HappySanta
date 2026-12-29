@@ -1,9 +1,9 @@
-import {align,step,countdown,powerFields,ghostClock,trail,stopReach,channel,devotion,medical,shrine} from './lan-powers'
+import {align,step,countdown,powerFields,ghostClock,trail,stopReach,channel,devotion,medical,patient,shrine} from './lan-powers'
 export {step}
 export const searchDuration=2.85,searchHit=1.9
 import {blocked} from './hunt'
 import {distance,type Box} from './factory'
-import {lockers,lockerFront,hall,rooms,free,clear,inVent,docks,gap,presses,tree,lever,sled,cutters,
+import {lockers,lockerFront,hall,rooms,free,clear,inVent,docks,gap,presses,tree,lever,sleds,thresholds,syncDoors,cutters,
   supplies,ornamentSites,ticketSites,type Point} from './lan-map'
 
 export const roster=['奶格玛','牛来','奶蛙','Jane','青蒸','老周','老许','老王','老潘']
@@ -14,14 +14,14 @@ export type Loot=Point&{kind:number,q?:number,remaining?:number,taken:boolean}
 export function member(id:number,name:string,ghost:boolean){
   return {...powerFields(),id,name,ghost,hero:-1,locked:false,ready:false,x:0,z:0,yaw:0,hp:2,
     life:'free' as Life,bagged:false,ttl:0,has:0,med:0,drinks:0,tool:0,bot:false,run:false,locker:-1,exitCD:0,found:false,search:-1,searchTime:0,pack:-1,wrap:0,
-    working:false,untilCheck:4,qte:0,zone:.5,stall:0,
+    seat:0,autoUse:false,second:0,perfect:0,passed:false,bonus:false,working:false,untilCheck:4,qte:0,zone:.5,stall:0,
     crouch:false,boost:0,hurt:0,recover:0,hit:false,ride:0,from:0,heal:0,
     action:'',job:-1,progress:0,hint:'',moving:false,kills:0}
 }
 export type Player=ReturnType<typeof member>
 export function initial(){
   return {phase:'lobby' as Phase,owner:0,time:0,players:[] as Player[],loot:[] as Loot[],
-    gifts:[null,null] as (Point|null)[],neck:[] as Point[],pressAt:[] as number[],
+    gifts:[null,null] as (Point|null)[],neck:[] as Point[],pressAt:[] as number[],cutAt:[] as number[],doors:[] as number[],cableCD:0,
     installed:0,tree:0,wire:0,print:[] as number[],cut:[] as number[],launched:false,
     reason:'',win:false}
 }
@@ -30,8 +30,8 @@ export const living=(s:State)=>s.players.filter(p=>!p.ghost&&p.life!=='dead')
 export const done=(jobs:number[])=>jobs.filter(n=>n>=10).length
 export const powered=(s:State)=>s.tree>=40||s.wire>=60
 export const access=(s:State)=>s.launched&&done(s.cut)>=living(s).length&&done(s.print)>=living(s).length
-export type Input={f:number,r:number,yaw:number,run:boolean,use:boolean,tap:boolean,swing:boolean,c:boolean,med:boolean,drink:boolean,skill:boolean,hold:boolean,check:boolean}
-export const idle=(yaw=0):Input=>({f:0,r:0,yaw,run:false,use:false,tap:false,swing:false,c:false,med:false,drink:false,skill:false,hold:false,check:false})
+export type Input={warpKey:number,f:number,r:number,yaw:number,run:boolean,use:boolean,tap:boolean,swing:boolean,c:boolean,med:boolean,drink:boolean,skill:boolean,hold:boolean,check:boolean}
+export const idle=(yaw=0):Input=>({warpKey:0,f:0,r:0,yaw,run:false,use:false,tap:false,swing:false,c:false,med:false,drink:false,skill:false,hold:false,check:false})
 
 const shuffle=<T>(a:T[])=>{
   const copy=a.slice()
@@ -89,6 +89,9 @@ export function prepare(s:State){
     }
     return best
   }
+  s.doors=thresholds.map(()=>-1)
+  for(const i of shuffle(thresholds.map((_,i)=>i)).slice(0,6))s.doors[i]=0
+  syncDoors(s.doors)
   const starts=shuffle(hall)
   const team=living(s)
   for(const p of team){
@@ -110,6 +113,7 @@ export function prepare(s:State){
 }
 function move(s:State,p:Player,u:Input){
   p.moving=p.run=false
+  if(u.f||u.r||p.stuck||p.life!=='free'||p.heal||p.locker>=0||p.ride)p.autoUse=false
   const locked=p.pack>=0||!!p.channel||!!p.searchTime||!!p.wrap
   if(!locked)p.yaw=u.yaw
   p.exitCD=countdown(p.exitCD)
@@ -137,20 +141,33 @@ function move(s:State,p:Player,u:Input){
   const dx=(Math.sin(p.yaw)*u.f+Math.cos(p.yaw)*u.r)*speed*step/norm/3
   const dz=(-Math.cos(p.yaw)*u.f+Math.sin(p.yaw)*u.r)*speed*step/norm/3
   const x=p.x,z=p.z
+  const canMove=(x:number,z:number)=>{
+    if(!free(x,z,p.crouch,s.launched))return false
+    for(const a of s.players){
+      if(a===p||a.locker>=0||a.life==='aboard'||a.life==='dead'||a.ride)continue
+      const ax=a.hero===4&&a.active?a.homeX:a.x,az=a.hero===4&&a.active?a.homeZ:a.z
+      const d=(x-ax)**2+(z-az)**2
+      if(d<.62**2&&d<(p.x-ax)**2+(p.z-az)**2)return false
+    }
+    return true
+  }
   for(let i=0;i<3;i++){
-    if(free(p.x+dx,p.z,p.crouch,s.launched))p.x+=dx
-    if(free(p.x,p.z+dz,p.crouch,s.launched))p.z+=dz
+    if(canMove(p.x+dx,p.z))p.x+=dx
+    if(canMove(p.x,p.z+dz))p.z+=dz
   }
   p.moving=Math.hypot(x-p.x,z-p.z)>.002
 }
+export const strikeStart=.45,strikeEnd=.92
 function strike(s:State,p:Player){
+  const elapsed=2-p.recover
+  if(!p.recover||p.hit||elapsed<strikeStart-1e-8||elapsed>=strikeEnd)return
   const target=living(s).filter(a=>{
     const d=gap(a,p)
     const dot=(a.x-p.x)*Math.sin(p.yaw)-(a.z-p.z)*Math.cos(p.yaw)
-    return a.life==='free'&&a.locker<0&&!a.ride&&!a.grace&&d<=2.2*(p.hero===6?1.3:1)&&(!s.launched||!blocked(p,a,sled,0))&&dot>=d*.48&&clear(p,a)
+    return a.life==='free'&&a.locker<0&&!a.ride&&!a.grace&&d<=2.2*(p.hero===6?1.3:1)&&(!s.launched||!sleds.some(b=>blocked(p,a,b,0)))&&dot>=d*.48&&clear(p,a)
   }).sort((a,b)=>gap(a,p)-gap(b,p))[0]
-  p.hit=!!target;p.recover=target?3:2
   if(!target)return
+  p.hit=true;p.recover+=1
   if(p.hero===4&&p.active){
     p.recover=0;p.hit=false
     target.heal=0;target.stuck=5;stopReach(p);s.neck=[]
@@ -179,15 +196,15 @@ function processJobs(s:State,workers:Station[],jobs:number[],limit:number,verb:s
   // Reserve partial tickets for returning workers before allocating free
   // tickets to newcomers. An interrupted ticket can move between machines.
   const queue=jobs.map((n,i)=>({n,i})).filter(t=>t.n<10).sort((a,b)=>b.n-a.n)
-  const used=new Set<number>()
+  let used=0
   let slots=limit-done(jobs)
   for(const {p,i,previous} of workers.sort((a,b)=>Number(b.previous>=0)-Number(a.previous>=0))){
-    if(used.has(i)){p.hint='机器占用中';continue}
+    if(used&(1<<i)){p.hint='机器占用中';continue}
     if(slots<=0){p.hint=verb==='剪票根'&&done(jobs)<living(s).length?'等待打印礼签':'已全部完成';continue}
-    used.add(i);slots--
+    used|=1<<i;slots--
     const index=queue.findIndex(t=>t.i===previous)
     const j=queue.splice(Math.max(0,index),1)[0].i
-    if(jobs===s.print)s.pressAt[j]=i
+    if(jobs===s.print)s.pressAt[j]=i;else s.cutAt[j]=i
     jobs[j]=Math.min(10,Math.round((jobs[j]+work(p))*1e9)/1e9)
     p.job=jobs[j]===10?-1:j
     mark(p,verb,jobs[j]/10)
@@ -196,7 +213,9 @@ function processJobs(s:State,workers:Station[],jobs:number[],limit:number,verb:s
 function work(p:Player){
   p.working=true
   if(p.stall)return 0
-  if(!p.qte&&(p.untilCheck=countdown(p.untilCheck))===0){p.qte=1.5;p.zone=.15+Math.random()*.515}
+  if(!p.qte&&(p.untilCheck=countdown(p.untilCheck))===0){p.qte=2;p.passed=p.bonus=false
+    p.zone=.1+Math.random()*.19;p.second=.56+Math.random()*.22
+    p.perfect=(Math.random()<.5?p.zone:p.second)+.025+Math.random()*.052}
   const bonus=p.tool?.25:0
   p.tool=countdown(p.tool)
   return step*(1+bonus)*(p.hero===1?1.25:1)
@@ -204,23 +223,58 @@ function work(p:Player){
 function check(s:State,p:Player,u:Input){
   p.stall=countdown(p.stall)
   if(!p.qte)return
-  if(!u.use||u.f||u.r){p.qte=0;p.untilCheck=1;return}
+  if(!p.autoUse||u.med||u.f||u.r||p.stuck||p.life!=='free'){p.qte=0;p.untilCheck=1;return}
   p.qte=countdown(p.qte)
-  if(u.check||!p.qte){
-    const pos=1-p.qte/1.5
-    if(!u.check||pos<p.zone||pos>p.zone+.3){
-      p.stall=.45
-      const lose=(v:number)=>Math.max(0,v-3)
-      if(p.action==='装饰圣诞树')s.tree=lose(s.tree)
-      else if(p.action==='闸门接电')s.wire=lose(s.wire)
-      else if(p.job>=0){
-        const jobs=p.action==='打印礼签'?s.print:s.cut
-        if(jobs[p.job]<10)jobs[p.job]=lose(jobs[p.job])
-      }
-    }
-    p.qte=0;p.untilCheck=4+Math.random()*3
+  const pos=1-p.qte/2,start=p.passed?p.second:p.zone
+  if(!u.check&&pos<=start+.15)return
+  const success=u.check&&pos>=start&&pos<=start+.15
+  if(success&&pos>=p.perfect&&pos<=p.perfect+.046)p.bonus=true
+  if(success&&!p.passed){p.passed=true;return}
+  if(!success)p.stall=.45
+  const delta=success?p.bonus?3:0:-3
+  const change=(v:number,max:number)=>Math.max(0,Math.min(max,v+delta))
+  if(p.action==='装饰圣诞树')s.tree=change(s.tree,40)
+  else if(p.action==='闸门接电')s.wire=change(s.wire,60)
+  else if(p.job>=0){
+    const jobs=p.action==='打印礼签'?s.print:s.cut
+    if(jobs[p.job]<10)jobs[p.job]=change(jobs[p.job],10)
   }
+  p.qte=0;p.untilCheck=4+Math.random()*3
 }
+
+function doorIndex(s:State,p:Player){
+  return thresholds.findIndex((b,i)=>s.doors[i]>=0&&s.doors[i]<4&&gap(p,b)<1.74&&
+    (b.x-p.x)*Math.sin(p.yaw)-(b.z-p.z)*Math.cos(p.yaw)>.25*gap(p,b)&&clear(p,b,b))
+}
+function doorStep(s:State,p:Player,u:Input){
+  const breaking=p.channel==='破坏房门'
+  const i=breaking?p.target:doorIndex(s,p)
+  if(i<0||p.ride||p.locker>=0||p.stuck||p.heal||p.life!=='free'||p.pack>=0||p.recover||p.searchTime||p.warpLeft||p.active&&p.hero===4||p.channel&&!breaking)return false
+  const b=thresholds[i],closed=s.doors[i]>0
+  if(p.ghost){
+    if(!closed&&!breaking)return false
+    p.hint='E 破门'
+    if(!breaking){
+      if(!u.tap)return false
+      p.channel='破坏房门';p.target=i;p.charge=0;align(s,p,b,1.28)
+    }
+    p.charge+=step
+    const f=p.charge/3
+    mark(p,p.channel,Math.min(1,f))
+    s.doors[i]=f>=.9?4:f>=.513?3:f>=.243?2:1
+    if(f>=1-1e-8){p.channel='';p.charge=0;p.target=-1}
+  }else{
+    const g=s.players.find(a=>a.ghost)!
+    if(g.channel==='破坏房门'&&g.target===i){p.hint='正在破门';return true}
+    p.hint=closed?'E 开门':'E 关门'
+    if(!u.tap)return true
+    if(!closed&&s.players.some(a=>a.life!=='dead'&&a.locker<0&&distance(a.x,a.z,b)<.34)){p.hint='门口被挡住了';return true}
+    s.doors[i]=closed?0:1
+  }
+  syncDoors(s.doors,true)
+  return true
+}
+
 export function tick(s:State,inputs:Map<number,Input>){
   if(s.phase==='select'&&s.players.every(p=>p.bot||p.locked)){
     for(const p of s.players)if(p.bot){
@@ -233,6 +287,7 @@ export function tick(s:State,inputs:Map<number,Input>){
   if(s.phase==='count'){s.time+=step;if(s.time>=0)s.phase='play';return}
   if(s.phase!=='play')return
   s.time+=step
+  syncDoors(s.doors);s.cableCD=countdown(s.cableCD)
   const printers:Station[]=[],snips:Station[]=[],decor:Player[]=[],wire:Player[]=[]
   const team=living(s),ghost=s.players.find(p=>p.ghost)!
   const use=(p:Player)=>inputs.get(p.id)??idle(p.yaw)
@@ -243,6 +298,9 @@ export function tick(s:State,inputs:Map<number,Input>){
     }
     const u=use(p),old={x:p.x,z:p.z}
     if(p.ghost)ghostClock(s,p,u)
+    if(u.med&&!p.ghost&&!patient(s,p,u.run))u.med=false
+    if(u.tap&&!u.f&&!u.r&&!p.ghost)p.autoUse=true
+    if(u.med||u.f||u.r)p.autoUse=false
     check(s,p,u)
     move(s,p,u)
     if(p.ghost){
@@ -258,13 +316,14 @@ export function tick(s:State,inputs:Map<number,Input>){
         }else if(!p.reveal)p.still=Math.min(10,p.still+step)
       }
     }else if((p.grace&&!(p.grace=countdown(p.grace)))||(ghost.hero===8&&devotion(p,u)))down(s,p)
-    if(p.life==='bag'&&(p.ttl=countdown(p.ttl))===0)kill(s,p)
+
   }
+  const breaking=doorStep(s,ghost,use(ghost))
   // Resolve survivor door taps first, independent of seat or packet order.
   const cabinet=(p:Player)=>lockers.findIndex((b,i)=>Math.abs(b.x-p.x)<.98&&(p.z-b.z)*lockerFront[i]>.54&&distance(p.x,p.z,b)<1.14&&clear(p,b,b))
   for(const p of team){
     const u=use(p)
-    if(!u.tap||p.life!=='free'||p.stuck||p.heal||p.ride)continue
+    if(!u.tap||doorIndex(s,p)>=0||p.life!=='free'||p.stuck||p.heal||p.ride)continue
     if(p.locker>=0){
       if(!p.exitCD&&ghost.search!==p.locker){p.locker=-1;u.tap=false}
     }else if(!p.grace&&!p.penance){
@@ -274,12 +333,16 @@ export function tick(s:State,inputs:Map<number,Input>){
       }
     }
   }
-  if(!ghost.channel&&ghost.pack<0&&use(ghost).swing&&!ghost.recover&&!ghost.searchTime&&!ghost.warpLeft)strike(s,ghost)
-  const saved=new Set<number>()
+  if(!breaking&&!ghost.channel&&ghost.pack<0&&use(ghost).swing&&!ghost.recover&&!ghost.searchTime&&!ghost.warpLeft){
+    ghost.recover=2;ghost.hit=false
+  }
+  strike(s,ghost)
+  let saved:Set<number>|undefined
   for(const p of [ghost,...team]){
     const u=use(p),prev=p.action,prevProgress=p.progress,job=p.job
+    if(p.ghost&&breaking){if(!p.channel){p.action='';p.progress=0}continue}
     p.action='';p.progress=0;p.job=-1
-    const offer=(label:string)=>{p.hint=label;return u.tap||u.use}
+    const offer=(label:string)=>{p.hint=label;return u.tap}
     if(p.life==='aboard'){
       p.hint='已登车 · E 下车'
       if(u.tap)p.life='free'
@@ -292,6 +355,7 @@ export function tick(s:State,inputs:Map<number,Input>){
       p.hint=p.exitCD?'柜内 · '+p.exitCD.toFixed(1)+'s':'柜内 · E 离开'
       continue
     }
+    if(!p.ghost&&doorStep(s,p,u))continue
     const locker=cabinet(p)
     if(p.ghost){
       if(channel(s,p,u))continue
@@ -329,6 +393,7 @@ export function tick(s:State,inputs:Map<number,Input>){
         victim.wrap=Math.min(1,progress)
         mark(p,'装入麻袋',progress)
         if(progress>=1-1e-8){
+          (saved??=new Set()).add(victim.id)
           victim.life='bag';victim.ttl=30;victim.bagged=true;victim.wrap=0;p.pack=-1
         }
       }else if(p.pack>=0)p.pack=-1
@@ -344,8 +409,8 @@ export function tick(s:State,inputs:Map<number,Input>){
       continue
     }
     if(ghost.hero===8&&shrine(p)>=0){
-      p.hint=p.penance?'长按 E 赎罪':'长按 E 祈祷'
-      if(u.use&&!u.f&&!u.r&&!p.moving){
+      p.hint=p.penance?'E 赎罪':'E 祈祷'
+      if(p.autoUse&&!u.f&&!u.r&&!p.moving){
         mark(p,p.penance?'赎罪':'祈祷',p.penance?p.prayed/15:p.faith/120)
         continue
       }
@@ -354,10 +419,11 @@ export function tick(s:State,inputs:Map<number,Input>){
     const bag=team.find(a=>a.life==='bag'&&gap(p,a)<1.85&&clear(p,a))
     if(bag){
       const label='营救 '+bag.name+' #'+bag.id
-      if(saved.has(bag.id)){p.hint='队友正在营救';continue}
-      if(offer('长按 E 营救 '+bag.name)&&!u.f&&!u.r){
-        saved.add(bag.id)
-        mark(p,label,(prev===label?prevProgress:0)+step/5)
+      if(saved?.has(bag.id)){p.hint='队友正在营救';continue}
+      offer('长按 E 营救 '+bag.name)
+      if(u.use&&!u.f&&!u.r){
+        (saved??=new Set()).add(bag.id)
+        mark(p,label,(prev===label?prevProgress:0)+step/6)
         if(p.progress>=1-1e-8){bag.life='free';bag.hp=1;bag.ttl=0}
       }
       continue
@@ -368,8 +434,9 @@ export function tick(s:State,inputs:Map<number,Input>){
     }
     const dock=docks.findIndex(a=>gap(p,a)<1.45&&clear(p,a))
     if(!p.grace&&dock>=0){
+      if(s.cableCD){p.hint='吊带冷却 '+Math.ceil(s.cableCD)+'s';continue}
       if(offer('E 乘吊带 · '+(dock?'退信处':'备件库'))&&u.tap){
-        p.from=dock;p.ride=5;p.crouch=false;Object.assign(p,docks[dock])
+        p.from=dock;p.ride=5;s.cableCD=20;p.crouch=false;Object.assign(p,docks[dock])
       }
       continue
     }
@@ -392,30 +459,32 @@ export function tick(s:State,inputs:Map<number,Input>){
       }
       continue
     }
+    const workAt=(label:string)=>{p.hint='E '+label;return p.autoUse&&!u.f&&!u.r}
+    const seat=s.launched?sleds.findIndex(b=>close(p,b)):-1
     if(close(p,tree)){
       if(p.has&3){
         if(offer('E 放置树饰')){s.installed|=p.has&3;p.has&=~3}
       }else if((s.installed&3)!==3)p.hint='需要挂饰球和星灯'
-      else if(s.tree<40&&offer('长按 E 装饰圣诞树')&&!u.f&&!u.r)decor.push(p)
+      else if(s.tree<40&&workAt('装饰圣诞树'))decor.push(p)
     }else if(close(p,lever)){
       if(powered(s)&&!s.launched){
         if(offer('E 拉下放行闸')){
           s.launched=true
-          for(const a of s.players)if(distance(a.x,a.z,sled)<.31)a.z=sled.z+(a.z<sled.z?-1.3:1.3)
+          for(const sled of sleds)for(const a of s.players)if(distance(a.x,a.z,sled)<.31)a.z=sled.z+(a.z<sled.z?-1.3:1.3)
         }
       }else if(s.launched)p.hint='已放行'
       else if(p.has&16){if(offer('E 安装大电箱')){p.has&=~16;s.installed|=16}}
       else if(!(s.installed&16))p.hint='需要大电箱或点亮圣诞树'
-      else if(offer('长按 E 接电')&&!u.f&&!u.r)wire.push(p)
-    }else if(s.launched&&close(p,sled)){
+      else if(workAt('接电'))wire.push(p)
+    }else if(seat>=0){
       if(!access(s))p.hint='请先印好礼签并剪票'
-      else if(!p.grace&&offer('E 登上雪橇')&&u.tap){p.life='aboard'}
+      else if(!p.grace&&offer('E 登上雪橇')&&u.tap){p.life='aboard';p.seat=seat}
     }else{
       const i=presses.findIndex(b=>close(p,b)),j=cutters.findIndex(b=>close(p,b))
       if(i>=0){
         if((s.installed&12)!==12)p.hint='需要姓名联和住址联'
-        else if(offer('长按 E 打印礼签')&&!u.f&&!u.r)printers.push({p,i,previous:prev==='打印礼签'?job:-1})
-      }else if(j>=0&&offer('长按 E 剪票根')&&!u.f&&!u.r)snips.push({p,i:j,previous:prev==='剪票根'?job:-1})
+        else if(workAt('打印礼签'))printers.push({p,i,previous:prev==='打印礼签'?job:-1})
+      }else if(j>=0&&workAt('剪票根'))snips.push({p,i:j,previous:prev==='剪票根'?job:-1})
     }
   }
   for(const key of ['tree','wire'] as const){
@@ -425,11 +494,14 @@ export function tick(s:State,inputs:Map<number,Input>){
     s[key]=Math.min(max,Math.round((s[key]+contribution*(1+.25*(workers.length-1)))*1e9)/1e9)
     for(const p of workers)mark(p,key==='tree'?'装饰圣诞树':'闸门接电',s[key]/max)
   }
+  for(const p of team)if(p.life==='bag'&&!saved?.has(p.id)&&!(p.ttl=countdown(p.ttl)))kill(s,p)
   const alive=living(s)
   processJobs(s,printers,s.print,alive.length,'打印礼签')
   processJobs(s,snips,s.cut,Math.min(alive.length,done(s.print)),'剪票根')
+  for(const p of team)if(!p.working&&p.action!=='祈祷'&&p.action!=='赎罪')p.autoUse=false
   for(const p of team)if((!p.working||p.progress>=1)&&p.qte){p.qte=0;p.untilCheck=1}
   for(const u of inputs.values())u.skill=u.tap=u.med=u.swing=u.c=u.check=u.drink=false
   if(!alive.length)finish(s,false,'工厂里再也没有脚步声')
+  else if(alive.every(p=>p.life==='bag'))finish(s,false,'所有幸存者都已装袋')
   else if(alive.every(p=>p.life==='aboard'))finish(s,true,alive.length+' 名幸存者乘雪橇离开了工厂')
 }

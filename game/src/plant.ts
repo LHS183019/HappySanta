@@ -155,7 +155,7 @@ export function plant(boxes:Box[]){
     if(kind==='stall'){
       for(const s of [-1,1])boxes.push({kind:'scenery',x:x+s*w/3,z,w:w/3,d})
       boxes.push({kind:'scenery',x,z:z+.42,w:w/3,d:1.52})
-    }else boxes.push({kind:'scenery',x,z,w:q%2?d:w,d:q%2?w:d})
+    }else boxes.push({kind:'scenery',x,z,w:q%2?d:w,d:q%2?w:d,low:['cart','bench','sofa','table','sink','bins','coffee'].includes(kind)})
     fixtureBoxes.push(boxes.slice(first))
   }
   return doors

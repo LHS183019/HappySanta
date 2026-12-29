@@ -2,7 +2,7 @@ import * as T from 'three'
 import {stare,surprise} from './apparitions'
 import { model } from './uniform'
 
-type Girl = { x: number; z: number; yaw: number; visible: boolean; action: string }
+type Girl = { x: number; z: number; yaw: number; visible: boolean; action: string; opening?:number }
 const {sin,cos,PI,abs,max} = Math
 const tau=PI*2
 
@@ -81,7 +81,7 @@ export function createActors(scene:T.Scene,camera?:T.PerspectiveCamera) {
       root.position.set(g.x,0,g.z)
       root.rotation.y=i===2?0:g.yaw
       if(i===2)pelvis.rotation.y=g.yaw*T.MathUtils.smoothstep(giftTime,.8,1.9)
-      const run=g.action==='chase',walk=g.action==='walk',warn=g.action==='warn'
+      const run=!g.opening&&g.action==='chase',walk=!g.opening&&g.action==='walk',warn=g.action==='warn'
       const stop=g.action==='check',block=g.action==='block'
       const stride=run ? .55 : walk ? .309 : 0
       const phase=time*(run ? 12 : 6.5)+i
@@ -105,6 +105,11 @@ export function createActors(scene:T.Scene,camera?:T.PerspectiveCamera) {
         wrist.rotation.x=lift ? -.1+.42*arc : run ? .41 : s===-1 ? -.39 : .056
         wrist.rotation.y=s*(lift ? .2 : s===-1 ? .21 : 1.15)
         hip.rotation.x=-s*swing
+        if(g.opening){
+          const push=T.MathUtils.smoothstep(g.opening,.08,.32)*(1-T.MathUtils.smoothstep(g.opening,.56,.85))
+          hip.rotation.x=0;shoulder.rotation.x=s>0?-1.37*push:-.16
+          elbow.rotation.x=-.28-.41*push;body.rotation.x=.13*push
+        }
         knee.rotation.x=stride*max(0,s*cos(phase))*.95
       }
       if(i===2)emerge(giftTime)

@@ -58,8 +58,12 @@ main{width:44vw}
 .roles{grid-template-columns:1fr}
 li,.bottom{flex-wrap:wrap}
 }
-.check{position:absolute;left:50%;bottom:31%;transform:translateX(-50%);text-align:center;background:#160e0de6;padding:1em 1.6em}
-.check i{height:.72em;background:linear-gradient(90deg,#573535 var(--zone),#ffbd58 var(--zone) calc(var(--zone) + 30%),#573535 calc(var(--zone) + 30%));position:relative}
+.check{position:absolute;left:50%;bottom:41%;min-width:min(25em,80vw);transform:translateX(-50%);text-align:center;background:#160e0de6;padding:1em 1.6em}
+.check i{display:block;width:100%;margin-top:.65em;height:.72em;background:#573535;position:relative}
+.check i b,.check i strong{position:absolute;top:0;height:100%;width:15%;background:#ffd462;left:var(--zone)}
+.check i b+b{left:var(--second)}
+.check i.passed b:first-child{background:#81dac2}
+.check i strong{left:var(--perfect);width:4.6%;background:#fb6415}
 .check em{position:absolute;top:-.25em;height:1.22em;width:.18em;background:white;box-shadow:0 0 4px black}
 
 .trait{background:linear-gradient(95deg,#1e1211ed,#2212149e);border-left:2px solid #d09a5c;padding:.58em 1em;font-size:.94em}

@@ -47,13 +47,14 @@ try{
       }
     }
   }
-  for(let i=0;i<4;i++){
+  const count=process.argv.includes('five')?5:4
+  for(let i=0;i<count;i++){
     const c=await post({},'join',{code:i?guest:url.hash.slice(1),name:'Client'+i})
     c.sent=new Map();clients.push(c)
     watch(c).catch(()=>{if(start)errors++})
   }
   await post(clients[0],'start')
-  for(const [i,c] of clients.entries())await post(c,'choose',{id:[3,0,1,2][i],lock:true})
+  for(const [i,c] of clients.entries())await post(c,'choose',{id:[3,0,1,2,0][i],lock:true})
   await sleep(350)
   for(const c of clients)await post(c,'ready')
   const wait=clock()
@@ -75,5 +76,5 @@ try{
   await Promise.all(pending)
   const duration=(clock()-start)/1000;start=0
   const stats=v=>{v.sort((a,b)=>a-b);return [.5,.95,.99].map(q=>+v[Math.floor(q*v.length)].toFixed(2))}
-  console.log(JSON.stringify({server,duration,clients:4,inputs:times.length,errors,echoes:echo.length,hz:frames/4/duration,bytesPerSecond:bytes/4/duration,rtt:stats(times),inputToEcho:stats(echo),frameGap:stats(gaps)}))
+  console.log(JSON.stringify({server,duration,clients:count,inputs:times.length,errors,echoes:echo.length,hz:frames/count/duration,bytesPerSecond:bytes/count/duration,rtt:stats(times),inputToEcho:stats(echo),frameGap:stats(gaps)}))
 }finally{child.kill()}

@@ -1,4 +1,4 @@
-import {gap,clear,free,tree,lever,presses,inVent,shrines,type Point} from './lan-map'
+import {gap,clear,free,tree,lever,presses,cutters,inVent,shrines,type Point} from './lan-map'
 import {distance} from './factory'
 import type {Player,State,Input} from './lan-rules'
 
@@ -10,8 +10,8 @@ export const powers=[
   ['留得青山在','开局携带急救包。倒地时按 2 消耗一包自救。'],
   ['狂热圣诞','Q · 移速与攻击恢复速度提高 50%，持续 12 秒，冷却 50 秒。'],
   ['我在看着你噢~','Q · 探头疾行 25 秒，命中定身 5 秒并收回。再次按 Q 收回，冷却 45 秒。'],
-  ['惊喜！','单击 Q 放置或回收礼盒。6 米感应，1 / 2 开箱，2 秒后传送，冷却 8 秒。'],
-  ['破坏主义者 · 一寸长一寸强','靠近未完成的树、闸或压印机单击 Q ，破坏 15 秒工时。冷却 30 秒，攻击距离 +30%。'],
+  ['惊喜！','单击 Q 放置或回收礼盒。6 米感应，长按 1 / 2 两秒传送，冷却 8 秒。'],
+  ['破坏主义者 · 一寸长一寸强','靠近未完成的树、闸、压印机或剪票机单击 Q ，破坏 15 秒工时。冷却 30 秒，攻击距离 +30%。'],
   ['看不见我 · 嘘…','静止 10 秒渐隐。接近警戒范围减半，蹲下完全消除预警。'],
   ['祝福 · 轻盈的身躯','移速 +15%。幸存者须在烛台祈祷，虔诚耗尽后须在 60 秒内完成赎罪。']
 ]
@@ -47,8 +47,8 @@ export function ghostClock(s:State,g:Player,u:Input){
     g.homeX=g.x;g.homeZ=g.z;g.homeYaw=u.yaw;g.homeDuck=g.crouch;g.active=25
     s.neck=[{x:g.x,z:g.z}]
   }
-  if(g.hero===5&&(u.drink||u.med)){
-    const i=u.drink?0:1
+  if(g.hero===5&&u.warpKey){
+    const i=u.warpKey-1
     if(s.gifts[i]){g.warp=i;g.warpLeft=2}
   }
 }
@@ -57,7 +57,9 @@ export function trail(s:State,g:Player,old:Point){
   if(g.hero!==4||!g.active||!g.moving)return
   const path=s.neck
   while(path.length>1&&clear(path[path.length-2],g))path.pop()
-  if(!clear(path[path.length-1],g))path.push(old)
+  // A door can shut behind the head. Never append a point every tick
+  // against that obstruction or grow a trail indefinitely in a tight loop.
+  if(path.length<128&&!clear(path[path.length-1],g)&&gap(path[path.length-1],old)>.04)path.push(old)
 }
 export function shrine(p:Player){
   return shrines.findIndex(b=>gap(p,b)<1.8&&clear(p,b))
@@ -65,11 +67,11 @@ export function shrine(p:Player){
 export function devotion(p:Player,u:Input){
   if(p.life!=='free')return false
   const near=!p.ride&&p.locker<0&&shrine(p)>=0
-  const praying=near&&!u.f&&!u.r&&u.use&&!p.moving&&!p.heal&&!p.stuck
+  const praying=near&&!u.f&&!u.r&&p.autoUse&&!p.moving&&!p.heal&&!p.stuck
   if(p.penance){
     if(praying){
       p.prayed=Math.min(15,p.prayed+step)
-      if(p.prayed>=15-1e-8){p.prayed=p.penance=0;p.faith=45;p.flourish=.8}
+      if(p.prayed>=15-1e-8){p.prayed=p.penance=0;p.faith=45;p.flourish=.8;p.autoUse=false}
     }else{
       p.penance=countdown(p.penance)
       if(!p.penance){p.faith=120;p.prayed=0;return true}
@@ -122,22 +124,26 @@ export function sabotage(s:State,g:Player){
   if(near(tree)&&s.tree>0&&s.tree<40)return 0
   if(near(lever)&&s.wire>0&&s.wire<60&&!s.launched)return 1
   const i=presses.findIndex(near)
-  return i<0||!s.print.some((v,j)=>v>0&&v<10&&s.pressAt[j]===i)?-1:i+2
+  if(i>=0&&s.print.some((v,j)=>v>0&&v<10&&s.pressAt[j]===i))return i+2
+  const j=cutters.findIndex(near)
+  return j>=0&&s.cut.some((v,k)=>v>0&&v<10&&s.cutAt[k]===j)?j+4:-1
 }
 function damageWork(s:State,id:number){
   if(id===0)s.tree=Math.max(0,s.tree-15)
   else if(id===1)s.wire=Math.max(0,s.wire-15)
   else{
+    const jobs=id>=4?s.cut:s.print,at=id>=4?s.cutAt:s.pressAt
     let left=15
-    for(let i=0;i<s.print.length&&left>0;i++){
-      if(s.pressAt[i]!==id-2||s.print[i]>=10)continue
-      const lost=Math.min(left,s.print[i])
-      s.print[i]-=lost;left-=lost
+    for(let i=0;i<jobs.length&&left>0;i++){
+      if(at[i]!==id-(id>=4?4:2)||jobs[i]>=10)continue
+      const lost=Math.min(left,jobs[i])
+      jobs[i]-=lost;left-=lost
     }
   }
 }
 export function channel(s:State,g:Player,u:Input){
   if(g.warpLeft){
+    if(u.warpKey!==g.warp+1){g.warpLeft=0;g.warp=-1;return true}
     g.warpLeft=countdown(g.warpLeft)
     g.action='开箱传送';g.progress=1-g.warpLeft/2
     if(!g.warpLeft){
@@ -163,7 +169,7 @@ export function channel(s:State,g:Player,u:Input){
     g.hint='Q '+name+(g.hero===5?' '+(id+1):'')
     if(!u.skill||u.swing||u.tap)return false
     g.target=id;g.channel=name;g.charge=0;g.moving=false
-    const aim=g.hero===6?(id===0?tree:id===1?lever:presses[id-2]):s.gifts[id]
+    const aim=g.hero===6?(id===0?tree:id===1?lever:id>=4?cutters[id-4]:presses[id-2]):s.gifts[id]
     if(aim)align(s,g,aim,g.hero===6?0:1.02)
     else{
       // Keep the teleport destination on walkable ground.
@@ -188,7 +194,7 @@ export function align(s:State,g:Player,b:Point,r:number){
   let yaw=gap(g,b)>.05?Math.atan2(b.x-g.x,g.z-b.z):g.yaw
   if(r)for(const offset of [0,.4,-.4,.8,-.8,1.5,-1.5,Math.PI]){
     const x=b.x-r*Math.sin(yaw+offset),z=b.z+r*Math.cos(yaw+offset)
-    if(free(x,z,g.crouch,s.launched)&&clear(g,{x,z})&&clear({x,z},b)){
+    if(free(x,z,g.crouch,s.launched)&&clear(g,{x,z})&&clear({x,z},b,b)){
       g.x=x;g.z=z;yaw+=offset;break
     }
   }

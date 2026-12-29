@@ -1,0 +1,4 @@
+#banks{display:flex;gap:.3em;margin:.65em 0;position:sticky;top:0;background:#1c1413;padding:.4em 0;z-index:1}
+#banks button{font:inherit;font-size:clamp(12px,3vw,15px);padding:.55em .2em;flex:1;border:1px solid #856d47;color:#ecd6a8;background:#211815;cursor:pointer}
+#banks button[aria-pressed=true]{background:#efd3a0;color:#301a11}
+#audio-edit #tracks button:disabled:first-child{opacity:.66}
