@@ -1,3 +1,4 @@
+import {winter} from './fabrics'
 import * as T from 'three'
 import {sisterFace} from './sister-face'
 import {model,neutralFit,fitSister} from './uniform'
@@ -50,7 +51,8 @@ export function general(){
   const band=new T.CylinderGeometry(1,.92,1,14)
   for(let j=0;j<12;j++){
     const y=-.293+j*.071,r=j<6?.31-j*.018:.19+(j-6)*.013
-    piece(body,j===5?black:j%2?0x8a1414:0x66151a,0,y,0,r,.096,r*.79,band)
+    const plate=piece(body,j===5?black:j%2?0x8a1414:0x66151a,0,y,0,r,.096,r*.79,band)
+    if(j!==5)plate.material=winter(0)
     piece(body,j%3===0?gold:0x3e2020,0,y-.031,0,r*.99,.012,r*.79,band)
     for(let k=-3;k<=3;k++){
       const a=k*.417
@@ -60,6 +62,7 @@ export function general(){
   piece(body,gold,0,.072,.176,.06,.06,.024)
   piece(body,red,0,.072,.198,.036,.036,.01)
   const cape=piece(body,0x86111b,0,.019,-.253,.57,1.12,.074,block)
+  cape.material=winter(3)
   cape.rotation.x=.23
   for(const {shoulder,elbow,s} of arms){
     for(let j=0;j<3;j++){

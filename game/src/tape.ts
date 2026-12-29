@@ -119,24 +119,30 @@ export function tape(renderer:T.WebGLRenderer,grade:Grade=defaults,compare={cut:
   scene.add(new T.Mesh(new T.PlaneGeometry(2,2),pass))
   renderer.info.autoReset=false
   let last=0
-  return (world:T.Scene,eye:T.PerspectiveCamera,t:number,dt:number,h:Hunt,x:number,z:number,still:boolean,foreground?:()=>void)=>{
+  return (world:T.Scene,eye:T.PerspectiveCamera,t:number,dt:number,h:Hunt|number,x:number,z:number,still:boolean,foreground?:()=>void)=>{
     renderer.info.reset()
     keys.forEach((k,i)=>u.style.value[i]=grade[k]/100)
     u.cut.value=compare.cut
     renderer.getDrawingBufferSize(size)
     if(target.width!==size.x||target.height!==size.y)target.setSize(size.x,size.y)
-    const [hunter,,c]=h.girls
-    const risk=hunter.action==='chase'||hunter.action==='warn'
-    const proximity=hunter.visible?Math.max(0,1-Math.hypot(x-hunter.x,z-hunter.z)/12):0
-    const aim=risk?.48+.52*proximity:proximity*.32
+    let aim=0,beats=0
+    u.ash.value=u.hold.value=0
+    if(typeof h==='number')aim=h
+    else{
+      const [hunter,,c]=h.girls
+      const risk=hunter.action==='chase'||hunter.action==='warn'
+      const proximity=hunter.visible?Math.max(0,1-Math.hypot(x-hunter.x,z-hunter.z)/12):0
+      aim=risk?.48+.52*proximity:proximity*.32
+      beats=h.beats
+      u.ash.value=c.visible?1:0
+      u.hold.value=h.freeze?1:0
+    }
     u.pressure.value+=(aim-u.pressure.value)*(1-Math.exp(-dt*7))
     u.time.value=still?0:t
     u.strength.value=still?.62:1
     u.tracking.value=still?0:1
-    u.ash.value=c.visible?1:0
-    u.hold.value=h.freeze?1:0
-    u.sweep.value=last!==h.beats&&h.beats&&!still?.82:u.sweep.value*Math.exp(-8*dt)
-    last=h.beats
+    u.sweep.value=last!==beats&&beats&&!still?.82:u.sweep.value*Math.exp(-8*dt)
+    last=beats
     renderer.setRenderTarget(target)
     renderer.render(world,eye)
     u.raised.value=foreground?1:0

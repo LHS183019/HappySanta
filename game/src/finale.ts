@@ -103,12 +103,13 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
   }
   const movies=films()
   let ride=rideLength
+  let entering=0,entryX=0
   let waking=false,wakeTime=0,bearing=PI
   const endingAt=1.16
   const screening=()=>ride<rideLength||!fight.life&&fight.deadTime>=endingAt
   function reset(retry=false){
     ride=retry?rideLength:0
-    waking=false;motion=0
+    waking=false;motion=0;entering=0
     doll.visible=shadows[0].visible=retry
     if(retry)scene.add(hero.root)
     else movies.seat(hero)
@@ -128,7 +129,7 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       banner.className='dialogue'
       el('duel-status').hidden=true
       banner.textContent=movies.render(eye,t,end,still)
-      flash.style.opacity=String(end?1-step(t,0,.8):step(t,17.18,17.76))
+      flash.style.opacity=String(end?max(1-step(t,0,.8),1-step(Math.abs(t-16.3),.06,.79)):step(t,20.18,20.76))
       return
     }
     const f=fight,p=f.player,b=f.boss,t=f.time,film=t<6
@@ -359,6 +360,10 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       doll.visible=false
       eye.position.set(.63*p.x,1.52+1.34*up,p.z+4.36)
       focus.set(.81*p.x,.38+up*.65,p.z-2.73*up)
+      const push=step(entering,0,2.1)
+      eye.position.lerp(new T.Vector3(b.x,2.06,b.z+radius),push)
+      eye.position.y+=.89*sin(push*PI)
+      focus.lerp(new T.Vector3(b.x,1.29,b.z),push)
     }
     eye.lookAt(focus)
     clearView(eye.position)
@@ -393,7 +398,7 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     if(waking){
       flash.style.opacity=String(1-step(wakeTime,.48,2.42))
       banner.className='dialogue'
-      banner.textContent=wakeTime<2.54?'':matchMedia('(pointer:coarse)').matches?'推动摇杆，走进灯笼下的门':'WASD　走进灯笼下的门'
+      banner.textContent=entering||wakeTime<2.54?'':matchMedia('(pointer:coarse)').matches?'推动摇杆，走进灯笼下的门':'WASD　走进灯笼下的门'
     }
   }
   let motion=0
@@ -413,15 +418,21 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       wakeTime+=dt
       if(wakeTime<2.54)return
       const p=fight.player,n=Math.hypot(x,z),d=4.25*dt/max(1,n)
+      if(entering){
+        entering+=dt
+        const advance=step(entering,0,2.1)
+        p.x=entryX*(1-advance);p.z=15-9*advance
+        bearing=PI;motion=sin(advance*PI)
+        if(advance>=1){waking=false;entering=0;mix.play('hum',0,.88)}
+        return
+      }
       const limit=p.z>23?1:2.08
       p.x=T.MathUtils.clamp(p.x+x*d,-limit,limit)
       p.z=Math.min(26,p.z-z*d)
       motion=Math.min(1,n)
       if(n>.05)bearing=atan2(x,-z)
       if(p.z<=15){
-        waking=false
-        Object.assign(p,{x:0,z:6})
-        mix.play('hum',0,.88)
+        entering=.001;entryX=p.x
       }
       return
     }

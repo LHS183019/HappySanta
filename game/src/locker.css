@@ -1,0 +1,2 @@
+#slats{pointer-events:none;background:radial-gradient(ellipse,#0000 28%,#060809db 76%),repeating-linear-gradient(#04080b 0 7vh,#182326 7.1vh 7.7vh,#040709bb 8vh,#0000 8.4vh 14vh);animation:shut .19s ease-out}
+@keyframes shut{from{transform:translateX(-85%)}}

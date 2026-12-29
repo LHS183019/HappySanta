@@ -1,3 +1,4 @@
+import {suites} from './plant'
 import type { Foley } from './foley'
 import type { Hunt } from './hunt'
 
@@ -6,19 +7,23 @@ const slots = {
   score:['环境配乐',.18],laugh:['Jane · 笑声',.92],hum:['老周 · 哼唱',.44],
   three:['青蒸 · 三',1],two:['青蒸 · 二',1],one:['青蒸 · 一',1],freeze:['青蒸 · 木头人',1],
   giggle:['青蒸探头',.7],lid:['老周开盒',.58],
-  walk:['自己的脚步',.32],boot:['Jane 长靴',.69],heel:['青蒸鞋跟',.52],drag:['老周拖步',.6],
-  hinge:['进柜',.51],leave:['出柜',.5],door:['推门',.5],gate:['闸门开启',.48],
-  paper:['展开清单',.29],fold:['收起清单',.39],light:['手电开关',.36],
+  walk:['硬地 · 1',.38],hard2:['硬地 · 2',.38],hard3:['硬地 · 3',.38],
+  wood1:['木板 · 1',.35],wood2:['木板 · 2',.35],wood3:['木板 · 3',.35],
+  soft1:['软地 · 1',.34],soft2:['软地 · 2',.34],soft3:['软地 · 3',.34],boot:['Jane 长靴',.69],heel:['青蒸鞋跟',.52],drag:['老周拖步',.6],
+  hinge:['进柜',.51],leave:['出柜',.5],door:['开门',.5],shut:['关门',.52],gate:['闸门开启',.48],
+  paper:['展开清单',.29],fold:['收起清单',.39],light:['打开手电',.36],lightOff:['关闭手电',.36],
   sputter:['手电低电量杂音',.3],
   star:['拿星灯',.41],tree:['点亮圣诞树',.44],
   name:['拿姓名联',.53],address:['拿住址联',.54],
   press:['压印礼签',.44],lever:['拉下放行闸',.49],
   cut:['剪存根',.4],boat:['乘雪橇',.4],
-  blade:['拔剑',.5],egg:['奶弹发射',.45],slam:['重击',.55],roar:['奶啸断魂',1]
+  blade:['拔剑',.5],egg:['奶弹发射',.45],slam:['重击',.55],roar:['奶啸断魂',1],
+  pursuit:['进入追击',.55],slash:['挥击',.46],impact:['击中',.57],wrap:['套麻袋',.65],tie:['扎口',.5],pray:['祈祷',.49],repair:['维修',.41],miss:['校准失败',.45]
 } as const
 type Slot=keyof typeof slots
 const keys=Object.keys(slots) as Slot[]
-const url=(id:Slot)=>files['../audio/'+id+(['score','hum','paper','hinge','press'].includes(id)?'.mp3':'.wav')]
+const recordings:Partial<Record<Slot,string>>={walk:'hard1',light:'lightOn',door:'push',hinge:'unlatch',leave:'relatch',slash:'blade',impact:'slam',tie:'fold',repair:'lever',miss:'sputter'}
+const url=(id:Slot)=>files['../audio/'+(recordings[id]??id)+(['score','hum','paper','press'].includes(id)?'.mp3':'.wav')]
 const builtIn=(id:Slot)=>{
   const raw=atob(url(id).split(',')[1])
   return Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer
@@ -39,7 +44,7 @@ export function mixer(audio:Foley,night:boolean){
   const cache=new Map<Slot,AudioBuffer>()
   const local=new Map<Slot,RecordFile>()
   let bed:AudioBufferSourceNode|undefined,bus:GainNode|undefined,filter:BiquadFilterNode|undefined
-  const enable=document.getElementById('enable-music')!
+  const enable=document.getElementById('enable-music')??document.createElement('button')
   let titleTrack:HTMLAudioElement|undefined
   let titleURL=''
   let previous='',laughAfter=0,humAfter=0,suspended=false
@@ -124,19 +129,35 @@ export function mixer(audio:Foley,night:boolean){
       loaded=true
     }).catch(e=>console.warn('无法加载音效',e))
   }
+  const variants=[['walk','hard2','hard3'],['wood1','wood2','wood3'],['soft1','soft2','soft3']] as const
+  const lastFoot=[-1,-1,-1]
+  function footstep({x,z}:{x:number,z:number},level=1,rate=1,pan=0){
+    const room=suites.findIndex(r=>x>=r.l&&x<=r.r&&z>=r.t&&z<=r.b)
+    const surface=night?1:room<0||[2,3,4,5,6,7,10,11,15,17].includes(room)?0:2
+    const prev=lastFoot[surface]
+    const pick=prev<0?Math.floor(Math.random()*3):(prev+1+Math.floor(Math.random()*2))%3
+    lastFoot[surface]=pick
+    play(variants[surface][pick],pan,level,rate*(.97+.06*Math.random()))
+  }
+  let echo:DelayNode|undefined
   function play(id:Slot,pan=0,level=1,rate=1){
     const c=audio.ctx,clip=cache.get(id)
     if(!c||!clip||!audio.bus||audio.muted)return
     plays[id]=(plays[id]||0)+1
     const s=c.createBufferSource(),p=c.createStereoPanner(),g=c.createGain()
-    const wall=c.createDelay(),tail=c.createGain(),low=c.createBiquadFilter()
+    if(!echo){
+      echo=c.createDelay()
+      const tail=c.createGain(),low=c.createBiquadFilter()
+      echo.delayTime.value=night?.166:.119;tail.gain.value=.275;low.frequency.value=1750
+      echo.connect(low).connect(tail).connect(audio.bus)
+    }
     s.buffer=clip
     s.playbackRate.value=rate
     p.pan.value=Math.max(-1,Math.min(1,pan))
     g.gain.value=level*slots[id][1]
-    wall.delayTime.value=night?.166:.119;tail.gain.value=.275;low.frequency.value=1750
     s.connect(g).connect(p).connect(audio.bus)
-    g.connect(wall).connect(low).connect(tail).connect(audio.bus)
+    g.connect(echo)
+    s.onended=()=>{s.disconnect();g.disconnect();p.disconnect()}
     s.start()
   }
   let peek=false,opened=false
@@ -193,12 +214,13 @@ export function mixer(audio:Foley,night:boolean){
   let objectURL=''
   function stop(){demo.pause();if(objectURL)URL.revokeObjectURL(objectURL);objectURL=''}
   dialog.onclose=stop
-  const editor=document.getElementById('tapes')!
-  editor.onclick=async()=>{await restore;refresh();dialog.showModal()}
+  const editor=document.getElementById('tapes')??document.createElement('button')
+  const edit=async()=>{await restore;refresh();dialog.showModal()}
+  editor.onclick=edit
   const rows=dialog.querySelector('#tracks')!
   function refresh(){
     rows.replaceChildren()
-    const sections:Partial<Record<Slot,string>>={score:'配乐与人声',walk:'脚步',hinge:'柜子和门',paper:'随身物品',star:'任务道具',blade:'终战'}
+    const sections:Partial<Record<Slot,string>>={score:'配乐与人声',walk:'脚步',hinge:'柜子和门',paper:'随身物品',star:'任务道具',blade:'终战',pursuit:'追击与协作'}
     for(const id of keys){
       if(sections[id]){
         const title=document.createElement('h3')
@@ -243,5 +265,5 @@ export function mixer(audio:Foley,night:boolean){
       row.append(listen,load,undo,input);rows.append(row)
     }
   }
-  return {start,step,play,hush,reset,dialog,stats:()=>({loaded,plays:{...plays},custom:[...local.keys()]})}
+  return {start,edit,footstep,step,play,hush,reset,dialog,stats:()=>({loaded,plays:{...plays},custom:[...local.keys()]})}
 }

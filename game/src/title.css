@@ -63,3 +63,29 @@ body:not(.guided) #hud #prompt.door{display:block}
  #choices #menu-heading{margin:0 0 6px;font-size:19px}
  #overlay #choices #routes,#overlay #choices #prefs{gap:0}
 }
+
+/* Let the last shot fade before the epilogue appears. */
+body #overlay:is([data-mode=won],[data-mode=lost]){
+  flex-direction:column;gap:clamp(20px,7vh,80px);background:#000;
+  animation:blackout 1.35s ease both
+}
+body #overlay:is([data-mode=won],[data-mode=lost]) #outcome{
+  max-width:none;width:min(88vw,40em);padding:0;transform:none;box-shadow:none;border:0;
+  text-align:center;background:none;color:#eee4d6
+}
+#overlay #outcome h2{font:normal clamp(26px,5.4vh,55px)/1.5 "Songti SC",SimSun,serif;letter-spacing:.2em;margin:0 0 .7em;color:inherit;animation:epilogue 1.65s 1.4s both}
+#overlay #outcome p{font:normal clamp(15px,2.3vh,22px)/2 "Songti SC",SimSun,serif;color:#c8bdad;letter-spacing:.08em;animation:epilogue 1.8s 2.35s both}
+body #overlay:is([data-mode=won],[data-mode=lost]) #choices{
+  width:auto;display:flex;align-items:center;justify-content:center;gap:clamp(16px,5vw,66px);
+  overflow:visible;animation:epilogue 1s 4.45s both
+}
+body #overlay:is([data-mode=won],[data-mode=lost]) #choices button:is(#go,#title-screen){
+  width:auto;margin:0;padding:.65em 1em;font-size:clamp(15px,2.2vh,21px);text-align:center;
+  letter-spacing:.14em;border-bottom:1px solid #b79d7255;transform:none
+}
+@keyframes blackout{from{opacity:0}to{opacity:1}}
+@keyframes epilogue{0%{visibility:hidden;opacity:0}1%{visibility:visible;opacity:0}100%{visibility:visible;opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  body #overlay:is([data-mode=won],[data-mode=lost]),body #overlay:is([data-mode=won],[data-mode=lost]) :is(h2,p,#choices){animation:none}
+}
+body #overlay:is([data-mode=won],[data-mode=lost]) #routes{display:flex;gap:clamp(12px,4vw,64px);justify-content:center}

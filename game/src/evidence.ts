@@ -1,3 +1,4 @@
+import newsPhoto from './factory-1989.webp?inline'
 import * as T from 'three'
 import {model} from './uniform'
 import {pages} from './setting'
@@ -100,17 +101,15 @@ function artwork(id:number,back:boolean){
     box(38,224,824,2,ink)
     label(rows[0],450,301,56)
     box(49,338,802,388,'#947e5e')
-    for(let j=0;j<6;j++){
-      const x=60+j*83
-      box(x,521,81,172,'#494237')
-      line('#494237',13,x,520,x+41,482,x+78,520)
-      for(let k=0;k<6;k++)box(x+9+23*(k%3),547+58*Math.floor(k/3),15,29,paper)
+    if(!page.image){
+      const photo=new Image()
+      photo.onload=()=>{
+        c.drawImage(photo,49,338,802,388)
+        line(red,13,575,457,707,692);line(red,11,714,460,565,704)
+        map.needsUpdate=true
+      }
+      photo.src=newsPhoto
     }
-    box(172,384,36,153,ink);box(162,371,56,17,ink)
-    for(let j=0;j<6;j++)oval(190+j*37,362+j*6,24+j*5,13+j,ink)
-    c.filter='grayscale(1) sepia(.9)';worker(663,543,.85);c.filter='none'
-    for(let j=0;j<380;j++)box(49,338+j,802,.7,'#f8d8965e')
-    line(red,23,515,390,827,700);line(red,18,795,355,544,665,498,710)
     const story=rows.slice(1,-1).join('')+' 新厂沿用码头原有的货栈，第一批木马和布偶已经装箱。厂门口，司机和工人们排在一起，等着拍开工合照。'
     wrap(story,11).slice(0,10).forEach((r,j)=>label(r,240+413*Math.floor(j/5),795+(j%5)*45,32))
     box(443,761,2,223,ink)

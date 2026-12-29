@@ -1,0 +1,91 @@
+import {createServer} from 'vite'
+import assert from 'node:assert/strict'
+const vite=await createServer({server:{middlewareMode:true,hmr:false},logLevel:'error'})
+try{
+  const {initial,member,tick,idle,step}=await vite.ssrLoadModule('/src/lan-rules.ts')
+  const {lockers,lockerFront,presses,cutters,tree,lever,free,solids,sled,inVent,ventZ,cableZ,supplies}=await vite.ssrLoadModule('/src/lan-map.ts')
+  const {distance}=await vite.ssrLoadModule('/src/factory.ts')
+  const {onPlant}=await vite.ssrLoadModule('/src/plant.ts')
+  for(let i=0;i<12000;i++){
+    const x=-21+(i*1771%12203)/100,z=-30+(i*3541%5999)/100
+    const r=[.12,.31,.58,1.1][i%4],launched=i%3===0,crouch=i%5===0
+    const ref=(onPlant(x,z)||x>=12&&x<=29&&Math.abs(z-ventZ)<=1-r)&&
+      (crouch||!inVent({x,z}))&&!(x>44-r&&x<70+r&&Math.abs(z-cableZ)<1.2)&&
+      !solids.some(s=>(launched||s!==sled)&&distance(x,z,s)<r)
+    assert.equal(free(x,z,crouch,launched,r),ref)
+  }
+  for(const {x,z} of supplies.flat())assert.ok(free(x,z,false,true,.37))
+  console.log('Collision grid matches full scan at 12000 samples, supplies accessible')
+  const {delta,merge}=await vite.ssrLoadModule('/src/lan-delta.ts')
+  const s=initial(),g=member(1,'Jane',true),p=member(2,'牛来',false),q=member(3,'奶蛙',false)
+  s.phase='play';s.players=[g,p,q];s.print=[0,0];s.cut=[0,0]
+  const a=idle(),b=idle(),c=idle()
+  const inputs=new Map([[1,a],[2,b],[3,c]])
+  const run=n=>{for(let i=0;i<n;i++)tick(s,inputs)}
+  for(const [i,box] of lockers.entries()){
+    const side=lockerFront[i]
+    for(const d of [1.05,1.45,2.06])assert.ok(free(box.x,box.z+d*side,false,true),'front '+i+' '+d)
+    Object.assign(p,{x:box.x,z:box.z-side*1.1})
+    b.tap=true;run(1);assert.equal(p.locker,-1)
+    Object.assign(p,{x:box.x,z:box.z+side*1.1})
+    b.tap=true;run(1);assert.equal(p.locker,i)
+    p.locker=-1
+  }
+  console.log(lockers.length,'one-sided cabinet fronts and backs verified')
+  const l=lockers[0],side=lockerFront[0]
+  a.yaw=side>0?0:Math.PI
+  Object.assign(p,{x:l.x,z:l.z+side*1})
+  Object.assign(g,{x:l.x,z:l.z+side*1.5})
+  b.tap=true;a.tap=true;run(1);assert.equal(p.locker,0);assert.equal(g.search,0)
+  b.tap=true;run(75);assert.equal(g.found,true);assert.equal(p.locker,0);run(2)
+  assert.equal(p.locker,-1);assert.equal(p.hp,1)
+  run(40);assert.equal(g.search,-1)
+  Object.assign(p,{x:l.x,z:l.z+side*1})
+  b.tap=true;run(1);b.tap=true;run(1);assert.equal(p.locker,0);run(60)
+  Object.assign(g,{x:l.x,z:l.z+side*1.5})
+  b.tap=a.tap=true;run(1);assert.equal(p.locker,-1);run(64);assert.equal(g.found,false);run(51);assert.equal(p.hp,1)
+  Object.assign(p,{has:19,med:1,drinks:1,tool:7})
+  a.swing=true;run(1);assert.equal(p.life,'down')
+  assert.deepEqual(s.loot.map(a=>a.kind),[0,1,4,5,6,7])
+  assert.equal(p.med+p.tool+p.has+p.drinks,0)
+  run(120)
+  a.tap=true;run(1);a.f=1;a.swing=true;run(198);assert.equal(p.life,'down');run(1)
+  assert.equal(p.life,'bag');assert.equal(p.ttl,30)
+  a.f=0;Object.assign(q,{x:p.x+.4,z:p.z});c.use=true;run(201)
+  assert.equal(p.life,'free');assert.equal(p.hp,1)
+  console.log('Simultaneous cabinet taps, exit CD, forced search, drops, pack and rescue OK')
+  Object.assign(p,{x:tree.x,z:tree.z+tree.d/2+.6,tool:20})
+  s.installed=3;c.use=false;b.use=true
+  run(1/step)
+  assert.equal(s.tree,1.25);assert.ok(Math.abs(p.tool-19)<1e-7)
+  b.use=false;run(40);assert.ok(Math.abs(p.tool-19)<1e-7)
+  b.use=true;run(120);assert.ok(p.qte>0);while(1-p.qte/1.5<p.zone+.1)run(1);b.check=true;run(1);assert.equal(p.stall,0)
+  p.untilCheck=step;run(1);run(59);const amount=s.tree;run(2);assert.ok(p.stall>0)
+  assert.equal(s.tree,Math.max(0,amount-3))
+  const work=s.tree;run(12);assert.equal(s.tree,work)
+  for(let i=0;i<1600;i++){if(p.qte&&1-p.qte/1.5>p.zone+.1)b.check=true;run(1)}
+  assert.equal(p.tool,0);assert.equal(s.tree,40)
+  console.log('repair speed and depletion, QTE success and miss, retained progress OK')
+  assert.ok(free(39,-23.3,false,false))
+  assert.ok(free(39,-24,false,false))
+  assert.ok(cutters[0].z< -17&&cutters[0].x>78)
+  assert.ok(free(cutters[0].x,cutters[0].z+1.2,false,false))
+  for(const [box,job] of [[tree,'tree'],[lever,'wire'],[presses[0],'print'],[cutters[0],'cut']]){
+    Object.assign(s,{tree:0,wire:0,print:[job==='cut'?10:0,0],cut:[0,0],installed:31})
+    Object.assign(p,{x:box.x,z:box.z+box.d/2+.58,untilCheck:4,stall:0,qte:0,action:'',job:-1})
+    const amount=()=>Array.isArray(s[job])?s[job][0]:s[job]
+    run(162)
+    assert.ok(p.working&&p.qte>0&&p.progress>0,job)
+    const old=amount();b.check=true;run(1)
+    assert.ok(Math.abs(amount()-(old-3))<1e-8)
+    b.f=1;run(1);b.f=0;assert.equal(p.working,false);assert.ok(Math.abs(amount()-(old-3))<1e-8)
+  }
+  console.log('Door clearance, cutter access, all four progress / cancel / penalty paths OK')
+  const first=structuredClone(s)
+  p.x+=2;s.loot.push({x:1,z:2,kind:3,taken:false});s.time++
+  const patch=JSON.parse(JSON.stringify(delta(first,s)))
+  assert.deepEqual(merge(first,patch),s)
+  assert.deepEqual(delta(undefined,s),s)
+  s.phase='end';assert.deepEqual(delta(first,s),s)
+  console.log('ordered updates, resync and phase keyframes OK')
+}finally{await vite.close()}

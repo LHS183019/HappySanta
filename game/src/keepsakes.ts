@@ -11,7 +11,7 @@ import {pages as stories} from './setting'
 type Kind='cell'|'soda'|'letter'
 type Mark={kind:Kind|'lamp',zone:number,id:number,root:T.Group,box:Box,normal?:T.Vector3,support?:Box,label:string}
 const cube=new T.BoxGeometry(),tin=new T.CylinderGeometry(.5,.5,1,14)
-function prop(root:T.Group,kind:Exclude<Kind,'letter'>,loose=false){
+export function prop(root:T.Group,kind:Exclude<Kind,'letter'>,loose=false){
   const parts:T.BufferGeometry[]=[]
   function add(x:number,y:number,z:number,w:number,h:number,d:number,c:number,g:T.BufferGeometry=cube){
     const geo=g.clone().scale(w,h,d).translate(x,y,z)
@@ -78,9 +78,14 @@ export function keepsakes(scene:T.Scene){
       if((id===3||id===5)&&type==='terminal')return Math.abs(a-x)<w/2&&Math.abs(b-z)<d/2
       return !id&&type==='lockers'&&turn===1&&Math.abs(b-z)<w/2&&Math.abs(a+d/2-x)<.45
     })
-    const support=fixtureBoxes[supportIndex]?.[0]
+    const desk=(id===2||id===4)?boxes.find(b=>b.kind==='desk'&&Math.abs(b.x-x)<b.w/2&&Math.abs(b.z-z)<b.d/2):undefined
+    const support=desk??fixtureBoxes[supportIndex]?.[0]
     if(support){
-      if(id===0){
+      if(desk){
+        root.position.y=1.014
+        item.rotation.set(-Math.PI/2,0,id===2?-.06:.08)
+        light.position.y=.14
+      }else if(id===0){
         // The label slips into the lowest louvre of the partly opened door.
         root.rotation.y=Math.PI/2+.64
         const [,a,b,w,d]=fixtures[supportIndex],u=w/Math.round(w/.63)

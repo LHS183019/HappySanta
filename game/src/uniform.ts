@@ -1,3 +1,4 @@
+import {dress} from './fabrics'
 import * as T from 'three'
 import {sisterFace} from './sister-face'
 import {locks} from './locks'
@@ -241,7 +242,7 @@ function cap(head:T.Bone,i:number){
 
 // All three tools use the same handle axis. The hand wraps around it and the
 // prop's impact point travels with the wrist, even during a close-up.
-function grip(wrist:T.Bone,i:number){
+export function grip(wrist:T.Bone,i:number){
   const hand=joint(wrist,'grip',0,-.077,.007)
   garment(hand,skin,[[-.041,0,0,-.017],[-.031,.027,.032,-.016],
     [.023,.029,.035,-.015],[.056,.032,.028,-.004],[.084,.029,.024,0,-.007]],6)
@@ -294,6 +295,31 @@ function grip(wrist:T.Bone,i:number){
     garment(star,rib,[[-.023,0,0,0,.038],[0,.023,.018,0,.038],[.023,0,0,0,.038]],6)
     joint(prop,'impact',0,end)
   }
+}
+
+// The basketball outfit uses a relaxed free hand and a lower, laced court shoe.
+export function courtDetails(wrist:T.Bone,knee:T.Bone){
+  const accent=new T.MeshLambertMaterial({color:0x78dacb})
+  if(!wrist.getObjectByName('grip')){
+    for(const m of wrist.children.slice())if(m instanceof T.Mesh&&m.material===skin)m.removeFromParent()
+    garment(wrist,skin,[[-.095,.023,.013,0,.009],[-.078,.038,.022,0,.005],
+      [-.05,.037,.025],[-.018,.027,.023],[.012,.03,.027]])
+    const fingers:Knot[][]=[]
+    for(let j=0;j<4;j++){
+      const x=(j-1.5)*.017,h=[.143,.154,.148,.132][j]
+      fingers.push([[x,-.077,.009,.011],[x,-.105,.009,.01],[x*.91,-h+.011,.022,.009],
+        [x*.83,-h,.031,.006],[x*.8,-h-.002,.034,0]])
+    }
+    fingers.push([[-.021,-.037,.008,.015],[-.04,-.069,.025,.014],[-.038,-.098,.035,.01],[-.032,-.105,.038,0]])
+    trim(wrist,skin,'放松的手指',fingers,6)
+  }
+  for(const m of knee.children.slice())if(m instanceof T.Mesh&&m.material===rubber)m.removeFromParent()
+  garment(knee,accent,[[-.467,0,0,0,.038],[-.466,.071,.141,0,.041],[-.446,.074,.147,0,.041]],12)
+  garment(knee,rubber,[[-.446,.074,.147,0,.041],[-.42,.073,.14,0,.038],
+    [-.403,.068,.118,0,.022],[-.37,.062,.08,0,-.009],[-.327,.059,.068,0,-.018]],12)
+  trim(knee,accent,'交叉鞋带',[-1,1].map(s=>[
+    [-s*.035,-.403,.133,.004],[s*.03,-.388,.104,.005],[-s*.028,-.373,.079,.004]
+  ]),5)
 }
 
 function limb(pelvis:T.Bone,body:T.Bone,i:number,s:number){
@@ -384,6 +410,10 @@ export function model(i:number){
     garment(body,gold,[[.423,0,0,0,.19],[.459,.027,.018,0,.178],[.492,0,0,0,.171]],8)
   }else garment(body,rib,[[.557,.108,.09],[.592,.078,.077,0,.009]],12)
   const arms=[-1,1].map(s=>limb(pelvis,body,i,s))
+  if(i===2){
+    dress(coat,3)
+    for(const {shoulder} of arms)for(const m of shoulder.children)if(m instanceof T.SkinnedMesh)dress(m,3)
+  }
   if(i===0)root.traverse(m=>{
     if(m instanceof T.Mesh&&m.material===velvet)m.material=scarlet
   })

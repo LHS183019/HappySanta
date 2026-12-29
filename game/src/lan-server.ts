@@ -1,3 +1,5 @@
+import {gzipSync} from 'node:zlib'
+import {delta} from './lan-delta'
 import {createServer,request,type ServerResponse,type IncomingMessage} from 'node:http'
 import {BlockList,isIPv6} from 'node:net'
 import {randomBytes} from 'node:crypto'
@@ -6,28 +8,30 @@ import {readFileSync,readdirSync} from 'node:fs'
 import {join,extname} from 'node:path'
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline/promises'
-import {initial,member,idle,remove,step,tick,type Input,type Player} from './lan-rules'
+import {initial,member,idle,remove,step,tick,type Input,type Player,type State} from './lan-rules'
 
 const secret=()=>randomBytes(18).toString('hex')
 const creator=secret(),invite=secret()
-const interfaces=Object.values(networkInterfaces()).flat().filter(a=>a&&a.family==='IPv6'&&!a.internal).map(a=>a!)
+const interfaces=Object.entries(networkInterfaces()).flatMap(([name,list])=>
+  (list||[]).flatMap(a=>a.family==='IPv6'&&!a.internal?[{...a,name}]:[]))
 const allowed=new BlockList()
 allowed.addAddress('::1','ipv6')
 for(const a of interfaces){
-  const bits=Number(a.cidr?.split('/')[1])||64
-  allowed.addSubnet(a.address.split('%')[0],Math.max(64,bits),'ipv6')
+  // Temporary addresses can be reported as /128 on a shared LAN.
+  allowed.addSubnet(a.address.split('%')[0],64,'ipv6')
 }
 const port=Number(process.env.SANTA_PORT||12255)
 const urls=[...new Set(interfaces.map(a=>a.address.split('%')[0]))]
   .sort((a,b)=>Number(a.startsWith('fe80'))-Number(b.startsWith('fe80')))
   .map(a=>'http://['+a+']:'+port+'/'+invite+'/')
+const adapters=urls.map(url=>interfaces.find(a=>url.includes('['+a.address.split('%')[0]+']'))?.name??'')
 const s=initial()
 const inputs=new Map<number,Input>()
-type Client={p:Player,last:number,out?:ServerResponse}
+type Client={p:Player,last:number,out?:ServerResponse,base?:State}
 const clients=new Map<string,Client>()
 let next=1
 function reset(){
-  const players=s.players.map(p=>Object.assign(p,member(p.id,p.name,p.id===s.owner)))
+  const players=s.players.filter(p=>!p.bot).map(p=>Object.assign(p,member(p.id,p.name,p.id===s.owner)))
   Object.assign(s,initial(),{players,owner:s.owner})
   inputs.clear()
 }
@@ -43,15 +47,30 @@ function snapshot(p:Player){
   return {...s,players:s.players.map(a=>a.ghost&&!p.ghost?{...a,hero:-1}:a)}
 }
 function publish(){
-  for(const {p,out} of clients.values())if(out&&!out.writableEnded&&out.writableLength<32768)
-    out.write('data: '+JSON.stringify(snapshot(p))+'\n\n')
+  if(!clients.size)return
+  // Player fields are scalar. Ground items and route points are replaced on change.
+  const frame={...s,players:s.players.map(p=>({...p})),loot:s.loot.slice(),
+    gifts:s.gifts.slice(),neck:s.neck.slice(),pressAt:s.pressAt.slice(),print:s.print.slice(),cut:s.cut.slice()}
+  const packets=new Map<State|undefined,string>()
+  for(const client of clients.values()){
+    const {out,p,base}=client
+    if(!out||out.writableEnded||out.writableLength>8192)continue
+    if(s.phase==='select'){
+      out.write('data: '+JSON.stringify(snapshot(p))+'\n\n')
+      client.base=undefined
+      continue
+    }
+    if(!packets.has(base))packets.set(base,'data: '+JSON.stringify(delta(base,frame))+'\n\n')
+    out.write(packets.get(base)!)
+    client.base=frame
+  }
 }
 function accept(p:Player,v:Record<string,unknown>){
   const old=inputs.get(p.id)??idle()
   const axis=(n:unknown)=>n===-1||n===1?n:0
   const yaw=typeof v.yaw==='number'&&Number.isFinite(v.yaw)?v.yaw%(2*Math.PI):p.yaw
   inputs.set(p.id,{f:axis(v.f),r:axis(v.r),yaw,run:!!v.run,use:!!v.use,
-    c:old.c||!!v.c,med:old.med||!!v.med,lamp:old.lamp||!!v.lamp,
+    hold:!!v.hold,skill:old.skill||!!v.skill,c:old.c||!!v.c,med:old.med||!!v.med,check:old.check||!!v.check,
     drink:old.drink||!!v.drink,tap:old.tap||!!v.tap,swing:old.swing||!!v.swing})
 }
 function command(v:Record<string,unknown>,local:boolean){
@@ -67,14 +86,23 @@ function command(v:Record<string,unknown>,local:boolean){
     const token=secret(),p=member(next++,name,!s.players.length)
     if(!s.players.length)s.owner=p.id
     s.players.push(p);clients.set(token,{p,last:Date.now()})
-    return {key:token,id:p.id,urls}
+    return {key:token,id:p.id,urls,adapters}
   }
   if(!client)throw Error('房间连接已过期')
   const p=client.p,owner=s.owner===p.id
   client.last=Date.now()
   switch(v.op){
-    case 'resume':return {key,id:p.id,urls}
+    case 'resume':return {key,id:p.id,urls,adapters}
     case 'leave':leave(key);break
+    case 'bot':
+      if(owner&&s.phase==='lobby'&&s.players.length<4){
+        const id=next++
+        s.players.push({...member(id,'练习机 '+id,false),bot:true,ready:true})
+      }
+      break
+    case 'removeBot':
+      if(owner&&s.phase==='lobby')s.players=s.players.filter(a=>!a.bot||a.id!==v.id)
+      break
     case 'start':
       if(owner&&s.phase==='lobby')s.phase='select'
       break
@@ -109,6 +137,7 @@ function walk(path:string){
     else if(f.isFile())assets.set(file,readFileSync(join(directory,file)))
   }
 }
+const compressed=new Map<string,Buffer>()
 const types:Record<string,string>={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2','.wav':'audio/wav'}
 function serve(req:IncomingMessage,res:ServerResponse){
   const addr=req.socket.remoteAddress?.split('%')[0]||''
@@ -119,15 +148,15 @@ function serve(req:IncomingMessage,res:ServerResponse){
   res.setHeader('X-Frame-Options','DENY')
   if(!allowed.check(addr,'ipv6')||!/^\[[a-f0-9:]+\]:\d+$/i.test(host)||
     (req.headers.origin&&req.headers.origin!=='http://'+host)){
-    res.writeHead(403).end();return
+    res.writeHead(403,{'Content-Type':'text/plain; charset=utf-8'}).end('邀请被拒绝。请从同一局域网的 IPv6 /64 直连，检查系统代理，或使用联机加入。');return
   }
   const [path,query]=(req.url||'/').split('?')
   if(req.method==='GET'&&path==='/events'){
     const client=clients.get(new URLSearchParams(query).get('key')||'')
     if(!client){res.writeHead(403).end();return}
     client.out?.end()
-    client.out=res
-    res.writeHead(200,{'Content-Type':'text/event-stream','Connection':'keep-alive'})
+    client.base=undefined;client.out=res
+    res.writeHead(200,{'Content-Type':'text/event-stream','Connection':'keep-alive','Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no'})
     res.write('retry: 900\n\n')
     res.on('close',()=>{if(client.out===res)client.out=undefined})
     publish();return
@@ -150,8 +179,13 @@ function serve(req:IncomingMessage,res:ServerResponse){
   if(!path.startsWith(prefix)){res.writeHead(404).end();return}
   const file=path===prefix?'/lan.html':path.slice(prefix.length-1),body=assets.get(file)
   if(req.method!=='GET'||!body){res.writeHead(404).end();return}
+  if(/^\/assets\/.+-[\w-]{8,}\./.test(file))res.setHeader('Cache-Control','private, max-age=31536000, immutable')
+  res.setHeader('Vary','Accept-Encoding')
+  const zipped=compressed.get(file)
+  const gzip=zipped&&/\bgzip\b/.test(req.headers['accept-encoding']||'')
+  if(gzip)res.setHeader('Content-Encoding','gzip')
   res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream'})
-  res.end(body)
+  res.end(gzip?zipped:body)
 }
 function launch(link:string){
   console.log('\n'+link+'\n')
@@ -160,22 +194,30 @@ function launch(link:string){
 }
 function hostGame(){
   walk('')
-  const server=createServer(serve)
+  for(const [name,bytes] of assets)if(/\.(html|css|js)$/.test(name))compressed.set(name,gzipSync(bytes,{level:3}))
+  const server=createServer({noDelay:true,keepAlive:true,keepAliveTimeout:15000},serve)
   server.maxConnections=80
   server.listen({host:'::',port,ipv6Only:true},()=>{
     console.log('房主专用地址，请勿转发。浏览器中创建房间后复制邀请。关闭此窗口结束服务。')
     launch('http://[::1]:'+port+'/'+invite+'/#'+creator)
   })
   let n=0
-  setInterval(()=>{
+  let nextTick=performance.now()
+  function simulate(){
     for(const [k,c] of clients){
       const age=Date.now()-c.last
       if(age>700)inputs.delete(c.p.id)
       if(age>(s.phase==='loading'?90000:20000))leave(k)
     }
-    tick(s,inputs)
+    // Accumulate elapsed time so coarse Windows timers don't slow the game clock.
+    const now=performance.now()
+    if(now<nextTick){setTimeout(simulate,Math.ceil(nextTick-now));return}
+    nextTick=Math.max(nextTick,now-100)
+    do{tick(s,inputs);nextTick+=step*1000}while(now>=nextTick)
     if(s.phase==='play'||s.phase==='count'||++n%5===0)publish()
-  },step*1000)
+    setTimeout(simulate,Math.max(1,Math.ceil(nextTick-performance.now())))
+  }
+  simulate()
 }
 // Browsers cannot put an interface scope on a link-local IPv6 URL.
 // Bind a loopback-only bridge to the single literal address of this invite.
@@ -185,10 +227,10 @@ async function bridge(){
   rl.close()
   const m=raw.match(/^http:\/\/\[([a-f0-9:]+)\]:(\d{1,5})\/([a-f0-9]{36})\/?$/i)
   if(!m||!isIPv6(m[1]))throw Error('邀请格式不正确')
-  if(!m[1].startsWith('fe80:'))return launch(raw)
+  if(!allowed.check(m[1],'ipv6'))throw Error('仅支持本地 IPv6 /64 邀请')
   const port=Number(m[2])
-  for(const a of interfaces.filter(a=>a.scopeid)){
-    const hostname=m[1]+'%'+a.scopeid
+  const hosts=m[1].startsWith('fe80:')?interfaces.filter(a=>a.scopeid).map(a=>m[1]+'%'+a.scopeid):[m[1]]
+  for(const hostname of hosts){
     const ok=await new Promise<boolean>(resolve=>{
       const probe=request({hostname,port,path:'/'+m[3]+'/',headers:{host:'['+m[1]+']:'+port}},res=>{
         res.resume();resolve(res.statusCode===200)
@@ -201,7 +243,7 @@ async function bridge(){
       if(!host?.startsWith('[::1]:')||req.headers.origin&&req.headers.origin!=='http://'+host){
         res.writeHead(403).end();return
       }
-      const remote=request({hostname,port,path:req.url,method:req.method,headers:{host,'content-type':req.headers['content-type']||''}},r=>{
+      const remote=request({hostname,port,path:req.url,method:req.method,headers:{host:'['+m[1]+']:'+port,'accept-encoding':req.headers['accept-encoding']||'','content-type':req.headers['content-type']||''}},r=>{
         res.writeHead(r.statusCode||502,r.headers);r.pipe(res)
       })
       res.on('close',()=>remote.destroy())

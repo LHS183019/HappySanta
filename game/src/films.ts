@@ -1,14 +1,17 @@
 import * as T from 'three'
-import {general} from './finale-art'
+import {uniform} from './fabrics'
+import {createWorld} from './world'
+import {boxes} from './factory'
+import {general,arena} from './finale-art'
 import {portraitSurface} from './portrait'
 import type {champion} from './champions'
-import {model,neutralFit,fitSister} from './uniform'
+import {model,neutralFit,fitSister,courtDetails} from './uniform'
 import portraits from './friends.png?inline'
 import xu from './xu.webp?inline'
 
 const {sin,cos,PI}=Math
 const step=T.MathUtils.smoothstep
-export const rideLength=18,closingLength=23
+export const rideLength=21,closingLength=23
 const cube=new T.BoxGeometry(),round=new T.SphereGeometry(.5,12,9)
 const cone=new T.ConeGeometry(.5,1,8)
 function piece(parent:T.Object3D,c:number,x:number,y:number,z:number,w:number,h:number,d:number,geometry:T.BufferGeometry=cube){
@@ -50,7 +53,7 @@ function portrait(head:T.Group,i:number){
   }
 }
 
-// The three friends keep the same winter clothes and gestures on campus.
+// Studio, campus and LAN share the same rig and costume.
 export function friend(parent:T.Object3D,i:number){
   const rig=model(1),{root,body,head,arms:limbs}=rig
   parent.add(root)
@@ -60,14 +63,59 @@ export function friend(parent:T.Object3D,i:number){
   bust.scale.setScalar(.74)
   portrait(bust,i)
   root.getObjectByName('验件槌')!.removeFromParent()
-  const wool=[0xf3bf68,0x8c1d23,0xdad3b8][i]
-  const cloth=new T.MeshLambertMaterial({color:[0x356281,0x876244,0x235449][i],side:T.DoubleSide})
-  rig.coat.material=cloth
-  for(const {shoulder} of limbs)for(const mesh of shoulder.children)
-    if(mesh instanceof T.SkinnedMesh)mesh.material=cloth
-  piece(body,wool,0,.574,.009,.294,.119,.263,round)
-  piece(body,wool,.055,.411,.147,.091,.318,.032).rotation.z=.105
-  for(let k=0;k<4;k++)piece(body,gold,0,.077+k*.1,.132,.022,.022,.018,round)
+  uniform(rig.coat,i)
+  const cream=0xfff7e3
+  for(const {shoulder,hip,knee,s,wrist} of limbs){
+    for(const mesh of shoulder.children)if(mesh instanceof T.SkinnedMesh){
+      if(i===0){
+        mesh.material=new T.MeshLambertMaterial({color:0x171a25})
+        const pos=mesh.geometry.attributes.position
+        for(let k=0;k<pos.count;k++){
+          const scale=.59+.28*T.MathUtils.smoothstep(pos.getY(k),-.55,-.08)-.075*Math.exp(-(((pos.getY(k)+.3)/.05)**2))
+          pos.setX(k,pos.getX(k)*scale);pos.setZ(k,pos.getZ(k)*scale)
+        }
+        mesh.geometry.computeVertexNormals()
+      }else uniform(mesh,i,'sleeve')
+    }
+    if(i===0){
+      wrist.scale.setScalar(1.09)
+      courtDetails(wrist,knee)
+    }
+    const cuff=wrist.children.find(m=>m instanceof T.Mesh)
+    if(cuff instanceof T.Mesh)cuff.material=new T.MeshLambertMaterial({color:i?cream:0x76dcca})
+    if(i===0){
+      for(const m of hip.children)if(m instanceof T.SkinnedMesh){
+        uniform(m,0,s>0?'number':'shorts')
+        const pos=m.geometry.attributes.position
+        for(let k=0;k<pos.count;k++){
+          const scale=.66+.38*T.MathUtils.smoothstep(pos.getY(k),-.48,-.24)+.12*Math.exp(-(((pos.getY(k)+.62)/.12)**2))
+          pos.setX(k,pos.getX(k)*scale);pos.setZ(k,pos.getZ(k)*scale)
+        }
+        m.geometry.computeVertexNormals()
+      }
+      piece(body,0x77ded6,s*.139,.482,.028,.023,.161,.144,round).rotation.z=-s*.21
+    }else if(i===1){
+      // Backpack webbing, adjusters and folded lapels.
+      piece(body,ink,s*.142,.383,.105,.036,.374,.039,round).rotation.z=-s*.09
+      piece(body,0x39333b,s*.143,.243,.123,.043,.042,.018)
+      piece(body,cream,s*.082,.422,.121,.078,.303,.053,round).rotation.z=-s*.35
+      piece(body,0x918d84,s*.067,.358,.149,.018,.018,.008,round)
+    }else{
+      piece(shoulder,cream,0,-.087,0,.195,.292,.208,round)
+      piece(body,cream,s*.047,.437,.138,.075,.195,.054,round).rotation.z=s*.38
+      piece(body,0xf6edc6,s*.045,.34,.149,.069,.19,.043,cone).rotation.z=s*.15
+    }
+  }
+  if(i===1){
+    piece(body,ink,0,.216,-.17,.356,.532,.205,round)
+    piece(body,0x363343,0,.151,-.248,.269,.284,.097,round)
+    piece(body,cream,0,.538,-.089,.427,.232,.266,round)
+  }
+  if(i===2){
+    piece(body,0xc5984c,0,.45,.17,.065,.075,.028,round)
+    piece(body,0x2a7454,0,.45,.182,.043,.056,.019,round)
+  }
+  piece(body,[0x83dfd1,cream,0xffeaba][i],0,.576,.009,.219,.082,.205,round)
   return {...rig,limbs}
 }
 
@@ -97,13 +145,27 @@ export function films(){
   const sisters=[0,1,2].map(model)
   for(const g of sisters)road.add(g.root)
   const track=group(road)
-  // The loading hall ends at z=7. The last pair of rail posts marks the drop.
-  piece(track,0xadbdd1,0,-.124,29.4,36,.24,106.8)
-  piece(track,0x38445a,0,-9.24,80,36,18,5.6)
-  piece(track,0x594c43,0,0,-8.5,16,.012,31)
-  piece(track,ink,0,6,-8.5,16,.33,31)
-  piece(track,0x594c43,0,3,-24,16,6,.4)
-  piece(track,0x473a31,0,5.31,7,16,1.55,.44)
+  // Align the original zone-three loading pad with the animated sled.
+  const bay=new T.Scene()
+  bay.rotation.y=PI;bay.position.x=66;road.add(bay)
+  const loading=boxes.flatMap(b=>{
+    if(b.kind==='tree')return [b]
+    if(b.kind==='sled'||b.x+b.w/2<59||b.z< -17.1)return []
+    if(Math.abs(b.x-66)>b.w/2+3||Math.abs(b.z)>17)return [b]
+    if(b.kind!=='wall')return []
+    const left=b.x-b.w/2,right=b.x+b.w/2
+    return [[left,63],[69,right]].filter(([a,c])=>c>a).map(([a,c])=>({...b,x:(a+c)/2,w:c-a}))
+  })
+  // Close side-room openings beyond the playable set, leaving the runway clear.
+  for(const side of [-1,1]){
+    for(const [x,w] of side<0?[[61,4],[84.5,31]]:[[80,40]]){
+      loading.push({kind:'wall',x,z:side*17.35,w,d:.21})
+    }
+  }
+  const updateBay=createWorld(bay,loading)
+  piece(track,0xadbdd1,0,-.124,63.4,36,.24,92.8)
+  piece(track,0x38445a,0,-9.24,107,36,18,5.6)
+  piece(track,0x473a31,0,5.53,17,6,2.14,.44)
   const dispatch=document.createElement('canvas')
   dispatch.width=768;dispatch.height=128
   const board=dispatch.getContext('2d')!
@@ -112,34 +174,23 @@ export function films(){
   board.textAlign='center';board.fillText('03　装车站　／　出口',384,91)
   const signMap=new T.CanvasTexture(dispatch);signMap.colorSpace=T.SRGBColorSpace
   const exit=new T.Mesh(new T.PlaneGeometry(5.4,.9),new T.MeshBasicMaterial({map:signMap}))
-  exit.position.set(0,5.2,6.76);exit.rotation.y=PI;track.add(exit)
+  exit.position.set(0,5.2,16.76);exit.rotation.y=PI;track.add(exit)
   for(let j=-9;j<=9;j++){
     const y=4.06+.38*(j/9)**2
-    piece(track,ink,j*.379,y,6.75,.39,.04,.04).rotation.z=j*.025
-    piece(track,gold,j*.379,y-.096,6.75,.118,.185,.118,round).material.emissive.setHex(j%2?0xffb031:0xcf2914)
+    piece(track,ink,j*.379,y,16.75,.39,.04,.04).rotation.z=j*.025
+    piece(track,gold,j*.379,y-.096,16.75,.118,.185,.118,round).material.emissive.setHex(j%2?0xffb031:0xcf2914)
   }
   for(const side of [-1,1]){
-    piece(track,0x718296,side*.69,0,44.9,.075,.011,75.7)
-    piece(track,0x403537,side*8,3,-8.5,.32,6,31)
-    piece(track,0x715e4c,side*5.75,2.4,7,4.5,4.8,.43)
-    piece(track,red,side*3.55,2.28,7,.27,4.56,.49)
-    for(let j=0;j<10;j++){
-      const bay=group(track,side*5.6,0,5-j*2.9)
-      for(let k=0;k<=j%3;k++){
-        piece(bay,0x976339,0,.71+1.4*k,0,2.1,1.36,2.2)
-        piece(bay,0x533323,0,.71+1.4*k,0,2.13,.13,2.22)
-        piece(bay,0xe6c899,-side*1.06,.9+1.4*k,.36,.03,.36,.57)
-      }
-      piece(bay,0xfee3b3,-side*3.4,5.49,0,2,.12,.39).material.emissive.setHex(0xffd2a2)
-    }
-    for(let j=0;j<11;j++){
-      const z=10+j*7
+    piece(track,0x718296,side*.69,0,63.4,.075,.011,92.8)
+    piece(track,red,side*3,2.28,17,.27,4.56,.49)
+    for(let j=0;j<14;j++){
+      const z=18+j*7
       piece(track,0x624939,side*3.7,.61,z,.18,1.22,.18)
       piece(track,0xff9127,side*3.7,1.13,z,.2,.2,.2).material.emissive.setHex(0xe23908)
     }
     piece(track,red,side*2.96,.57,82,1.52,.14,.13).rotation.z=side*.56
     for(let j=0;j<8;j++)
-      piece(track,0x35455c,side*(9+2*j),-4,96+j*3,17,18+j%4*6,19,cone)
+      piece(track,0x35455c,side*(9+2*j),-4,123+j*3,17,18+j%4*6,19,cone)
   }
   Array.from({length:42},(_,j)=>{
     const g=group(track,(j%2?1:-1)*(5.1+2.64*sin(j*52)**2))
@@ -148,7 +199,7 @@ export function films(){
       piece(g,0x143e42,0,2+1.2*k,0,3.8-k*.77,3,3.8-k*.77,cone)
       piece(g,snow,0,2.53+1.2*k,0,3.31-k*.707,2.43,3.31-k*.707,cone)
     }
-    g.position.z=10+Math.floor(j/2)*3.5
+    g.position.z=19+Math.floor(j/2)*3.1
     return g
   })
   const flakes=new T.BufferGeometry()
@@ -156,11 +207,18 @@ export function films(){
   flakes.setAttribute('position',new T.BufferAttribute(dots,3))
   const storm=new T.Points(flakes,new T.PointsMaterial({color:0xe3efff,size:.055}))
   scene.add(storm)
-  const ice=piece(square,0x738597,0,-.12,0,70,.235,70)
-  const ring=piece(square,gold,0,.014,0,1,1,1,new T.RingGeometry(2.97,3,72))
-  ring.rotation.x=-PI/2
+  const court=arena()
+  court.passage.visible=false
+  square.add(court.scene)
+  piece(campus,0xceb9a1,0,-.12,0,70,.235,70)
   const queen=general();square.add(queen.root);queen.sword.visible=false
   const friends=[0,1,2].map(i=>friend(square,i))
+  // Lao Zhou is the green-caped sister, separate from Jingyi and Wang.
+  const zhou=model(2)
+  square.add(zhou.root)
+  zhou.root.getObjectByName('星灯杖')?.removeFromParent()
+  zhou.root.position.set(2.2,0,-5.2)
+  zhou.root.rotation.y=-.41
   const warmth=new T.PointLight(0xffb460,14,9)
   warmth.position.set(0,2.8,1.6);square.add(warmth)
   // Red campus gate, eaves, stone steps and a bicycle by the wall.
@@ -199,9 +257,11 @@ export function films(){
     road.visible=!end;square.visible=end
     const day=end?step(t,14.8,17.8):0
     sky.setHex(0x162239).lerp(new T.Color(0xf8d4a0),day)
-    fog.color.copy(sky);ice.material.color.setHex(0x718294).lerp(new T.Color(0xceb9a1),day)
-    ring.visible=day<.4;campus.visible=day>0
-    campus.position.y=-6*(1-day)
+    if(end)sky.setHex(0x281117).lerp(new T.Color(0xf8d4a0),day)
+    fog.color.copy(sky)
+    court.scene.visible=day<.5;campus.visible=day>=.5
+    if(end)court.wind(still?0:t)
+    sun.visible=light.visible=!end||campus.visible
     storm.visible=day<.52
     storm.rotation.y=still?0:t*.064
     storm.position.y=-t*.18
@@ -211,7 +271,7 @@ export function films(){
       const climb=step(t,.24,1.94),sit=step(t,1.33,2.23)
       const glance=step(t,2.08,3.04)*(1-step(t,4.9,5.66))
       const drive=Math.max(0,t-6),z=drive<2?2.25*drive*drive:9*(drive-1)
-      const fall=Math.max(0,t-16.2),drop=4.9*fall*fall
+      const fall=Math.max(0,t-19.2),drop=4.9*fall*fall
       const sway=still?0:.24*sin(t*1.94)*step(drive,0,1)
       sled.position.set(sway,.026-drop,z)
       sled.rotation.set(.95*fall,.036*sway,still?0:.47*fall)
@@ -225,11 +285,13 @@ export function films(){
         arm.shoulder.rotation.x=-.46-.86*sit+.46*glance-1.7*fall
         arm.elbow.rotation.x=-.39
       }
-      storm.visible=z>5;storm.position.z=z+4
+      bay.visible=z<53
+      if(bay.visible)updateBay(t+1,2,63)
+      storm.visible=z>16;storm.position.z=z+4
       for(const [i,g] of sisters.entries()){
         const stride=.78*sin(t*12+i*3)
-        const chase=t<6?-20+t*2.22:Math.min(81,z-6.68+4.18*step(drive,1,7))
-        g.root.position.set((i-1)*1.88+.19*sin(t*1.9-i),.09*Math.abs(stride),chase-.56*Math.abs(i-1))
+        const chase=t<6?-12+t:Math.min(108,z-6-1.4*step(drive,0,2)+4.7*step(drive,4,7.8)-4.3*step(drive,8.5,10.1))
+        g.root.position.set((i-1)*1.43+.19*sin(t*1.9-i)+.93*step(t,11.8,13.1)*(1-step(t,14.7,16)),.09*Math.abs(stride),chase-.56*Math.abs(i-1))
         g.body.rotation.x=.31;g.drape(stride)
         for(const arm of g.arms){
           arm.hip.rotation.x=stride*arm.s
@@ -243,22 +305,22 @@ export function films(){
         eye.lookAt(runner.position.x*.7,1.07+climb*.38+.37*push,0)
       }else if(t<4.9){
         eye.position.set(0,1.92,-1.24)
-        eye.lookAt(0,1.17,-9)
+        eye.lookAt(0,1.25,-7)
       }else if(t<6.18){
         eye.position.set(-1.39,2.05,2.16*wide)
         eye.lookAt(0,1.46,0)
-      }else if(t<16.2){
+      }else if(t<19.2){
         // Sweep around the rider, keeping the pursuers between camera and gate.
-        const reverse=step(t,9.46,10.98)*(1-step(t,12.83,14.23))
+        const reverse=step(t,11.46,12.98)*(1-step(t,14.83,16.23))
         const a=PI*(1-reverse),r=3.97*Math.min(1.22,wide)
-        eye.position.set(sway+sin(a)*r,2.75+.82*step(t,14,16.2),z+cos(a)*r)
-        const exitView=1-step(t,6.6,7.52)
-        eye.lookAt(sway,.99+1.55*exitView-.71*step(t,14.2,16.2),z+(reverse*2-1)*1.34)
+        const edge=step(t,16.23,19.2)
+        eye.position.set(sway+sin(a)*r,3.04+.53*edge,z+cos(a)*r)
+        eye.lookAt(sway,1.56-.94*edge,z-cos(a)*2.85)
       }else{
-        eye.position.set(5.8*step(fall,0,.88),3.57-drop*.27,82.8-3.97*Math.min(1.22,wide)+fall*6)
-        eye.lookAt(0,.28-drop,z+1.34)
+        eye.position.set(5.8*step(fall,0,.88),3.57-drop*.27,109.8-3.97*Math.min(1.22,wide)+fall*6)
+        eye.lookAt(sway,.62-drop,z+2.85)
       }
-      return t<5.1?'':t<6.8?'快走！':t<10.66?'':t<13.39?'她们要追上来了！':t<14.86?'':t<16.82?'前面是悬崖！':''
+      return t<5.1?'':t<6.8?'快走！':t<12.66?'':t<15.39?'她们要追上来了！':t<17.86?'':t<19.82?'前面是悬崖！':''
     }
     storm.position.z=0
     const stand=step(t,10.3,14),who=Math.min(2,Math.floor(Math.max(0,t-1.5)/3.6))
@@ -276,16 +338,21 @@ export function films(){
       arm.shoulder.rotation.x=-arm.s*stride
     }
     queen.drape(stride)
+    zhou.root.visible=day<.5
+    zhou.root.scale.setScalar(2.3)
+    zhou.head.rotation.x=.3+.035*sin(t*2)
+    zhou.drape(.06*sin(t*2))
     for(const [i,g] of friends.entries()){
       const appear=step(t,i*.4,1.2+i*.4),say=step(t,1.5+i*3.6,2.2+i*3.6)*(1-step(t,4.5+i*3.6,5.1+i*3.6))
       const a=(i-1)*1.54
-      g.root.position.set(sin(a)*3*(1-day)+[-1.68,.61,1.8][i]*day,-5*(1-appear),-cos(a)*3*(1-day)+day*(-2.3+walk*5+.22*Math.sin(i*3)))
+      g.root.position.set((i===1?-.98:0)*(1-day)+sin(a)*((i===1?3:4.3)+4*(1-appear))*(1-day)+[-1.68,.61,1.8][i]*day,0,-cos(a)*((i===1?3:4.3)+4*(1-appear))*(1-day)+day*(-2.3+walk*5+.22*Math.sin(i*3)))
       g.root.rotation.y=-a*(1-day)
-      g.root.scale.setScalar(1+(1-day)*(1.48+.08*say))
-      g.drape(stride)
+      const arriving=sin(appear*PI)*.41*sin(t*10)
+      g.root.scale.setScalar(i===1||day>=.5?1:2.3)
+      g.drape(stride+arriving)
       g.head.rotation.x=(1-day)*(.39+.082*sin(t*5)*say)
       for(const {hip,shoulder,s} of g.limbs){
-        hip.rotation.x=stride*s;shoulder.rotation.x=-stride*s-.97*say
+        hip.rotation.x=(stride+arriving)*s;shoulder.rotation.x=-(stride+arriving)*s-.97*say
         shoulder.rotation.z=s*(.085+.34*say)
       }
     }
@@ -293,18 +360,20 @@ export function films(){
       // Look back from above Jingyi's shoulder as each friend speaks.
       const a=(who-1)*1.54,side=who===2?-.37:.37
       const push=still?0:step(t,1.5+who*3.6,5.1+who*3.6)
-      const r=3-(3.18-.31*push)*Math.max(1,.91/eye.aspect)
-      eye.position.set(sin(a)*r+cos(a)*side,3.13+push*.105,-cos(a)*r+sin(a)*side)
-      eye.lookAt(3*sin(a),4.08,-3*cos(a))
+      const giant=who!==1,d=giant?4.3:3
+      const r=d-(giant?4.38-.36*push:1.97-.28*push)*Math.max(1,.91/eye.aspect)
+      eye.position.set((giant?0:-.98)+sin(a)*r+cos(a)*side,1.30+push*.105,-cos(a)*r+sin(a)*side)
+      eye.lookAt((giant?0:-.98)+d*sin(a),giant?3.17:1.39,-d*cos(a))
     }else if(t>=12.3&&t<14.8){
       const response=step(t,12.3,14.8)
-      eye.position.set(.97*(1-response),2.25,(2.52+.64*response)*wide)
-      eye.lookAt(0,1.2+.2*response,0)
+      eye.position.set(.97*(1-response),2.25+response,(2.52+8.8*response)*wide)
+      eye.lookAt(0,1.2+response,0)
     }else{
       const angle=still?0:.36*sin(t*.48)*(1-day)
-      eye.position.set(sin(angle)*9,3.4-1.65*day,cos(angle)*(10.4-2.67*day+walk*1.9)*wide)
-      eye.lookAt(0,2.22-day*.68,0)
+      eye.position.set(sin(angle)*9,2.34-.59*day,cos(angle)*(10.4-2.67*day+walk*1.9)*wide)
+      eye.lookAt(0,2.12-day*.58,0)
     }
+    court.clearView(eye.position)
     return t<1.5?'':t<5.1?'老许　静怡，城守住了。你可以回家了。':
       t<8.7?'老王　那只小奶蛙也在等妈妈接他回家。':
       t<12.3?'老潘　把刀放下吧。明早的课，咱们一起去。':

@@ -128,7 +128,7 @@ let previous=0
 const inspect=stare(sisters[1].root.getObjectByName('head')!)
 // Preserve the game head and the studio sculpt independently, including smile morphs.
 const sculpt=portraitSurface(-1),grin=smiling(sculpt)
-let detailed=true
+let detailed=false
 const faces=sisters.flatMap(({root},i)=>root.getObjectByName('sisterFace')!.children
   .filter((o):o is T.Mesh=>o instanceof T.Mesh&&o.name==='photographicFace')
   .map(mesh=>({mesh,original:mesh.geometry,alternate:i===1?grin:sculpt})))
@@ -137,7 +137,7 @@ function showFace(){
     mesh.geometry=detailed?alternate:original
     mesh.updateMorphTargets()
   }
-  button('faceMode').textContent=detailed?'对比原脸':'肖像建模'
+  button('faceMode').textContent=detailed?'当前：肖像脸 · 切换原版':'当前：原版脸 · 切换肖像'
 }
 button('faceMode').onclick=()=>{detailed=!detailed;showFace();menu()}
 showFace();menu()

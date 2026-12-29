@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import {nightWindow,wearyPaint,tileFloor,haloes,toyPrint} from './printworks'
 
 type Box = { x: number; z: number; w: number; d: number; kind: string }
-type Part = { transform: THREE.Matrix4; color: THREE.Color }
+type BindPart=(mesh:THREE.InstancedMesh,index:number,base:THREE.Matrix4)=>void
+type Part = { transform: THREE.Matrix4; color: THREE.Color; bind?:BindPart }
 const PI = Math.PI
 const iron = 0x303337, brass = 0xc7914f, red = 0x952631, cream = 0xf1dfbc, pine = 0x2d5850
 
@@ -17,7 +18,29 @@ function texture(width: number, height: number, paint: (g: CanvasRenderingContex
   return map
 }
 
-export function createWorld(scene: THREE.Scene, boxes: Box[], multiplayer=false) {
+export function createWorld(scene: THREE.Scene, boxes: Box[], multiplayer=false, lockerFront:number[]=[]) {
+  // Keep doors in the same instanced draws as the factory. Only the active
+  // door rewrites instance transforms, always relative to its closed pose.
+  let bind:BindPart|undefined
+  const lockerDoors:((angle:number,handle:THREE.Vector3)=>void)[]=[]
+  function hingedDoor(x:number,z:number,w:number,side:number){
+    const pivot=x-side*w*.4545
+    const parts:{mesh:THREE.InstancedMesh,index:number,base:THREE.Matrix4}[]=[]
+    bind=(mesh,index,base)=>parts.push({mesh,index,base})
+    const rotation=new THREE.Matrix4(),mat=new THREE.Matrix4()
+    const origin=new THREE.Matrix4().makeTranslation(-pivot,0,-z)
+    let previous=0
+    lockerDoors.push((angle,handle)=>{
+      if(angle===previous&&!angle)return
+      rotation.makeRotationY(-angle).setPosition(pivot,0,z).multiply(origin)
+      if(angle!==previous)for(const {mesh,index,base} of parts){
+        mesh.setMatrixAt(index,mat.multiplyMatrices(rotation,base))
+        mesh.instanceMatrix.needsUpdate=true
+      }
+      previous=angle
+      handle.set(x+.293*w*side,1.055,z+side*.154).applyMatrix4(rotation)
+    })
+  }
   let seed = 1225
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
   const pick = (colors: number[]) => colors[Math.floor(random() * colors.length)]
@@ -84,7 +107,7 @@ export function createWorld(scene: THREE.Scene, boxes: Box[], multiplayer=false)
     if (!shapes.has(geometry)) shapes.set(geometry,new Map())
     const paints = shapes.get(geometry)!
     if (!paints.has(material)) paints.set(material,[])
-    paints.get(material)!.push({transform:matrix.matrix.clone(), color:new THREE.Color(color)})
+    paints.get(material)!.push({transform:matrix.matrix.clone(), color:new THREE.Color(color),bind})
   }
   const block = (x:number,y:number,z:number,w:number,h:number,d:number,c:number,rz=0,ry=0,m:THREE.Material=solid) =>
     part(box,m,c,x,y,z,w,h,d,0,ry,rz)
@@ -468,11 +491,16 @@ export function createWorld(scene: THREE.Scene, boxes: Box[], multiplayer=false)
     if(kind==='tree') {
       christmasTree(x,z,Math.min(w,d)*.5)
     } else if(kind==='locker') {
-      // A scratched olive school locker. The metal vents remain readable from either side.
-      curved(x,1.18,z,w,2.36,d,0x354840)
+      const front=lockerFront[lockerDoors.length]??1
+      if(multiplayer){
+        curved(x,1.18,z-front*(d-.082)/2,w,2.36,.082,0x354840)
+        curved(x,.071,z,w,.142,d,0x354840)
+        for(const s of [-1,1])curved(x+s*(w-.077)/2,1.18,z,.077,2.36,d,0x354840)
+      }else curved(x,1.18,z,w,2.36,d,0x354840)
       curved(x,2.27,z,w+.049,.23,d+.074,0x617469)
-      for(const s of [-1,1]){
+      for(const s of multiplayer?[front]:[-1,1]){
         const f=z+s*d*.5
+        if(multiplayer)hingedDoor(x,f,w,s)
         curved(x,1.19,f,w*.909,2.141,.059,0x516f65)
         const h=x+.293*w*s
         for(let j=0;j<5;j++){
@@ -485,7 +513,10 @@ export function createWorld(scene: THREE.Scene, boxes: Box[], multiplayer=false)
         part(handleArc,solid,brass,h,1.055,f+s*.057,.225,.116,.166,0,-s*PI/2,-PI/2)
         for(const dy of [-.214,.214])bead(h,1.055+dy,f+s*.059,.038,brass)
         block(h,1.29,f+s*.087,.081,.024,.046,0xd2ac70,0,0,lit)
-        halo.add(h,1.29,f+s*.103,0xccac72,.42)
+        bind=undefined
+        if(!multiplayer)halo.add(h,1.29,f+s*.103,0xccac72,.42)
+      }
+      for(const s of [-1,1]){
         for(let j=0;j<4;j++)block(x+w*.499*s,1.89-.074*j,z,.017,.034,d*.64,0x17231f)
       }
     } else if(kind==='desk'){
@@ -789,9 +820,11 @@ export function createWorld(scene: THREE.Scene, boxes: Box[], multiplayer=false)
       const batch=new THREE.InstancedMesh(geometry,material,parts.length)
       parts.forEach((p,i)=>{
         batch.setMatrixAt(i,p.transform)
+        p.bind?.(batch,i,p.transform)
         batch.setColorAt(i,p.color)
       })
       batch.computeBoundingSphere()
+      if(parts.some(p=>p.bind))batch.boundingSphere!.radius+=2
       group.add(batch)
     }
   }
@@ -839,5 +872,5 @@ export function createWorld(scene: THREE.Scene, boxes: Box[], multiplayer=false)
     fluorescent.color.setScalar(.84+.029*Math.sin(time*11.4))
   }
   update(0,0,0)
-  return update
+  return Object.assign(update,{lockerDoors})
 }

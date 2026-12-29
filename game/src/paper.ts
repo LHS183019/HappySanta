@@ -276,7 +276,7 @@ function sheet(texture:T.CanvasTexture){
   return page
 }
 
-function yarn(){
+export function yarn(){
   const {c,texture}=surface(128,128)
   c.fillStyle='#b5aaa1';c.fillRect(0,0,128,128)
   for(let x=-8;x<=128;x+=16)for(let y=-12;y<=128;y+=16){
@@ -291,7 +291,7 @@ function yarn(){
 }
 
 type Stitch=[x:number,y:number,z:number,radius:number]
-function glove(night:boolean) {
+export function glove(night:boolean) {
   const hand=new T.Group()
   hand.name='leftGlove'
   const map=yarn()

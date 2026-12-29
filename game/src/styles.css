@@ -1,3 +1,4 @@
+@import './locker.css';
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 :root{--ink:#362820;--red:#892922;--amber:#ffdfa2;--rim:clamp(12px,2.25vw,38px);--left:max(var(--rim),env(safe-area-inset-left));--right:max(var(--rim),env(safe-area-inset-right));--top:max(14px,env(safe-area-inset-top))}
@@ -7,8 +8,6 @@ canvas{image-rendering:pixelated}
 #shade{background:radial-gradient(ellipse,transparent 34%,#150d1850 73%,#02030adc),repeating-linear-gradient(#0000 0 2px,#0900031f 2px 3px);pointer-events:none;transition:box-shadow .35s}
 #shade:after{content:'';position:absolute;inset:0;background:var(--stock);opacity:.22;mix-blend-mode:soft-light}
 #shade.danger{box-shadow:inset 0 0 16vmin 5vmin #970f0fb3}
-#slats{pointer-events:none;background:radial-gradient(ellipse,#0000 28%,#060809db 76%),repeating-linear-gradient(#04080b 0 7vh,#182326 7.1vh 7.7vh,#040709bb 8vh,#0000 8.4vh 14vh);animation:shut .19s ease-out}
-@keyframes shut{from{transform:translateX(-85%)}}
 button{cursor:pointer;touch-action:manipulation;font:inherit;font-weight:bold;color:inherit;min-height:46px;min-width:46px;border:0;background:transparent;transition:color .15s,background .15s}
 button:disabled{opacity:.5;cursor:default}
 button:focus-visible{outline:2px solid #ffdfa2;outline-offset:2px}

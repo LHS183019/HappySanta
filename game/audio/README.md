@@ -10,15 +10,18 @@
 | freeze.wav | 青蒸说木头人，停止移动，听铃后再走 | 建议 1.3 秒以内 |
 | hum.mp3 | 老周在岔路封路时哼唱 | 约 6 秒，单次播放 |
 | paper.mp3 | 举起清单 | 短纸响 |
-| hinge.mp3 | 进柜 | 单次门轴声 |
+| unlatch.wav、relatch.wav | 进柜、出柜，搜柜时开门与关门 | 各用一段独立的门锁声 |
 | press.mp3 | 压印和机械操作 | 短撞击声 |
 
-此外有 22 条 WAV 可单独试听、替换。以下列出不含扩展名的文件名。
+单人和联机共用音效表，以下文件除特别标注外均为 WAV。
 
-- walk、boot、heel、drag 分别是玩家、Jane、青蒸和老周的脚步。
-- leave、door、gate、lid 分别是出柜、推开侧门、开闸和礼盒掀盖。
-- light、fold 对应手电开关、收清单。star、tree、name、address、cut、lever、boat 对应星灯、点树、两联、剪票、拉闸和登车。
+- 硬地、木板、软地各使用三段脚步（hard1–3、wood1–3、soft1–3）。同一材质连续两步不会重复，并有小幅音高变化。录音带中的第一条硬地音保留旧的 walk 存储键。boot、heel、drag 分别是 Jane、青蒸和老周。
+- push、shut 是开门和关门。lightOn、lightOff 是手电开关。gate、lid 分别是开闸和礼盒掀盖。
+- pursuit、wrap、pray 分别是进入追击、套麻袋、祈祷。挥击、命中、扎口、维修和校准失败默认复用 blade、slam、fold、lever 和 sputter 的素材，可在录音带中单独替换。
+- fold 是收清单。star、tree、name、address、cut、lever、boat 对应星灯、点树、两联、剪票、拉闸和登车。
 - giggle 是青蒸探头。blade、egg、slam、roar 对应终战的拔剑、投掷、重击及奶娃大笑。
+
+新增拟音由 [cut-foley.py](../scripts/cut-foley.py) 从项目根目录的 SFX 录音中裁切。构建只依赖已裁好的文件。
 
 要给其他人分发自定义音频，请在此目录按原格式、原文件名替换，回到 game 目录运行 `npm run build`。如果试听仍是旧版，请先点对应音轨的「还原」，浏览器内的版本优先。
 

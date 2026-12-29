@@ -153,7 +153,7 @@ export class Hunt {
   private thoughtTime=0
   private met=false
   private round=0
-  private wait=6+Math.random()*19
+  private wait=10+Math.random()*35
   private tempo=1
   private pursuitStep=0
   private nextStep?:Point
@@ -374,7 +374,7 @@ export class Hunt {
     const g = this.girls[1]
     this.count -= dt*(this.count>1.6?this.tempo:1)
     if (this.count > 1.6) {
-      if(p.moving&&!p.hidden)this.reaching=true
+      this.reaching=false
       g.action = 'warn'
       this.warning = '青蒸 · ' + (this.count > 3.2 ? '三' : this.count > 2.4 ? '二' : '一') + '  快松开移动！'
       return ''
@@ -383,6 +383,7 @@ export class Hunt {
     if (!this.freeze && !this.onStripe(p)) this.count = 0
     if (this.count > 0) {
       this.freeze = true
+      this.reaching=!p.hidden
       g.action = 'check'
       this.warning = '停！木头人 · 只能转头'
       if (this.count <= 1.35 && p.moving) this.moved += travel
@@ -392,6 +393,7 @@ export class Hunt {
       }
       return ''
     }
+    this.count=0
     this.demo = false
     this.freeze = false
     g.action = 'idle'
@@ -447,13 +449,13 @@ export class Hunt {
     this.round+=dt
     if(this.round>=180){
       this.nextStep=undefined
-      this.round=0;this.wait=6+Math.random()*19
+      this.round=0;this.wait=10+Math.random()*35
       this.speak('一、二、三……木头人。')
     }
     if(this.round<120){
       if(this.count>0){
         const caught=this.inspect(dt,p,travel)
-        if(!this.count)this.wait=6+Math.random()*19
+        if(!this.count)this.wait=10+Math.random()*35
         return caught
       }
       g.action='idle'
@@ -507,11 +509,12 @@ export class Hunt {
   update(dt: number, p: Player, stage: number, mask: number,looking:(g:Point)=>boolean=()=>false): string {
     if((this.thoughtTime-=dt)<=0)this.thought=''
     if(p.hidden){
+      if(this.count>0)this.wait=10+Math.random()*35
       this.reaching=false
       this.count=this.moved=0
       this.freeze=false
     }
-    this.reach=Math.max(0,Math.min(1,this.reach+(this.reaching?2.25:-3.4)*dt))
+    this.reach=Math.max(0,Math.min(1,this.reach+(this.reaching?9:-4.5)*dt))
     const [hunter, inspector] = this.girls
     const door = (stage - .5) * (this.wide ? 40 : 24)
     const press = !!(mask & 16) && !(this.lastMask & 16)

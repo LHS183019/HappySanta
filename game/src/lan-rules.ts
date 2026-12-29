@@ -1,33 +1,38 @@
+import {align,step,countdown,powerFields,ghostClock,trail,stopReach,channel,devotion,medical,shrine} from './lan-powers'
+export {step}
+export const searchDuration=2.85,searchHit=1.9
 import {blocked} from './hunt'
 import {distance,type Box} from './factory'
-import {hall,rooms,free,clear,inVent,docks,gap,presses,tree,lever,sled,cutters,
+import {lockers,lockerFront,hall,rooms,free,clear,inVent,docks,gap,presses,tree,lever,sled,cutters,
   supplies,ornamentSites,ticketSites,type Point} from './lan-map'
 
 export const roster=['奶格玛','牛来','奶蛙','Jane','青蒸','老周','老许','老王','老潘']
-export const labels=['圣诞挂饰球','星灯','姓名联','住址联','大电箱','急救包','能量饮料','手电电池']
+export const labels=['圣诞挂饰球','星灯','姓名联','住址联','大电箱','急救包','能量饮料','维修箱']
 export type Phase='lobby'|'select'|'loading'|'count'|'play'|'end'
 export type Life='free'|'down'|'bag'|'dead'|'aboard'
-export type Loot=Point&{kind:number,q?:number,taken:boolean}
+export type Loot=Point&{kind:number,q?:number,remaining?:number,taken:boolean}
 export function member(id:number,name:string,ghost:boolean){
-  return {id,name,ghost,hero:-1,locked:false,ready:false,x:0,z:0,yaw:0,hp:2,
-    life:'free' as Life,bagged:false,ttl:0,has:0,med:0,drinks:0,battery:60,light:false,
+  return {...powerFields(),id,name,ghost,hero:-1,locked:false,ready:false,x:0,z:0,yaw:0,hp:2,
+    life:'free' as Life,bagged:false,ttl:0,has:0,med:0,drinks:0,tool:0,bot:false,run:false,locker:-1,exitCD:0,found:false,search:-1,searchTime:0,pack:-1,wrap:0,
+    working:false,untilCheck:4,qte:0,zone:.5,stall:0,
     crouch:false,boost:0,hurt:0,recover:0,hit:false,ride:0,from:0,heal:0,
     action:'',job:-1,progress:0,hint:'',moving:false,kills:0}
 }
 export type Player=ReturnType<typeof member>
 export function initial(){
   return {phase:'lobby' as Phase,owner:0,time:0,players:[] as Player[],loot:[] as Loot[],
+    gifts:[null,null] as (Point|null)[],neck:[] as Point[],pressAt:[] as number[],
     installed:0,tree:0,wire:0,print:[] as number[],cut:[] as number[],launched:false,
-    reason:'',win:false,events:[] as string[]}
+    reason:'',win:false}
 }
 export type State=ReturnType<typeof initial>
 export const living=(s:State)=>s.players.filter(p=>!p.ghost&&p.life!=='dead')
 export const done=(jobs:number[])=>jobs.filter(n=>n>=10).length
 export const powered=(s:State)=>s.tree>=40||s.wire>=60
 export const access=(s:State)=>s.launched&&done(s.cut)>=living(s).length&&done(s.print)>=living(s).length
-export type Input={f:number,r:number,yaw:number,run:boolean,use:boolean,tap:boolean,swing:boolean,c:boolean,med:boolean,drink:boolean,lamp:boolean}
-export const idle=(yaw=0):Input=>({f:0,r:0,yaw,run:false,use:false,tap:false,swing:false,c:false,med:false,drink:false,lamp:false})
-export const step=.05
+export type Input={f:number,r:number,yaw:number,run:boolean,use:boolean,tap:boolean,swing:boolean,c:boolean,med:boolean,drink:boolean,skill:boolean,hold:boolean,check:boolean}
+export const idle=(yaw=0):Input=>({f:0,r:0,yaw,run:false,use:false,tap:false,swing:false,c:false,med:false,drink:false,skill:false,hold:false,check:false})
+
 const shuffle=<T>(a:T[])=>{
   const copy=a.slice()
   for(let i=copy.length-1;i>0;i--){
@@ -36,10 +41,25 @@ const shuffle=<T>(a:T[])=>{
   }
   return copy
 }
-const tell=(s:State,line:string)=>{s.events.unshift(line);s.events.length=Math.min(s.events.length,3)}
 function drop(s:State,p:Player){
-  for(const kind of [0,1,4])if(p.has&(1<<kind))s.loot.push({x:p.x,z:p.z,kind,taken:false})
-  p.has=0
+  const kinds=[0,1,4].filter(k=>p.has&(1<<k))
+  for(let n=0;n<p.med;n++)kinds.push(5)
+  for(let n=0;n<p.drinks;n++)kinds.push(6)
+  if(p.tool)kinds.push(7)
+  for(const kind of kinds){
+    let at={x:p.x,z:p.z}
+    for(let i=0;i<12;i++){
+      const a=p.yaw+kind*2.4+i*.53,x=p.x+.62*Math.cos(a),z=p.z+.62*Math.sin(a)
+      if(free(x,z,true,s.launched,.38)&&clear(p,{x,z})&&!s.loot.some(b=>!b.taken&&gap(b,{x,z})<.57)){
+        at={x,z};break
+      }
+    }
+    const item={...at,kind,taken:false,...(kind===7?{remaining:p.tool}:{})}
+    const slot=s.loot.findIndex(v=>v.taken&&v.kind===kind)
+    if(slot<0)s.loot.push(item)
+    else s.loot[slot]=item
+  }
+  p.has=p.med=p.drinks=p.tool=0
 }
 export function finish(s:State,win:boolean,reason:string){
   s.phase='end';s.win=win;s.reason=reason
@@ -47,38 +67,58 @@ export function finish(s:State,win:boolean,reason:string){
 export function remove(s:State,p:Player){
   drop(s,p)
   s.players=s.players.filter(other=>other!==p)
-  if(s.owner===p.id)s.owner=s.players[0]?.id||0
+  if(s.owner===p.id)s.owner=s.players.find(a=>!a.bot)?.id||0
   if(s.phase==='lobby'||s.phase==='select'){
     if(p.ghost&&s.players.length)Object.assign(s.players[0],{ghost:true,hero:-1,locked:false})
   }else if(s.phase!=='end'){
     if(p.ghost)finish(s,true,'追猎者离开了工厂')
     else if(!living(s).length)finish(s,false,'没有幸存者留在工厂')
   }
-  tell(s,p.name+' 离开了房间')
 }
 export function prepare(s:State){
+  function facing(p:Point){
+    let best=0,max=-1
+    for(let i=0;i<16;i++){
+      const angle=i*Math.PI/8
+      let score=0
+      for(const offset of [-.42,0,.42])for(let d=.5;d<=7;d+=.5){
+        if(!free(p.x+Math.sin(angle+offset)*d,p.z-Math.cos(angle+offset)*d,false,false,.12))break
+        score+=offset?1:2
+      }
+      if(score>max){max=score;best=angle}
+    }
+    return best
+  }
   const starts=shuffle(hall)
   const team=living(s)
   for(const p of team){
+    if(p.hero===2)p.med=1
     const spawn=starts.pop()!
-    Object.assign(p,spawn,{yaw:spawn.z>=0?0:Math.PI})
+    Object.assign(p,spawn,{yaw:facing(spawn)})
   }
   const safe=shuffle(rooms).filter(a=>team.every(p=>gap(a,p)>=18))
   const far=(a:Point)=>Math.min(...team.map(p=>gap(a,p)))
   const origin=safe[0]??rooms.slice().sort((a,b)=>far(b)-far(a))[0]
-  Object.assign(s.players.find(p=>p.ghost)!,origin,{yaw:origin.z>0?0:Math.PI})
+  Object.assign(s.players.find(p=>p.ghost)!,origin,{yaw:facing(origin)})
   const add=(v:Point,kind:number)=>s.loot.push({...v,kind,taken:false})
   shuffle(ornamentSites).slice(0,2).forEach((v,i)=>add(v,i))
   shuffle(ticketSites).slice(0,3).forEach((v,i)=>add(v,i+2))
-  for(const row of supplies)shuffle(row).forEach((v,i)=>add(v,[5,6,7,5,6][i]))
+  const stock=shuffle([5,6,7,5,6,5,6,7,5,6])
+  for(const [i,row] of shuffle(supplies).entries())for(const v of shuffle(row).slice(0,i?3:4))add(v,stock.pop()!)
   s.print=team.map(()=>0);s.cut=team.map(()=>0)
   s.phase='loading'
 }
-const countdown=(value:number)=>value<=step+1e-8?0:value-step
 function move(s:State,p:Player,u:Input){
-  p.moving=false;p.yaw=u.yaw
-  for(const k of ['hurt','boost','recover'] as const)p[k]=countdown(p[k])
-  if(p.life!=='free')return
+  p.moving=p.run=false
+  const locked=p.pack>=0||!!p.channel||!!p.searchTime||!!p.wrap
+  if(!locked)p.yaw=u.yaw
+  p.exitCD=countdown(p.exitCD)
+  for(const k of ['hurt','boost','stuck','flourish'] as const)p[k]=countdown(p[k])
+  p.recover=Math.max(0,p.recover-step*(p.hero===3&&p.active?1.5:1))
+  if(p.recover<1e-8)p.recover=0
+  if(locked)return
+  if(!p.ghost&&medical(s,p,u))return
+  if(p.warpLeft||p.stuck||p.life!=='free'||p.locker>=0||p.searchTime>0)return
   if(p.ride){
     p.ride=countdown(p.ride)
     p.x=docks[1-p.from].x+(docks[p.from].x-docks[1-p.from].x)*p.ride/5
@@ -86,53 +126,56 @@ function move(s:State,p:Player,u:Input){
   }
   if(u.c&&!inVent(p))p.crouch=!p.crouch
   if(!p.ghost){
-    if(u.lamp)p.light=!p.light
-    if(p.light){p.battery=Math.max(0,p.battery-step);if(!p.battery)p.light=false}
     if(u.drink&&p.drinks){p.drinks--;p.boost=5}
-    if(u.med&&p.med&&p.hp===1&&!p.heal)p.heal=3
-    if(p.heal){
-      p.heal=countdown(p.heal)
-      if(!p.heal){p.med--;p.hp=2}
-      return
-    }
   }
   const norm=Math.hypot(u.f,u.r)
   if(!norm)return
-  const walk=p.ghost?3.85:3.45
-  const speed=(p.crouch?walk*(inVent(p)?1:.54):u.run?(p.ghost?5.65:5.05):walk)
-    *(p.recover?.3:1)*(p.boost?1.45:1)
+  p.run=!p.crouch&&(p.ghost?p.hero===3&&p.active>0:u.run)
+  const speed=(p.ghost?((p.crouch?3.85:5.65)*(p.hero===4&&p.active?2.5:1)):
+    p.crouch?3.45*(inVent(p)?1:.54):u.run?5.05:3.45)
+    *(p.hero===8?1.15:p.hero===3&&p.active?1.5:1)*(p.recover?.3:1)*(p.boost?1.45:1)
   const dx=(Math.sin(p.yaw)*u.f+Math.cos(p.yaw)*u.r)*speed*step/norm/3
   const dz=(-Math.cos(p.yaw)*u.f+Math.sin(p.yaw)*u.r)*speed*step/norm/3
-  const start={x:p.x,z:p.z}
+  const x=p.x,z=p.z
   for(let i=0;i<3;i++){
     if(free(p.x+dx,p.z,p.crouch,s.launched))p.x+=dx
     if(free(p.x,p.z+dz,p.crouch,s.launched))p.z+=dz
   }
-  p.moving=gap(start,p)>.002
+  p.moving=Math.hypot(x-p.x,z-p.z)>.002
 }
 function strike(s:State,p:Player){
   const target=living(s).filter(a=>{
     const d=gap(a,p)
     const dot=(a.x-p.x)*Math.sin(p.yaw)-(a.z-p.z)*Math.cos(p.yaw)
-    return a.life==='free'&&!a.ride&&d<=2.2&&(!s.launched||!blocked(p,a,sled,0))&&dot>=d*.48&&clear(p,a)
+    return a.life==='free'&&a.locker<0&&!a.ride&&!a.grace&&d<=2.2*(p.hero===6?1.3:1)&&(!s.launched||!blocked(p,a,sled,0))&&dot>=d*.48&&clear(p,a)
   }).sort((a,b)=>gap(a,p)-gap(b,p))[0]
   p.hit=!!target;p.recover=target?3:2
   if(!target)return
+  if(p.hero===4&&p.active){
+    p.recover=0;p.hit=false
+    target.heal=0;target.stuck=5;stopReach(p);s.neck=[]
+  }else injure(s,target)
+}
+function down(s:State,p:Player){
+  if(p.ride)Object.assign(p,docks[p.from])
+  p.locker=-1;p.life='down';p.hp=p.grace=p.heal=p.boost=p.ride=p.prayed=p.penance=0
+  p.faith=120;drop(s,p)
+}
+function injure(s:State,target:Player){
   target.heal=0;target.hurt=.6;target.boost=5
-  if(!--target.hp){
-    target.life='down';target.light=false;drop(s,target)
-    tell(s,target.name+' 倒地了')
-  }
+  if(target.hp>1)target.hp--
+  else if(target.hero===0)target.grace=10
+  else down(s,target)
 }
 function close(p:Player,b:Box){return distance(p.x,p.z,b)<1.45&&clear(p,b,b)}
 function mark(p:Player,action:string,progress:number){p.action=action;p.progress=progress}
 function kill(s:State,p:Player){
   p.life='dead';p.ttl=0
-  tell(s,p.name+' 被淘汰了')
   s.players.find(a=>a.ghost)!.kills++
 }
 type Station={p:Player,i:number,previous:number}
 function processJobs(s:State,workers:Station[],jobs:number[],limit:number,verb:string){
+  if(!workers.length)return
   // Reserve partial tickets for returning workers before allocating free
   // tickets to newcomers. An interrupted ticket can move between machines.
   const queue=jobs.map((n,i)=>({n,i})).filter(t=>t.n<10).sort((a,b)=>b.n-a.n)
@@ -144,13 +187,47 @@ function processJobs(s:State,workers:Station[],jobs:number[],limit:number,verb:s
     used.add(i);slots--
     const index=queue.findIndex(t=>t.i===previous)
     const j=queue.splice(Math.max(0,index),1)[0].i
-    p.job=jobs[j]+step>=9.999?-1:j
-    jobs[j]=Math.round((jobs[j]+step)*100)/100
+    if(jobs===s.print)s.pressAt[j]=i
+    jobs[j]=Math.min(10,Math.round((jobs[j]+work(p))*1e9)/1e9)
+    p.job=jobs[j]===10?-1:j
     mark(p,verb,jobs[j]/10)
-    if(jobs[j]===10)tell(s,p.name+' 完成了'+verb)
+  }
+}
+function work(p:Player){
+  p.working=true
+  if(p.stall)return 0
+  if(!p.qte&&(p.untilCheck=countdown(p.untilCheck))===0){p.qte=1.5;p.zone=.15+Math.random()*.515}
+  const bonus=p.tool?.25:0
+  p.tool=countdown(p.tool)
+  return step*(1+bonus)*(p.hero===1?1.25:1)
+}
+function check(s:State,p:Player,u:Input){
+  p.stall=countdown(p.stall)
+  if(!p.qte)return
+  if(!u.use||u.f||u.r){p.qte=0;p.untilCheck=1;return}
+  p.qte=countdown(p.qte)
+  if(u.check||!p.qte){
+    const pos=1-p.qte/1.5
+    if(!u.check||pos<p.zone||pos>p.zone+.3){
+      p.stall=.45
+      const lose=(v:number)=>Math.max(0,v-3)
+      if(p.action==='装饰圣诞树')s.tree=lose(s.tree)
+      else if(p.action==='闸门接电')s.wire=lose(s.wire)
+      else if(p.job>=0){
+        const jobs=p.action==='打印礼签'?s.print:s.cut
+        if(jobs[p.job]<10)jobs[p.job]=lose(jobs[p.job])
+      }
+    }
+    p.qte=0;p.untilCheck=4+Math.random()*3
   }
 }
 export function tick(s:State,inputs:Map<number,Input>){
+  if(s.phase==='select'&&s.players.every(p=>p.bot||p.locked)){
+    for(const p of s.players)if(p.bot){
+      p.locked=p.ready=true
+      p.hero=p.ghost?3+Math.floor(Math.random()*6):p.id%3
+    }
+  }
   if(s.phase==='select'&&s.players.length>1&&s.players.every(p=>p.locked))prepare(s)
   if(s.phase==='loading'&&s.players.every(p=>p.ready)){s.phase='count';s.time=-3}
   if(s.phase==='count'){s.time+=step;if(s.time>=0)s.phase='play';return}
@@ -160,11 +237,44 @@ export function tick(s:State,inputs:Map<number,Input>){
   const team=living(s),ghost=s.players.find(p=>p.ghost)!
   const use=(p:Player)=>inputs.get(p.id)??idle(p.yaw)
   for(const p of s.players){
-    p.hint=''
-    move(s,p,use(p))
+    p.hint='';p.working=false
+    if(p.bot&&(!inputs.has(p.id)||Math.random()<step*.65)){
+      inputs.set(p.id,{...idle(Math.random()*6.28),f:1,run:Math.random()<.4,c:Math.random()<.18})
+    }
+    const u=use(p),old={x:p.x,z:p.z}
+    if(p.ghost)ghostClock(s,p,u)
+    check(s,p,u)
+    move(s,p,u)
+    if(p.ghost){
+      trail(s,p,old)
+      if(p.hero===7){
+        p.reveal=countdown(p.reveal)
+        if(p.moving||u.swing||u.tap||u.use||p.pack>=0||p.searchTime||p.recover){
+          if(p.still>=.25&&!p.reveal){
+            p.veil=p.still/10
+            p.reveal=3
+          }
+          p.still=0
+        }else if(!p.reveal)p.still=Math.min(10,p.still+step)
+      }
+    }else if((p.grace&&!(p.grace=countdown(p.grace)))||(ghost.hero===8&&devotion(p,u)))down(s,p)
     if(p.life==='bag'&&(p.ttl=countdown(p.ttl))===0)kill(s,p)
   }
-  if(use(ghost).swing&&!ghost.recover)strike(s,ghost)
+  // Resolve survivor door taps first, independent of seat or packet order.
+  const cabinet=(p:Player)=>lockers.findIndex((b,i)=>Math.abs(b.x-p.x)<.98&&(p.z-b.z)*lockerFront[i]>.54&&distance(p.x,p.z,b)<1.14&&clear(p,b,b))
+  for(const p of team){
+    const u=use(p)
+    if(!u.tap||p.life!=='free'||p.stuck||p.heal||p.ride)continue
+    if(p.locker>=0){
+      if(!p.exitCD&&ghost.search!==p.locker){p.locker=-1;u.tap=false}
+    }else if(!p.grace&&!p.penance){
+      const i=cabinet(p)
+      if(i>=0&&ghost.search!==i&&!team.some(a=>a.locker===i)){
+        p.locker=i;p.exitCD=1.5;p.moving=false
+      }
+    }
+  }
+  if(!ghost.channel&&ghost.pack<0&&use(ghost).swing&&!ghost.recover&&!ghost.searchTime&&!ghost.warpLeft)strike(s,ghost)
   const saved=new Set<number>()
   for(const p of [ghost,...team]){
     const u=use(p),prev=p.action,prevProgress=p.progress,job=p.job
@@ -175,51 +285,109 @@ export function tick(s:State,inputs:Map<number,Input>){
       if(u.tap)p.life='free'
       continue
     }
-    if(p.life!=='free')continue
+    if(p.heal){mark(p,p.life==='down'?'自救':p.patient===p.id?'治疗自己':'治疗队友',1-p.heal/3);continue}
+    if(p.life!=='free'||p.stuck)continue
     if(p.ride){mark(p,'空中转运',1-p.ride/5);continue}
-    if(p.heal){mark(p,'使用急救包',1-p.heal/3);continue}
+    if(p.locker>=0){
+      p.hint=p.exitCD?'柜内 · '+p.exitCD.toFixed(1)+'s':'柜内 · E 离开'
+      continue
+    }
+    const locker=cabinet(p)
     if(p.ghost){
+      if(channel(s,p,u))continue
+      if(p.searchTime){
+        const before=p.searchTime
+        p.searchTime=countdown(before)
+        mark(p,'搜柜',1-p.searchTime/searchDuration)
+        if(before>1.75&&p.searchTime<=1.75)p.found=team.some(a=>a.locker===p.search)
+        if(before>searchDuration-searchHit&&p.searchTime<=searchDuration-searchHit){
+          const hidden=team.find(a=>a.locker===p.search)
+          if(hidden){
+            hidden.locker=-1;hidden.exitCD=0;injure(s,hidden)
+            const b=lockers[p.search],dir=Math.sign(p.z-b.z)
+            for(const dx of [-.86,.86,0]){
+              const x=b.x+dx*dir,z=b.z+dir*1.64
+              if(free(x,z,false,s.launched)&&clear(p,{x,z})){hidden.x=x;hidden.z=z;break}
+            }
+          }
+        }
+        if(!p.searchTime){p.search=-1;p.found=false}
+        continue
+      }
       if(p.recover){mark(p,p.hit?'整理武器':'收招',1-p.recover/(p.hit?3:2));continue}
       if(docks.some(a=>gap(p,a)<1.45))p.hint='吊带仅供幸存者使用'
-      const victim=team.find(a=>a.life==='down'&&gap(p,a)<1.8&&clear(p,a))
-      if(victim&&offer(victim.bagged?'E 处决':'E 装入麻袋')){
-        if(victim.bagged)kill(s,victim)
-        else{
-          victim.life='bag';victim.ttl=30;victim.bagged=true
-          tell(s,victim.name+' 被装袋 · 30 秒内营救')
+      const victim=team.find(a=>a.life==='down'&&(p.pack>=0?a.id===p.pack:gap(p,a)<1.8&&clear(p,a)))
+      if(victim){
+        p.hint=victim.bagged?'E 处决':'E 装入麻袋'
+        if(p.pack<0&&!u.tap)continue
+        if(victim.bagged){kill(s,victim);continue}
+        if(p.pack<0){
+          align(s,p,victim,1.28)
+          p.pack=victim.id;victim.yaw=p.yaw+Math.PI;victim.heal=0
         }
+        const progress=(prev==='装入麻袋'?prevProgress:0)+step/5
+        victim.wrap=Math.min(1,progress)
+        mark(p,'装入麻袋',progress)
+        if(progress>=1-1e-8){
+          victim.life='bag';victim.ttl=30;victim.bagged=true;victim.wrap=0;p.pack=-1
+        }
+      }else if(p.pack>=0)p.pack=-1
+      else if(locker>=0&&offer('E 搜柜')&&u.tap){
+        const b=lockers[locker],side=Math.sign(p.z-b.z)
+        for(const d of [2.06,1.99,1.76,1.55,1.36,1.1,.92]){
+          const z=b.z+side*d
+          if(free(b.x,z,false,s.launched)&&clear(p,{x:b.x,z})){p.x=b.x;p.z=z;break}
+        }
+        p.moving=false;p.yaw=side>0?0:Math.PI
+        p.found=false;p.search=locker;p.searchTime=searchDuration
       }
       continue
     }
+    if(ghost.hero===8&&shrine(p)>=0){
+      p.hint=p.penance?'长按 E 赎罪':'长按 E 祈祷'
+      if(u.use&&!u.f&&!u.r&&!p.moving){
+        mark(p,p.penance?'赎罪':'祈祷',p.penance?p.prayed/15:p.faith/120)
+        continue
+      }
+    }
+    if(p.penance){p.hint='请前往烛台赎罪';continue}
     const bag=team.find(a=>a.life==='bag'&&gap(p,a)<1.85&&clear(p,a))
     if(bag){
       const label='营救 '+bag.name+' #'+bag.id
       if(saved.has(bag.id)){p.hint='队友正在营救';continue}
-      if(offer('长按 E 营救 '+bag.name)){
+      if(offer('长按 E 营救 '+bag.name)&&!u.f&&!u.r){
         saved.add(bag.id)
         mark(p,label,(prev===label?prevProgress:0)+step/5)
-        if(p.progress>=1){bag.life='free';bag.hp=1;bag.ttl=0;tell(s,bag.name+' 已获救')}
+        if(p.progress>=1-1e-8){bag.life='free';bag.hp=1;bag.ttl=0}
       }
       continue
     }
+    if(!p.grace&&locker>=0&&ghost.search!==locker&&!team.some(a=>a.locker===locker)){
+      p.hint='E 躲进柜子'
+      continue
+    }
     const dock=docks.findIndex(a=>gap(p,a)<1.45&&clear(p,a))
-    if(dock>=0){
+    if(!p.grace&&dock>=0){
       if(offer('E 乘吊带 · '+(dock?'退信处':'备件库'))&&u.tap){
         p.from=dock;p.ride=5;p.crouch=false;Object.assign(p,docks[dock])
       }
       continue
     }
-    const loot=s.loot.filter(a=>!a.taken&&gap(a,p)<1.6&&clear(p,a)).sort((a,b)=>gap(a,p)-gap(b,p))[0]
+    let loot:Loot|undefined,nearest=1.6
+    for(const item of s.loot){
+      if(item.taken||item.kind===7&&p.tool||Math.abs(p.x-item.x)>=nearest||Math.abs(p.z-item.z)>=nearest)continue
+      const d=gap(item,p)
+      if(d<nearest&&clear(p,item)){nearest=d;loot=item}
+    }
     if(loot){
       if(offer('E 拾取 '+labels[loot.kind])){
-        loot.taken=true
+        s.loot[s.loot.indexOf(loot)]={...loot,taken:true}
         if(loot.kind===5)p.med++
         else if(loot.kind===6)p.drinks++
-        else if(loot.kind===7)p.battery+=60
+        else if(loot.kind===7)p.tool=loot.remaining??20
         else{
           if(loot.kind===2||loot.kind===3)s.installed|=1<<loot.kind
           else p.has|=1<<loot.kind
-          tell(s,p.name+' 取得'+labels[loot.kind])
         }
       }
       continue
@@ -228,38 +396,40 @@ export function tick(s:State,inputs:Map<number,Input>){
       if(p.has&3){
         if(offer('E 放置树饰')){s.installed|=p.has&3;p.has&=~3}
       }else if((s.installed&3)!==3)p.hint='需要挂饰球和星灯'
-      else if(s.tree<40&&offer('长按 E 装饰圣诞树'))decor.push(p)
+      else if(s.tree<40&&offer('长按 E 装饰圣诞树')&&!u.f&&!u.r)decor.push(p)
     }else if(close(p,lever)){
       if(powered(s)&&!s.launched){
         if(offer('E 拉下放行闸')){
-          s.launched=true;tell(s,'放行闸开启 · 雪橇已到站')
+          s.launched=true
           for(const a of s.players)if(distance(a.x,a.z,sled)<.31)a.z=sled.z+(a.z<sled.z?-1.3:1.3)
         }
       }else if(s.launched)p.hint='已放行'
       else if(p.has&16){if(offer('E 安装大电箱')){p.has&=~16;s.installed|=16}}
       else if(!(s.installed&16))p.hint='需要大电箱或点亮圣诞树'
-      else if(offer('长按 E 接电'))wire.push(p)
+      else if(offer('长按 E 接电')&&!u.f&&!u.r)wire.push(p)
     }else if(s.launched&&close(p,sled)){
       if(!access(s))p.hint='请先印好礼签并剪票'
-      else if(offer('E 登上雪橇')&&u.tap){p.life='aboard';p.light=false}
+      else if(!p.grace&&offer('E 登上雪橇')&&u.tap){p.life='aboard'}
     }else{
       const i=presses.findIndex(b=>close(p,b)),j=cutters.findIndex(b=>close(p,b))
       if(i>=0){
         if((s.installed&12)!==12)p.hint='需要姓名联和住址联'
-        else if(offer('长按 E 打印礼签'))printers.push({p,i,previous:prev==='打印礼签'?job:-1})
-      }else if(j>=0&&offer('长按 E 剪票根'))snips.push({p,i:j,previous:prev==='剪票根'?job:-1})
+        else if(offer('长按 E 打印礼签')&&!u.f&&!u.r)printers.push({p,i,previous:prev==='打印礼签'?job:-1})
+      }else if(j>=0&&offer('长按 E 剪票根')&&!u.f&&!u.r)snips.push({p,i:j,previous:prev==='剪票根'?job:-1})
     }
   }
   for(const key of ['tree','wire'] as const){
     const workers=key==='tree'?decor:wire, max=key==='tree'?40:60
     if(!workers.length)continue
-    s[key]=Math.min(max,Math.round((s[key]+step*(1+.25*(workers.length-1)))*10000)/10000)
+    const contribution=workers.reduce((n,p)=>n+work(p),0)/workers.length
+    s[key]=Math.min(max,Math.round((s[key]+contribution*(1+.25*(workers.length-1)))*1e9)/1e9)
     for(const p of workers)mark(p,key==='tree'?'装饰圣诞树':'闸门接电',s[key]/max)
   }
   const alive=living(s)
   processJobs(s,printers,s.print,alive.length,'打印礼签')
   processJobs(s,snips,s.cut,Math.min(alive.length,done(s.print)),'剪票根')
-  for(const u of inputs.values())u.tap=u.med=u.swing=u.c=u.lamp=u.drink=false
+  for(const p of team)if((!p.working||p.progress>=1)&&p.qte){p.qte=0;p.untilCheck=1}
+  for(const u of inputs.values())u.skill=u.tap=u.med=u.swing=u.c=u.check=u.drink=false
   if(!alive.length)finish(s,false,'工厂里再也没有脚步声')
   else if(alive.every(p=>p.life==='aboard'))finish(s,true,alive.length+' 名幸存者乘雪橇离开了工厂')
 }

@@ -69,7 +69,10 @@ export function decode(raw:string){
       o.origin=it.origin
     }
     // Keep custom placements when a default is relocated.
-    if(v.chapter==='factory'&&o?.origin&&((it.id==='start-0'&&o.origin.x===0&&o.origin.z===10)||(it.kind==='rack'&&it.origin.x===54.45)||(it.id==='supply-B5'&&o.origin.x===45.3))){
+    if(v.chapter==='factory'&&o?.origin&&(
+      (it.id==='clue-3'&&o.origin.x===37.25&&o.origin.z===-23.8)||
+      (it.id==='clue-5'&&o.origin.x===87.8&&o.origin.z===-22.4)||
+      (it.id==='start-0'&&o.origin.x===0&&o.origin.z===10)||(it.kind==='rack'&&it.origin.x===54.45)||(it.id==='supply-B5'&&o.origin.x===45.3))){
       if(!diff(o,o.origin))Object.assign(o,it.origin)
       o.origin=it.origin
     }

@@ -67,7 +67,6 @@ if(night){
   canvas.setAttribute('aria-label','第一人称民俗恐怖游戏 · 纸嫁夜')
   el('chapter').textContent='圣诞工厂'
   el('masthead').innerHTML='<small>THE PAPER BRIDE</small><h1>纸嫁夜</h1>'
-  document.querySelector('.receipt')!.innerHTML='沈 宅　婚 书 <span>丙字 第四人</span>'
 }
 el('chapter').onclick=()=>{location.hash=night?'factory':'manor'}
 window.addEventListener('hashchange',()=>location.reload())
@@ -374,11 +373,9 @@ function panel(next:typeof mode,reason=''){
   page()
   if(mode==='lost'||mode==='won'){
     const won=mode==='won'
-    el('stamp').textContent=won?'签 收':'退 件'
     result.querySelector('h2')!.textContent=won?(mask&64?'不再投递':'已送达家门'):'你没能离开工厂'
     result.querySelector('p')!.textContent=won?(mask&64?'三道脚印停在门外。打孔机空响了一声。':'门缝里，滑进一张印着明年日期的空白清单。'):reason
     if(night){
-      el('stamp').textContent=won?(mask&64?'断 契':'礼 成'):'留 客'
       result.querySelector('h2')!.textContent=won?(mask&64?'只有你上了岸':'船里多了一双鞋'):'你成了第四个纸人'
       result.querySelector('p')!.textContent=won?(mask&64?'婚书化成灰。天亮后，河面漂过三件空嫁衣。':'上岸时，脚下响了两声铃。你低下头，绣花鞋已经穿在了自己脚上。'):reason.replace('Jane','新娘')
     }
@@ -387,11 +384,10 @@ function panel(next:typeof mode,reason=''){
       result.querySelector('p')!.textContent=won?'新学期第一天。周静怡和老许、老王、老潘一起走进了北京一〇一中学。':arena?.state.phase?'全场坠击落地前闪避。她在空中时用奶弹或召唤援军，落地后再近攻。':'红圈收满前闪避，或靠近后用奶啸断魂打断她。'
     }
     if(preview&&won){
-      el('stamp').textContent='预 览'
       result.querySelector('h2')!.textContent='地图预览完成'
       result.querySelector('p')!.textContent='已完成所有区域的任务。本次预览没有改动存档。'
     }
-    go.textContent=won?'再玩一局':battling?'重试终战':'从本区重试'
+    go.textContent='重来一次'
   }else go.textContent=mode==='intro'?(resumeDuel?(practice?'预览终战':'继续终战'):stage?'继续游戏':'开始游戏'):'继续游戏'
   if(next==='pause'||next==='intro'){
     sound.start()
@@ -521,6 +517,8 @@ function focusItem(){
   if(p.hidden||hunt.freeze)return undefined
   if(pack)for(const mark of pack.active){
     const {box:b,normal}=mark,dx=p.x-b.x,dz=p.z-b.z
+    // The desk itself is also a required station. After reading, aim down to re-open the page.
+    if(mark.support?.kind==='desk'&&(pack.state.found&(1<<mark.id))&&pitch>-.32)continue
     if(mark.root.visible&&mark.zone<=stage&&Math.hypot(dx,dz)<1.86&&
       (!normal||normal.x*dx+normal.z*dz>0)&&Math.cos(yaw)*dz-Math.sin(yaw)*dx>.49*Math.hypot(dx,dz)&&
       !boxes.some(o=>o!==mark.support&&!open(o,stage)&&blocked(p,b,o,0)))
@@ -561,7 +559,7 @@ function interact(){
     navStage=-1;routeKey=''
     if(!preview){hunt.awake=true;if(closing)hunt.doorNoise(b)}
     if(arrival){arrival=false;el('arrival').hidden=true}
-    mix.play('door',0,.83,closing?.83:1.08)
+    mix.play(closing?'shut':'door',0,.83)
     return
   }
   if(p.hidden||item!.bit===0){
@@ -630,7 +628,7 @@ function toggleLight(){
   if(!hasLamp()||p.hidden||mode!=='active'||pickingUp()||inspecting||battling)return
   if(!lit&&pack&&!pack.state.charge){message('电量耗尽，去侧室找电池。',true);return}
   lit=!lit
-  mix.play('light')
+  mix.play(lit?'light':'lightOff')
   el('flash').setAttribute('aria-pressed',String(lit))
 }
 el('flash').onclick=toggleLight
@@ -847,7 +845,7 @@ function simulate(dt:number){
     const travelled=Math.hypot(p.x-ox,p.z-oz)
     p.moving=travelled>.0001
     walkTime+=travelled;stepTime-=dt
-    if(p.moving&&stepTime<=0){mix.play('walk',0,p.crouching?.26:1,p.running?1.14:1);stepTime=p.crouching?.76:p.running?.31:.5}
+    if(p.moving&&stepTime<=0){mix.footstep(p,p.crouching?.26:1,p.running?1.14:1);stepTime=p.crouching?.76:p.running?.31:.5}
   }
   const opened=roomUpdate(dt,clock,p,still,preview)
   if(opened&&!preview)hunt.doorNoise(opened)
@@ -1057,7 +1055,7 @@ function draw(now:number){
   dread.draw(dt,mode,clock,still)
   const pressure=cameraFeed(scene,camera,elapsed,dt,hunt,p.x,p.z,still,pickup?()=>{
     sheet.pickup(renderer,camera,floorNote,mask,beat(opening.reach,opening.grip),
-      beat(opening.grip,opening.read),beat(opening.fold,opening.call),still)
+      beat(opening.grip,opening.read),(.34*beat(opening.read-.12,opening.fold-.18)+.66*beat(opening.fold-.18,opening.call)),still)
   }:lift>0?()=>{
     sheet.draw(renderer,camera.aspect,ease(lift),false,mask,elapsed,still,lit&&!dread.dark,p.moving?walkTime:0)
   }:undefined)

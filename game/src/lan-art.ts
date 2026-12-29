@@ -2,12 +2,16 @@ import * as T from 'three'
 import {createWorld} from './world'
 import {plantInteriors} from './plant-art'
 import {champion,frog} from './champions'
-import {model} from './uniform'
+import {model,grip} from './uniform'
+import {fingers} from './lan-fingers'
+import {prop} from './keepsakes'
+import {defaults,savedGrade,original,preset} from './grade'
+import {tape} from './tape'
+import {danger} from './lan-powers'
 import {friend} from './films'
 import {starLamp,letter} from './parcels'
-import {boxes,cableZ,ventZ,docks,tree,lever,presses,sled,cutters,inVent,gap,solids} from './lan-map'
-import {labels,member,type Player,type State} from './lan-rules'
-import {distance} from './factory'
+import {clear,free,lockerFront,boxes,cableZ,ventZ,docks,shrines,tree,lever,sled,cutters,lockers,gap} from './lan-map'
+import {searchDuration,labels,member,type Player,type State} from './lan-rules'
 
 const cube=new T.BoxGeometry(),round=new T.SphereGeometry(.5,12,10)
 const mats=new Map<number,T.Material>()
@@ -19,8 +23,9 @@ function piece(root:T.Object3D,c:number,x:number,y:number,z:number,w:number,h:nu
 }
 const gold=-0xffcc76,mint=-0x91e6cb,iron=0x25363b,red=0xac3228
 const signs=new Map<string,T.SpriteMaterial>()
-function badge(parent:T.Object3D,name:string,x:number,y:number,z:number){
-  if(!signs.has(name)){
+function badge(parent:T.Object3D,name:string,x:number,y:number,z:number,cache=true){
+  let material=cache?signs.get(name):undefined
+  if(!material){
     const canvas=document.createElement('canvas')
     canvas.width=320;canvas.height=76
     const c=canvas.getContext('2d')!
@@ -29,18 +34,264 @@ function badge(parent:T.Object3D,name:string,x:number,y:number,z:number){
     c.font='bold 36px serif';c.fillStyle='#ffeac2';c.textAlign='center'
     c.fillText(name,160,47,296)
     const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
-    signs.set(name,new T.SpriteMaterial({map,depthWrite:false}))
+    material=new T.SpriteMaterial({map,depthWrite:false})
+    if(cache)signs.set(name,material)
   }
-  const m=new T.Sprite(signs.get(name))
+  const m=new T.Sprite(material)
   m.scale.set(1.55,.37,1);m.position.set(x,y,z);parent.add(m)
   return m
 }
+const hoop=new T.TorusGeometry(.51,.013,5,36)
+function surprise(parent:T.Object3D){
+  const box=new T.Group(),lid=new T.Group()
+  parent.add(box);box.add(lid)
+  piece(box,red,0,.26,0,.62,.5,.62)
+  piece(box,gold,0,.26,0,.1,.51,.625)
+  piece(box,gold,0,.26,0,.625,.51,.1)
+  piece(lid,0x25574b,0,0,.32,.67,.14,.67)
+  piece(lid,gold,0,0,.32,.11,.145,.675)
+  piece(lid,gold,0,0,.32,.675,.145,.11)
+  for(const k of [-1,1])piece(lid,gold,k*.084,.126,.32,.2,.08,.13,round).rotation.z=k*.45
+  const warn=piece(box,-0xff6433,0,.028,0,1,1,1,hoop);warn.rotation.x=-Math.PI/2
+  return {box,update(f:number,t:number){
+    lid.position.set(0,.57+(f?.035*Math.abs(Math.sin(25*t)):0),-.32)
+    lid.rotation.x=-f*f*1.82
+    warn.visible=f>0;warn.scale.setScalar(1+f*2+.17*Math.sin(t*17))
+  }}
+}
+function rituals(parent:T.Group){
+  const boxes=[surprise(parent),surprise(parent)]
+  const prayer=shrines.map(a=>{
+    const root=new T.Group();parent.add(root);root.position.set(a.x,0,a.z)
+    const ring=piece(root,gold,0,.033,0,1.65,1.65,1.65,hoop)
+    ring.rotation.x=-Math.PI/2
+    const flames:T.Mesh[]=[]
+    for(const j of [-1,0,1]){
+      const h=j?.33:.57
+      piece(root,0xb08957,j*.19,.08,0,.15,.16,.15)
+      piece(root,0xffe3b3,j*.19,.14+h/2,0,.112,h,.112)
+      flames.push(piece(root,gold,j*.19,.21+h,0,.075,.15,.075,round))
+    }
+    const star=piece(root,gold,0,1.17,0,.105,.105,.105)
+    star.rotation.z=.785
+    return (on:boolean,t:number)=>{
+      root.visible=on
+      if(!on)return
+      star.position.y=1.17+.06*Math.sin(t*3);star.rotation.y=t
+      flames.forEach((m,i)=>{m.scale.y=.137+.029*Math.sin(t*13+i*3)})
+    }
+  })
+  const neckStart=new T.Vector3(),neckEnd=new T.Vector3(),dir=new T.Vector3()
+  const tubes:T.Mesh[]=[],axis=new T.Vector3(0,1,0),tube=new T.CylinderGeometry(.067,.077,1,10)
+  return (s:State,g:Player,self:Player,t:number)=>{
+    for(const show of prayer)show(g.hero===8,t)
+    boxes.forEach(({box,update},i)=>{
+      const b=s.gifts[i],placing=g.channel==='放置礼盒'&&g.target===i
+      box.visible=!!b||placing
+      if(!box.visible)return
+      const a=b||{x:g.focusX,z:g.focusZ}
+      box.position.set(a.x,0,a.z)
+      box.scale.setScalar(placing?smooth(g.progress,.5,.61):g.channel==='回收礼盒'&&g.target===i?1-smooth(g.progress,.5,.61):1)
+      update(i===g.warp?1-g.warpLeft/2:0,t)
+    })
+    for(const m of tubes)m.visible=false
+    if(g.hero!==4||!g.active)return
+    const path=[...s.neck,g]
+    for(let i=0;i<path.length-1;i++){
+      if(!tubes[i])tubes.push(piece(parent,0xdb9975,0,0,0,1,1,1,tube))
+      const m=tubes[i],a=path[i],b=path[i+1]
+      const A=neckStart.set(a.x,i?1.29:g.homeDuck?.95:1.5,a.z)
+      const B=neckEnd.set(b.x,b===g?(g.crouch?.89:1.65):1.29,b.z)
+      const direction=dir.subVectors(B,A),length=direction.length()-(self===g&&b===g?.4:0)
+      if(length<.01)continue
+      m.visible=true;m.scale.y=length+.025
+      m.position.copy(A).addScaledVector(direction.normalize(),length/2)
+      m.quaternion.setFromUnitVectors(axis,direction)
+    }
+  }
+}
+// Refract a clean view of the room across the actual skinned silhouette.
+const invisibility=(p:Player)=>T.MathUtils.smoothstep(Math.max(p.still/10,p.veil*p.reveal/3),0,1)
+function shimmer(filtered:boolean){
+  let room=new T.FramebufferTexture(1,1),pending=false
+  const frame={value:room}
+  const time={value:0},size={value:new T.Vector2()}
+  const air=new T.MeshBasicMaterial({transparent:true})
+  // Copy once, after opaque geometry and only when the silhouette is on screen.
+  air.onBeforeRender=renderer=>{
+    if(!pending)return
+    pending=false
+    renderer.copyFramebufferToTexture(room)
+  }
+  air.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,{room:frame,clock:time,size})
+    shader.fragmentShader='uniform sampler2D room; uniform float clock; uniform vec2 size;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec2 uvScreen = gl_FragCoord.xy / size;
+      vec2 offset = vec2(sin(uvScreen.y*83.0+clock*2.6),cos(uvScreen.x*59.0-clock*2.0));
+      outgoingLight = texture2D(room,uvScreen+.0038*offset).rgb;
+      ${filtered?'':'outgoingLight = sRGBTransferEOTF(vec4(outgoingLight,1.)).rgb;'}
+      outgoingLight *= 1.024;
+      #include <opaque_fragment>`)
+  }
+  const originals=new Map<T.Mesh,T.Material>(),copies=new Map<T.Material,T.Material>()
+  let last=0
+  return (renderer:T.WebGLRenderer,root:T.Group,amount:number,t:number)=>{
+    if(amount>=1){
+      renderer.getDrawingBufferSize(size.value)
+      if(room.image.width!==size.value.x||room.image.height!==size.value.y){
+        room.dispose()
+        frame.value=room=new T.FramebufferTexture(size.value.x,size.value.y)
+        if(filtered)room.colorSpace=T.SRGBColorSpace
+      }
+      pending=true
+      time.value=t
+    }
+    if(last===amount)return
+    if(!originals.size)root.traverse(m=>{
+      if(!(m instanceof T.Mesh)||Array.isArray(m.material))return
+      originals.set(m,m.material)
+      if(!copies.has(m.material)){
+        const copy=m.material.clone()
+        copy.transparent=true
+        copies.set(m.material,copy)
+      }
+    })
+    if(amount>0&&amount<1)for(const [source,copy] of copies){
+      copy.opacity=source.opacity*(1-amount);copy.depthWrite=amount<.6
+    }
+    if(!amount||!last||amount>=1||last>=1)for(const [m,source] of originals)
+      m.material=!amount?source:amount>=1?air:copies.get(source)!
+    last=amount
+  }
+}
+function aura(root:T.Group){
+  const group=new T.Group();root.add(group)
+  const bands=[0,1,2].map(()=>piece(group,-0x95ddff,0,0,0,1,1,1,hoop))
+  const sparks=Array.from({length:10},()=>piece(group,gold,0,0,0,.04,.04,.04))
+  const colors=[0x9fe5ff,0xff5843,0x70ffd8,0xffc85e].map(color=>new T.MeshBasicMaterial({color}))
+  return (p:Player,t:number)=>{
+    group.visible=!!(p.stuck||p.grace||p.active||p.channel||p.heal||p.flourish||p.hero===1&&p.working||p.action==='祈祷'||p.action==='赎罪')
+    if(!group.visible)return
+    const color=p.stuck||p.hero===4?0:p.grace||p.hero===3?1:p.heal||p.flourish&&!p.ghost?2:3
+    bands.forEach((m,i)=>{
+      m.visible=!!p.stuck||!!p.grace
+      m.position.y=.24+i*.33+.075*Math.sin(5*t+i)
+      m.rotation.set(Math.PI/2+.18*Math.sin(t*3+i),.13,0)
+      m.material=colors[color]
+    })
+    sparks.forEach((m,i)=>{
+      const u=(i*.37+t*.95)%1,r=p.channel?.26:.48,angle=i*2.4+t*3
+      m.position.set(Math.cos(angle)*r,.13+u*1.43,Math.sin(angle)*r+(p.channel?.44:0))
+      m.rotation.set(angle,u,angle);m.scale.set(.025,.107*Math.sin(u*Math.PI),.025)
+      m.material=colors[color]
+    })
+  }
+}
+const smooth=T.MathUtils.smoothstep
+function swingPose(p:Player){
+  const f=p.searchTime?(p.found?(searchDuration-p.searchTime-1.56)/1.12:0):p.recover?1-p.recover/(p.hit?3:2):0
+  const lift=smooth(f,0,.17)*(1-smooth(f,.23,.33))
+  const drive=T.MathUtils.clamp((f-.225)/.115,0,1)
+  const back=T.MathUtils.clamp((f-.46)/.54,0,1)
+  const swing=drive**3*(1-back**2.6)
+  const wipe=p.hit&&!p.searchTime?Math.sin(Math.PI*smooth(f,.45,1)):0
+  return {swing,wipe,lift}
+}
+function blow(f:number){
+  const heavy=f>.56
+  const start=heavy?.56:f>.28?.28:0
+  const top=heavy?.76:start+.128,hit=heavy?.9:start? .513:.243
+  const down=T.MathUtils.clamp((f-hit+(heavy?.039:.075))/(heavy?.039:.075),0,1)**2.4
+  const lift=smooth(f,start,top)*(1-down)
+  const impact=down*(1-smooth(f,hit,heavy?1:start+.28))
+  return {lift:lift*(heavy?1.45:1),impact,heavy}
+}
+function equip(hand:T.Object3D,id:number){
+  if(id<6)return {prop:hand.getObjectByName(['报到铃','验件槌','星灯杖'][id-3])!,flex:undefined}
+  hand.getObjectByName('验件槌')?.removeFromParent()
+  const prop=new T.Group()
+  prop.name=['太极剑','长鞭','竖笛'][id-6]
+  hand.add(prop)
+  const cylinder=new T.CylinderGeometry(.5,.5,1,12)
+  const band=(y:number,r:number,h:number,color=0xe7b363)=>piece(prop,color,0,y,0,r,h,r,cylinder)
+  if(id===6){
+    band(0,.035,.2,0x16223c)
+    for(let i=0;i<6;i++)band(.075-i*.03,.037,.007,0x4c978e)
+    band(.107,.048,.034)
+    piece(prop,0xc22b20,0,.17,0,.033,.108,.028,new T.CylinderGeometry(.23,.55,1,8))
+    piece(prop,0x967143,0,-.123,0,.21,.027,.04).rotation.z=.04
+    piece(prop,0xe57726,0,-.123,0,.132,.132,.132,round)
+    for(const a of [0,Math.PI/2,-.79,.79]){
+      const seam=piece(prop,0x382521,0,-.123,0,1,1,1,new T.TorusGeometry(.066,.0026,4,24))
+      if(a===0)seam.rotation.x=1.57
+      else seam.rotation.y=a
+    }
+    const steel=new T.CylinderGeometry(.042,.024,.55,4)
+    piece(prop,0xdeeef2,0,-.446,0,1,1,.36,steel)
+    piece(prop,0x709da5,0,-.44,.015,.006,.49,.004)
+    piece(prop,0xf5fcff,0,-.773,0,1,1,.36,new T.CylinderGeometry(.024,0,.106,4))
+  }else if(id===7){
+    band(-.028,.033,.264,0x48231e)
+    for(const y of [.095,.058,-.074,-.116,-.158])band(y,.038,.014)
+    const links:T.Group[]=[]
+    let last=prop
+    for(let j=0;j<18;j++){
+      const pivot=new T.Group();last.add(pivot)
+      pivot.position.y=j?-.069:-.16
+      const d=.024-.00087*j
+      piece(pivot,j>15?0xb9452c:j%4?0x492017:0xb47a44,0,-.034,0,d,.076,d,cylinder)
+      links.push(pivot);last=pivot
+    }
+    return {prop,flex:(t:number,swing:number)=>links.forEach((link,j)=>{
+      link.rotation.x=-.194*(1-.80*swing)+.064*Math.sin(t*3-.45*j)+swing*.155*Math.sin(t*8-.5*j)
+      link.rotation.z=-.065+.052*Math.cos(t*2-.24*j)
+    })}
+  }else{
+    band(-.174,.046,.51,0x6b3020)
+    band(.095,.058,.05,0xffedc9)
+    piece(prop,0xffedd4,0,.137,0,.034,.041,.016)
+    band(-.441,.067,.059,0x41211a)
+    for(const y of [.074,-.071,-.09,-.378,-.413,-.463])band(y,y<-.38?.072:.054,.012)
+    for(let j=0;j<7;j++)for(const z of [-1,1])piece(prop,0x170f0a,0,-.13-j*.036,z*.022,.017,.018,.007,round)
+  }
+  return {prop,flex:undefined}
+}
+
+// The fist and shaft share one pivot throughout the stroke, wipe and return.
+function viewpoint(id:number,side:number){
+  const hand=new T.Group()
+  const pose=fingers(hand,id,side)
+  const weapon=side>0&&id>=3?heldWeapon(hand,id):undefined
+  const [color,trim]=id<3?(side<0?[0x3a2730,0x23474a]:[0x811c29,0x75202a]):
+    [[0x941621,0xffefd0],[0x632424,0xb0633a],[0x7c1620,0x1a6241],
+    [0x131827,0x6fdac8],[0xefe9d9,0x1a2334],[0xffe6bb,0x8c4925]][id-3]
+  const sleeve=new T.Group();hand.add(sleeve)
+  sleeve.rotation.set(-.89,0,side*.24)
+  piece(sleeve,color,0,-.201,0,1,1,1,new T.CylinderGeometry(.044,.079,.32,12))
+  piece(sleeve,trim,0,-.064,0,.103,.061,.103,new T.CylinderGeometry(.5,.5,1,12))
+  piece(sleeve,id===6?0x16252f:0xd5ac65,0,-.093,0,.11,.009,.11,new T.CylinderGeometry(.5,.5,1,12))
+  return {hand,weapon,sleeve,pose}
+}
+function heldWeapon(hand:T.Group,id:number){
+  const wrist=new T.Bone()
+  if(id<6)grip(wrist,id-3)
+  const weapon=equip(wrist.getObjectByName('grip')??wrist,id)
+  hand.add(weapon.prop)
+  weapon.prop.rotation.z=Math.PI
+  return weapon
+}
+
 function actor(id:number){
   const root=new T.Group(),figure=new T.Group(),bag=new T.Group(),carrier=new T.Group()
   root.add(figure,bag,carrier)
-  piece(bag,0x30252a,0,.47,0,.79,1.02,.75,round)
+  piece(bag,0x856043,0,.47,0,.79,1.02,.75,round)
   piece(bag,0x634636,0,.99,0,.32,.21,.35,round)
-  piece(bag,0xd69553,0,.9,0,.28,.065,.27)
+  const knot=new T.Group();bag.add(knot);knot.position.y=.9
+  piece(knot,0xd69553,0,0,0,.34,.065,.34,round)
+  for(const side of [-1,1]){
+    piece(knot,0xf7c876,side*.083,.025,.14,1,1,1,new T.TorusGeometry(.072,.014,5,14)).scale.y=.63
+    piece(knot,0xf7c876,side*.045,-.074,.16,.027,.19,.024).rotation.z=side*.35
+  }
   piece(carrier,red,0,.19,0,.98,.18,.92)
   for(const k of [-1,1]){
     piece(carrier,iron,0,1.53,k*.45,.04,2.72,.04)
@@ -49,58 +300,104 @@ function actor(id:number){
   piece(carrier,iron,0,2.87,0,.44,.24,1.04)
   const shadow=piece(root,0x151317,0,.022,0,.82,.019,.67,round)
   let animate:(t:number,walk:number,p:Player)=>void
+  const effect=aura(root)
+  let duck=0
   if(id===2){
     const f=frog()
     figure.add(f.root);f.root.position.y=.75
     animate=(t,walk,p)=>{
-      f.legs.forEach((leg,i)=>leg.rotation.x=(i?1:-1)*walk*.67)
-      f.root.rotation.x=p.action?.25:.05
-      f.root.position.y=.75+Math.abs(walk)*.14+.018*Math.sin(t*4)
+      f.legs.forEach((leg,i)=>{
+        leg.rotation.x=(i?1:-1)*walk*.67-.69*duck
+        leg.rotation.z=(i?1:-1)*duck*.31
+      })
+      f.laugh(p.flourish)
+      f.root.rotation.x=(p.heal?.24+.12*Math.sin(t*7):p.action?.25:.05)+duck*.36
+      f.root.rotation.z=p.life==='down'&&p.heal?.19*Math.sin(t*6):0
+      f.root.position.y=.75-duck*.14+Math.abs(walk)*.14+.018*Math.sin(t*4)
     }
   }else if(id<2){
     const a=champion(id?'bull':'sigma')
     figure.add(a.root)
     a.root.scale.setScalar(id?.77:.76)
     animate=(t,walk,p)=>{
-      a.pose(t,walk,0,p.action?.65+.22*Math.sin(t*8):0,0)
-      a.body.rotation.x=p.action?.26:.09
-      a.root.position.y=.075*Math.abs(walk)+.014*Math.sin(t*3)
+      const strain=p.grace?.5+.5*Math.sin(t*9):0
+      a.pose(t,walk,0,p.action?.65+.22*Math.sin(t*(p.working&&id?10:8)):0,0,false,0,strain)
+      a.body.rotation.z=strain*.12
+      a.body.rotation.x=(p.action?.26:p.run?.29:.09)+duck*.54
+      for(const arm of a.arms){
+        if(p.action==='祈祷'||p.action==='赎罪'){
+          arm.shoulder.rotation.set(-.85,-arm.s*.46,arm.s*.06)
+          arm.elbow.rotation.x=-1.42+.09*Math.sin(t*4)
+        }else if(p.working&&id===1){
+          arm.shoulder.rotation.x=-1.18+.48*arm.s*Math.sin(t*10)
+          arm.elbow.rotation.x=-.53+.28*arm.s*Math.cos(t*10)
+        }
+        arm.hip.rotation.x-=duck*1.23
+        arm.knee.rotation.x+=duck*1.96
+        arm.elbow.rotation.x-=p.run?.7:0
+      }
+      a.root.position.y=-.18*duck+.075*Math.abs(walk)+.014*Math.sin(t*3)
     }
   }else{
     const a=id<6?model(id-3):friend(figure,id-6)
     figure.add(a.root)
-    if(id>=6){
-      const hand=a.root.getObjectByName('grip')!
-      piece(hand,0x713523,0,-.13,0,.036,.42,.036)
-      piece(hand,iron,0,-.32,0,.126,.15,.34)
-      piece(hand,0xdaaf60,0,-.32,.16,.13,.14,.04)
-    }
+    const rest=a.head.position.clone()
+    const weapon=equip(a.root.getObjectByName('grip')!,id)
+    const headPoint=new T.Vector3()
     animate=(t,walk,p)=>{
-      const elapsed=p.recover?(p.hit?3:2)-p.recover:4
-      const swing=Math.sin(Math.PI*Math.min(1,elapsed/.52))
-      const wipe=p.hit&&elapsed>.52?Math.sin(Math.PI*(elapsed-.52)/2.48):0
-      a.body.rotation.x=.08+Math.abs(walk)*.2+swing*.35
+      const {swing,wipe,lift}=swingPose(p)
+      const smash=blow(p.progress)
+      weapon.flex?.(t,swing)
+      const packing=p.action==='装入麻袋'||!!p.channel||!!p.warpLeft
+      const reach=p.channel==='破坏设备'?1+smash.lift-.47*smash.impact:packing?.9+.23*Math.sin(t*7):p.searchTime?smooth(p.progress,.1,.26)*(1-smooth(p.progress,.87,1)):0
+      a.root.position.y=-.35*duck
+      if(id===5&&p.target===-2&&p.flourish)a.root.position.y+=.16*Math.sin(Math.PI*p.flourish/.65)
+      a.body.rotation.x=duck*.49+(packing?.84:0)+(p.run?.19:0)+.08+Math.abs(walk)*.2+swing*.35
       a.body.rotation.y=swing*.6-wipe*.32
       a.head.rotation.x=-a.body.rotation.x
       for(const {s,hip,knee,shoulder,elbow,wrist} of a.arms){
-        hip.rotation.x=-s*walk
-        knee.rotation.x=Math.max(0,s*Math.cos(t*12))*.8*Math.abs(walk)
-        shoulder.rotation.set(.72*s*walk-(s<0?1.85*swing+wipe:.67*wipe),0,s*(.12+.26*wipe+.22*swing))
-        elbow.rotation.x=-.34-.89*wipe
-        wrist.rotation.z=s<0&&wipe>0?(elapsed-.52)*Math.PI*4/2.48:0
+        hip.rotation.x=-s*walk-1.15*duck
+        knee.rotation.x=duck*1.87+Math.max(0,s*Math.cos(t*(p.run?13:8)))*.8*Math.abs(walk)
+        shoulder.rotation.set(-reach*(packing?.68:1.39)+.72*s*walk-(s<0?1.42*swing+wipe:.67*wipe),0,s*(.12+.26*wipe+.22*swing))
+        if(s<0){
+          shoulder.rotation.x-=1.86*lift
+          if(p.searchTime)shoulder.rotation.x+=reach*1.1
+        }
+        weapon.prop.visible=p.pack<0||p.progress<.24||p.progress>.89
+        if(id===3&&p.active)shoulder.rotation.x-=.52+.1*Math.cos(t*11)
+        elbow.rotation.x=-.34-.89*wipe-(p.run?.53:0)-reach*.41
+        if(id===5&&p.target===-2&&p.flourish)shoulder.rotation.z+=s*1.36*Math.sin(Math.PI*p.flourish/.7)
+        wrist.rotation.z=s<0?-.49*wipe+.17*swing:0
+      }
+      if(id===4){
+        a.head.position.copy(rest)
+        a.head.rotation.y=0
+        if(p.active){
+          a.body.rotation.x=.05
+          a.head.position.copy(a.body.worldToLocal(headPoint.set(p.x,p.crouch?.9:1.67,p.z)))
+          a.head.rotation.y=p.homeYaw-p.yaw
+        }
       }
       a.drape(walk)
     }
   }
   return {root,update(t:number,p:Player){
-    figure.visible=p.life!=='bag'
-    bag.visible=!figure.visible
+    effect(p,t)
+    figure.visible=p.life!=='bag'&&p.wrap<.68
+    figure.scale.setScalar(1-.75*smooth(p.wrap,.48,.686))
+    bag.visible=!figure.visible||p.wrap>.43
+    const bound=p.life==='bag'?1:smooth(p.wrap,.43,.68)
+    bag.scale.set(1+.29*(1-bound),.16+.84*bound,1+.38*(1-bound))
+    knot.scale.setScalar(p.life==='bag'?1:smooth(p.wrap,.7,.82))
+    bag.rotation.x=1.25*(1-bound)
+    bag.rotation.y=p.wrap||p.life==='bag'?Math.PI-p.yaw:0
+    bag.position.y=.21*(1-bound)
     carrier.visible=p.ride>0
-    shadow.visible=!carrier.visible
+    shadow.visible=!carrier.visible&&invisibility(p)<.24
     const down=p.life==='down'
-    figure.scale.y=p.crouch||p.ride?.6:1
-    figure.rotation.x=down?-1.5:0;figure.position.y=down?.32:p.ride?.3:0
-    animate(t,p.moving?Math.sin(t*12)*.73:0,p)
+    duck+=((p.pack>=0||p.hero===5&&p.channel?smooth(p.progress,.05,.3)*(1-smooth(p.progress,.75,1)):(id===4&&p.active?p.homeDuck:p.crouch)||p.ride?1:0)-duck)*.24
+    figure.rotation.x=down?-1.5*(1-smooth(p.wrap,.38,.68)):0;figure.position.y=down?.32*(1-smooth(p.wrap,.38,.68)):p.ride?.3:0
+    animate(t,p.moving&&!(id===4&&p.active)?Math.sin(t*(p.run?13:8))*(p.run?.83:p.crouch?.28:.46):0,p)
   }}
 }
 function routes(parent:T.Group){
@@ -149,11 +446,7 @@ function routes(parent:T.Group){
       piece(parent,mint,b.x,1.48,b.z+.57*k,.84,.041,.04)
       piece(parent,0xeedaa6,b.x,1.33,b.z+.63*k,.42,.03,.19)
     }
-    badge(parent,'剪票根',b.x,1.95,b.z)
   }
-  for(const a of presses)badge(parent,'压印机',a.x,2.96,a.z)
-  badge(parent,'放行闸',lever.x,2.55,lever.z)
-  const tip=badge(parent,'雪橇',sled.x,2.16,sled.z)
   const box=piece(parent,0x3b817c,lever.x,2.24,lever.z,.84,.32,.54)
   const bands=Array.from({length:40},(_,i)=>{
     const a=i*.81,r=1.43-i*.025
@@ -162,7 +455,7 @@ function routes(parent:T.Group){
   return (s:State)=>{
     bands.forEach((m,i)=>m.visible=i<s.tree)
     benches.forEach((bench,i)=>bench.visible=!s.players.some(a=>a.ride&&gap(a,docks[i])<1.1))
-    tip.visible=s.launched;box.visible=!!(s.installed&16)
+    box.visible=!!(s.installed&16)
   }
 }
 function item(k:number){
@@ -183,9 +476,16 @@ function item(k:number){
     piece(group,red,0,0,0,.44,.31,.21)
     piece(group,-0xfff0ce,0,0,.11,.22,.066,.02)
     piece(group,-0xfff0ce,0,0,.11,.066,.22,.02)
+  }else if(k===6){
+    prop(group,'soda',true)
   }else{
-    piece(group,k===6?red:iron,0,0,0,.19,.34,.19,new T.CylinderGeometry(.5,.5,1,12))
-    for(const s of [-1,1])piece(group,k===6?gold:mint,0,.128*s,0,.2,.037,.2)
+    piece(group,iron,0,0,0,.52,.3,.28)
+    piece(group,0xe19432,0,.1,0,.53,.09,.29)
+    piece(group,iron,0,.23,0,.24,.04,.05)
+    for(const s of [-1,1]){
+      piece(group,iron,s*.11,.19,0,.04,.09,.05)
+      piece(group,gold,s*.17,.052,.15,.055,.084,.03)
+    }
   }
   return group
 }
@@ -194,19 +494,161 @@ export function stage(canvas:HTMLCanvasElement){
   const camera=new T.PerspectiveCamera(64,1,.041,65)
   const scene=new T.Scene()
   scene.add(camera)
+  // The scene root is always identity. Skip whole inactive suites, hidden
+  // figures and collected props instead of walking every descendant.
+  scene.matrixWorldAutoUpdate=false
   scene.background=new T.Color(0x141b20);scene.fog=new T.FogExp2(0x13171b,.048)
-  const world=createWorld(scene,boxes,true),interiors=plantInteriors(scene)
+  const world=createWorld(scene,boxes,true,lockerFront),interiors=plantInteriors(scene)
   const set=new T.Group();scene.add(set)
-  const updateSet=routes(set)
+  const grade={...defaults}
+  let pixels=true
+  let filtered=true
+  try{
+    filtered=localStorage.getItem('lan-no-tape')!=='1'
+    const current=localStorage.getItem('hs-grade-v3'),raw=current??localStorage.getItem('hs-grade-v2')
+    if(raw)Object.assign(grade,savedGrade(raw,current===null))
+    pixels=localStorage.getItem('santa-pixels')!=='off'
+  }catch{/* Storage is optional. */}
+  const pixelGrade={...grade}
+  const applyLook=()=>pixels?Object.assign(grade,pixelGrade):Object.assign(grade,original,preset['旧电视'])
+  applyLook()
+  const toggle=()=>{
+    pixels=!pixels;applyLook()
+    try{localStorage.setItem('santa-pixels',pixels?'on':'off')}catch{}
+  }
+  const feed=tape(renderer,grade)
+  const updateSet=routes(set),ritual=rituals(set),cloak=shimmer(filtered)
   scene.add(new T.HemisphereLight(0xffe5ce,0x61758b,.95))
   const fill=new T.PointLight(0xffddae,4,8)
-  const beam=new T.SpotLight(0xffefd0,60,18,.42,.55,1.4)
-  scene.add(fill,beam,beam.target)
+  scene.add(fill)
+  const handlePoint=new T.Vector3()
+  let openDoor=-1
+  function animateDoor(p?:Player){
+    const index=p?.search??-1
+    if(openDoor>=0&&openDoor!==index)world.lockerDoors[openDoor](0,handlePoint)
+    openDoor=index
+    if(!p||index<0)return
+    const sec=searchDuration-p.searchTime
+    const angle=1.43*smooth(sec,.7,1.35)*(1-smooth(sec,2.15,2.79))
+    world.lockerDoors[index](angle,handlePoint)
+    if(!angle){
+      const b=lockers[index],side=lockerFront[index]
+      handlePoint.set(b.x+.293*b.w*side,1.055,b.z+side*(b.d/2+.154))
+    }
+  }
+  const hands=new T.Group();camera.add(hands)
+  const sets=new Map<number,ReturnType<typeof viewpoint>[]>()
+  const gift=surprise(hands),kit=new T.Group()
+  hands.add(kit);kit.position.set(0,-.135,-.44)
+  piece(kit,0x2c6751,0,0,0,.21,.136,.105)
+  piece(kit,-0xffe8cc,0,0,.054,.078,.021,.005)
+  piece(kit,-0xffe8cc,0,0,.054,.021,.078,.005)
+  gift.box.scale.setScalar(.32)
+  const sack=new T.Group();hands.add(sack)
+  piece(sack,0x886646,0,-.127,0,.33,.31,.27,round)
+  const rim=piece(sack,0xbd9557,0,0,0,1,1,1,new T.TorusGeometry(.146,.016,6,24))
+  rim.rotation.x=1.57
+  const inverse=new T.Quaternion(),aim=new T.Vector3()
+  let joined=0
+  function gesture(p:Player,t:number,dt:number){
+    const pack=p.pack>=0,pray=p.action==='祈祷'||p.action==='赎罪',breaking=p.channel==='破坏设备'
+    const present=p.hero===5&&!!p.channel,search=!!p.searchTime,f=p.progress
+    const sec=searchDuration-p.searchTime
+    const placing=p.channel==='放置礼盒'
+    const carry=placing?smooth(f,.1,.28)*(1-smooth(f,.5,.62)):smooth(f,.5,.62)*(1-smooth(f,.81,1))
+    const reach=smooth(f,.18,.54)*(1-smooth(f,.58,.97))
+    const covering=pack?smooth(f,.29,.41)*(1-smooth(f,.46,.57)):0
+    const tie=pack?smooth(f,.63,.72)*(1-smooth(f,.81,.91)):0
+    const stow=pack?smooth(f,.14,.235)*(1-smooth(f,.25,.36))+smooth(f,.8,.889)*(1-smooth(f,.9,1)):0
+    joined+=((pray?1:0)-joined)*(1-Math.exp(-dt*13))
+    hands.visible=(p.life==='free'||!!p.heal)&&p.locker<0&&!p.ride&&!(p.hero===4&&p.active)
+    if(!hands.visible)return
+    if(!sets.has(p.hero)){
+      const pair=[viewpoint(p.hero,-1),viewpoint(p.hero,1)]
+      sets.set(p.hero,pair)
+      for(const {hand} of pair)hands.add(hand)
+    }
+    for(const [id,pair] of sets)for(const part of pair)part.hand.visible=id===p.hero
+    kit.visible=!!p.heal;kit.rotation.z=.12*Math.sin(t*6)
+    gift.box.visible=!!p.warpLeft||present&&carry>.001
+    gift.box.position.set(present?-.116+.107*reach:0,present?-.21-.046*reach-.21*(1-carry):-.25,-.43-.2*reach)
+    gift.box.scale.setScalar(present?.27*carry:.32)
+    gift.update(p.warpLeft?f:0,t)
+    sack.visible=covering>0
+    sack.position.set(.13-.12*reach,-.06-.27*(1-covering),-.47-.14*reach)
+    sack.rotation.set(-.8-.48*reach,0,-.2)
+    const {swing,wipe,lift}=swingPose(p),smash=blow(f)
+    if(search){
+      camera.worldToLocal(aim.copy(handlePoint))
+      aim.multiplyScalar(.52/Math.max(.35,aim.length()))
+    }
+    sets.get(p.hero)!.forEach(({hand,weapon,sleeve,pose},i)=>{
+      const side=i?1:-1
+      const beat=t*(p.hero===1?10.5:8)+i*Math.PI
+      const work=p.working||p.action.startsWith('营救')||p.heal
+      const extend=work?.54+.43*Math.sin(beat):0
+      const bob=(p.moving?side*Math.sin(t*(p.run?13:8))*(p.run?.026:.011):0)+.004*Math.sin(t*2.7+side)
+      const grip=!!weapon&&(!pack||f<.24||f>.89)
+      let curl=.32+.05*Math.cos(t*2+side)+extend*.34
+      hand.position.set(side*(.232-.12*extend),-.204+.093*extend+bob,-.45-.096*extend)
+      hand.rotation.set(-.83+.38*extend+.13*Math.sin(beat)*extend,side*(.69+.54*extend),side*(.43-.33*extend),'ZXY')
+      if(weapon){
+        weapon.prop.visible=grip
+        weapon.flex?.(t,swing)
+        const lower=search?.114*(1-smooth(sec,1.29,1.56)+smooth(sec,2.1,2.35))*(1-smooth(sec,2.6,2.85)):present||breaking?.049:0
+        hand.position.set(.189-.27*swing-.053*wipe+.045*lift,
+          -.157+bob+.16*lift-.065*swing+.05*wipe-lower-.33*stow,-.435-.135*swing+.03*lift)
+        hand.rotation.set(-(p.hero===6?.79:p.hero===7?.11:.43)+.74*lift-1.32*swing-.24*wipe,.26,
+          (p.hero===7?-.2:.21)+.71*swing+.75*wipe-.47*lift,'ZXY')
+      }else if(p.ghost){
+        hand.position.x+=.048*swing-.038*lift;hand.position.y+=.04*swing-.02*lift
+      }
+      if(!i&&search){
+        const k=smooth(sec,.4,.7)*(1-smooth(sec,2.72,2.85))
+        hand.position.lerp(aim,k)
+        hand.position.y-=.021*k
+        hand.rotation.z+=.63*k
+        // Cross the chest to grasp the brass pull on the right.
+        hand.rotation.x+=.24*k
+        hand.rotation.y-=.59*k;hand.rotation.x+=.48*k;curl+=.57*k
+      }
+      if(!i&&breaking){
+        hand.position.set(-.168+.124*smash.impact,-.156+.163*smash.lift+.05*smash.impact+bob,-.41+.032*smash.lift-.218*smash.impact)
+        hand.rotation.set(-.21+.47*smash.lift-.81*smash.impact,-.25,-.33)
+        curl=.105
+      }
+      if(!i&&present){
+        hand.position.set(-.216+.12*reach,-.181+.04*reach+bob,-.425-.119*reach)
+        hand.rotation.set(-.78,-1.19,-.41)
+        curl=.22+.51*carry
+      }
+      if(pack&&(!i||!grip)){
+        const k=i?covering:reach
+        const pull=Math.sin((f-.7)*37)*tie
+        hand.position.set(side*(.19-.109*k-.135*tie+.036*pull),
+          -.186+.112*k+.083*tie+bob+side*.032*pull-(i?.31*stow:0),-.413-.17*k-.096*tie+side*.036*pull)
+        hand.rotation.set(-.77+.54*tie,side*(1.18+.29*pull),side*.26)
+        curl=.38+.4*(tie+k)
+      }
+      if(joined>.005){
+        hand.position.lerp(aim.set(side*.027,-.128+.007*Math.sin(t*3),-.41),joined)
+        hand.rotation.set(-.83*(1-joined),side*(.69+.881*joined),side*.43*(1-joined),'ZXY')
+        curl*=1-joined
+      }
+      if(p.grace){hand.position.y+=.034*Math.sin(t*9)+.06;hand.position.x-=side*.08}
+      if(p.stuck)hand.position.x+=.01*Math.sin(35*t)
+      if(p.active&&p.hero===3)hand.position.y+=.013*Math.sin(18*t+side)
+      if(p.hero===7)hand.position.y-=invisibility(p)*.52
+      pose(curl,grip)
+      sleeve.rotation.set(-.79,0,side*(.39+.31*joined)+.47*swing+.31*wipe,'ZXY')
+      sleeve.quaternion.premultiply(inverse.copy(hand.quaternion).invert())
+    })
+  }
   const people=new Map<number,ReturnType<typeof actor>[]>(),preview=member(-1,'',false)
   const objects:T.Group[]=[]
   function resize(){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
-    const scale=Math.min(1,900/innerWidth,540/innerHeight)
+    const scale=Math.min(devicePixelRatio||1,1.5,Math.sqrt(2600000/(innerWidth*innerHeight)))
     renderer.setSize(Math.round(innerWidth*scale),Math.round(innerHeight*scale),false)
   }
   resize();addEventListener('resize',resize)
@@ -223,6 +665,7 @@ export function stage(canvas:HTMLCanvasElement){
     objects.length=0
     pickups(s,0)
   }
+  const beacon=new T.OctahedronGeometry(1)
   const templates=labels.map((_,i)=>item(i))
   function pickups(s:State,t:number){
     s.loot.forEach((a,i)=>{
@@ -230,34 +673,45 @@ export function stage(canvas:HTMLCanvasElement){
         const g=new T.Group();objects.push(g);scene.add(g)
         const m=templates[a.kind].clone()
         g.add(m)
-        g.position.set(a.x,a.q===undefined?.61:1.09,a.z)
-        if(a.q!==undefined){
-          g.rotation.y=a.q*Math.PI/2
-          piece(g,iron,0,-.22,0,.65,.055,.39)
-          piece(g,mint,0,-.19,.2,.64,.03,.02)
-        }
-        badge(g,labels[a.kind],0,a.q===undefined?.72:.49,0)
+        g.position.set(a.x,.014,a.z)
+        g.rotation.y=(a.q??0)*Math.PI/2+Math.sin(a.x*4+a.z)*.84
+        if(a.kind>=1&&a.kind<=3)m.rotation.x=-Math.PI/2
+        if(a.kind===6&&i%2)m.rotation.z=Math.PI/2
+        const bounds=new T.Box3().setFromObject(m)
+        m.position.y-=bounds.min.y
+        piece(g,mint,0,bounds.max.y-bounds.min.y+.125,0,.047,.073,.047,beacon)
       }
       const g=objects[i]
+      if(!a.taken&&(g.position.x!==a.x||g.position.z!==a.z)){
+        g.position.set(a.x,.014,a.z)
+        g.rotation.y=Math.sin(a.x*4+a.z)*.84
+      }
       g.visible=!a.taken&&gap(camera.position,a)<25
-      if(g.visible&&a.q===undefined){
-        g.children[0].rotation.y=t*1.35
-        g.children[0].position.y=.068*Math.sin(t*3)
+      if(g.visible){
+        g.children[1].scale.y=.065+.023*Math.sin(t*3+i)
       }
     })
   }
-  let wasMenu=true
-  const friendly=new Map<number,T.Sprite>()
+  const actorCounts=new Uint8Array(9)
+  let wasMenu=true,primed=false
+  // Draw legible nameplates after the tape, with a wall check before projection.
+  const names=new T.Scene(),friendly=new Map<number,T.Sprite>()
   function draw(s:State,me:Player|undefined,id:number,yaw:number,pitch:number,t:number,dt:number){
     const menu=!me||['lobby','select'].includes(s.phase)
     for(const list of people.values())for(const a of list)if(a)a.root.visible=false
     for(const [id,sprite] of friendly){
-      if(!s.players.some(p=>p.id===id)){sprite.removeFromParent();friendly.delete(id)}
+      if(!s.players.some(p=>p.id===id)){
+        sprite.removeFromParent();friendly.delete(id)
+        sprite.material.map?.dispose();sprite.material.dispose()
+      }
       sprite.visible=false
     }
+    let fade=0
     set.visible=!menu
-    beam.visible=false
+    hands.visible=false
     if(menu){
+      animateDoor()
+      camera.fov=64;camera.updateProjectionMatrix()
       for(const g of objects)g.visible=false
       const select=s.phase==='select'
       camera.position.set(select?0:-2+Math.sin(t*.1)*.45,select?1.08:1.76,select?5.4:6.4)
@@ -272,53 +726,112 @@ export function stage(canvas:HTMLCanvasElement){
     }else{
       const self=me.life==='dead'?s.players.find(p=>!p.ghost&&p.life!=='dead')??me:me
       if(self!==me){yaw=self.yaw;pitch=.2}
-      const count=Array(9).fill(0)
+      const ghost=s.players.find(p=>p.ghost)
+      animateDoor(ghost)
+      const count=actorCounts.fill(0)
       for(const p of s.players){
         const a=load(p.hero,count[p.hero]++),g=a.root
-        g.visible=p.life!=='dead'&&p.life!=='aboard'
-        const alpha=wasMenu||gap(g.position,p)>2?1:1-Math.exp(-dt*(p===me?28:16))
-        g.position.x+=(p.x-g.position.x)*alpha;g.position.z+=(p.z-g.position.z)*alpha
-        g.rotation.y=Math.PI-(p===me?yaw:p.yaw)
-        a.update(t,p)
+        const revealed=p.locker>=0&&ghost?.found&&ghost.search===p.locker
+        g.visible=p!==self&&(p.locker<0||!!revealed)&&p.life!=='dead'&&p.life!=='aboard'
+        const anchor=p.hero===4&&p.active&&p!==self
+        const dest=revealed?lockers[p.locker]:anchor?{x:p.homeX,z:p.homeZ}:p
+        if(p.hero===7&&g.visible&&gap(p,self)<42)fade=invisibility(p)
+        const aligning=p.pack>=0||p.searchTime||p.channel
+        const alpha=wasMenu||revealed||!aligning&&gap(g.position,dest)>2?1:1-Math.exp(-dt*(aligning?13:28))
+        g.position.x+=(dest.x-g.position.x)*alpha;g.position.z+=(dest.z-g.position.z)*alpha
+        g.rotation.y=revealed?ghost.yaw:Math.PI-(anchor?p.homeYaw:p===me?yaw:p.yaw)
+        if(g.visible&&!anchor&&gap(self,p)>48)g.visible=false
+        if(g.visible)a.update(t,p)
         if(p!==self){
-          if(!me.ghost&&!p.ghost&&g.visible&&gap(self,p)<18){
-            if(!friendly.has(p.id))friendly.set(p.id,badge(scene,p.name,0,0,0))
+          if(!me.ghost&&!p.ghost&&g.visible&&self.locker<0&&gap(self,p)<18&&clear(self,p)){
+            if(!friendly.has(p.id))friendly.set(p.id,badge(names,p.name,0,0,0,false))
             const tag=friendly.get(p.id)!
+            const scale=Math.max(.74,gap(self,p)*.19)
+            tag.scale.set(1.36*scale,.33*scale,1)
             tag.visible=true;tag.position.set(g.position.x,p.life!=='free'?1.28:p.crouch?1.39:1.98,g.position.z)
           }
           continue
         }
-        if(p.ride){
-          const direction=p.from?-1:1
-          g.rotation.y=direction*Math.PI/2
-          camera.position.set(g.position.x-direction*2.1,1.66,cableZ+.44)
-          camera.lookAt(g.position.x+direction*2,.86,cableZ)
-          fill.position.set(g.position.x,2,cableZ);fill.intensity=6
-          continue
-        }
         const x=g.position.x,z=g.position.z
-        const dx=Math.sin(yaw),dz=-Math.cos(yaw)
-        const h=p.life==='bag'||p.life==='down'?.58:p.crouch?.85:p.ghost?1.57:1.27
-        let d=0
-        if(!inVent(p))for(let r=.08;r<2.95;r+=.08){
-          const a=x-dx*r,b=z-dz*r
-          if(inVent({x:a,z:b})||solids.some(v=>(s.launched||v!==sled)&&distance(a,b,v)<.19))break
-          d=r
+        const action=p.pack>=0||p.channel&&p.hero===5
+        const kneel=action?smooth(p.progress,.075,.31)*(1-smooth(p.progress,.78,1)):0
+        const h=p.life==='bag'||p.life==='down'?.51:p.ride?1.37:p.crouch?.92:p.ghost?1.61:1.32
+        const rise=p.hero===5&&p.target===-2&&p.flourish?.86*T.MathUtils.smoothstep(p.flourish,.1,.65):0
+        const y=wasMenu?h:h-rise+(camera.position.y-h+rise)*Math.exp(-dt*18)
+        // keep the eye above the gift rim during arrival
+        const eye=Math.max(.44,y)
+        camera.position.set(x,eye,z)
+        if(p.locker>=0){
+          // No exterior change when a survivor enters.
+          const b=lockers[p.locker]
+          const side=lockerFront[p.locker],front=side>0?Math.PI:0
+          camera.position.set(b.x,1.62,b.z+side*(b.d/2+.19))
+          yaw=front+T.MathUtils.clamp(Math.atan2(Math.sin(yaw-front),Math.cos(yaw-front)),-1.06,1.06)
         }
-        if(d<.79){g.visible=false;d=0}
-        camera.position.set(x-dx*d,Math.max(.25,Math.min(2.79,h+d*Math.sin(pitch))),z-dz*d)
-        camera.rotation.set(-pitch,-yaw,0,'YXZ')
-        fill.position.set(x,h+.12,z);fill.intensity=p.ghost?5:2.7
-        beam.visible=p.light
-        beam.position.set(x,h,z);beam.target.position.set(x+dx*6,h-Math.sin(pitch)*6,z+dz*6)
+        if(p.searchTime){
+          const sec=searchDuration-p.searchTime
+          const back=.43*smooth(sec,.63,1.32)*(1-smooth(sec,2.13,2.78))
+          const z2=z+back*Math.cos(p.yaw)
+          if(free(x,z2,false,s.launched))camera.position.z=z2
+        }
+        if(p.life==='aboard'){
+          camera.position.set(sled.x-.46,1.78,sled.z)
+          yaw=Math.PI/2;pitch=.11
+        }else if(p.wrap)yaw=p.yaw
+        else if(p.searchTime||action||p.channel){
+          const elapsed=p.searchTime?searchDuration-p.searchTime:p.progress*(p.pack>=0?5:2)
+          const follow=smooth(elapsed,0,.38)
+          const diff=p.yaw-yaw
+          yaw+=Math.atan2(Math.sin(diff),Math.cos(diff))*follow
+          camera.position.y+=(1.61-eye-.68*kneel)*follow
+          const tying=p.pack>=0?smooth(p.progress,.35,.69)*(1-smooth(p.progress,.82,1)):0
+          const targetPitch=p.searchTime?.32:action?.22+.37*kneel-.64*tying:.29
+          pitch+=(targetPitch-pitch)*follow*(1-smooth(p.progress,.88,1))
+        }
+        const knock=p.channel==='破坏设备'?blow(p.progress):undefined
+        const stroke=swingPose(p)
+        pitch+=stroke.swing*.083-stroke.lift*.067+(knock?knock.impact*(knock.heavy?.14:.073)-knock.lift*.085:0)
+        if(p.working||p.heal||p.action==='祈祷'||p.action==='赎罪')pitch+=.012*Math.sin(t*8)
+        camera.rotation.set(-pitch,-yaw,.034*stroke.swing-.024*stroke.lift+.008*kneel*Math.sin(t*7),'YXZ')
+        fill.position.copy(camera.position);fill.intensity=p.locker>=0?0:p.ghost?1.75:1.38
+        const fov=p.active?p.hero===4?86:76:p.warpLeft?59:64
+        if(camera.fov!==fov){
+          camera.fov=Math.abs(fov-camera.fov)<.01?fov:camera.fov+(fov-camera.fov)*(1-Math.exp(-dt*9))
+          camera.updateProjectionMatrix()
+        }
+        gesture(p,t,dt)
       }
+      if(ghost)ritual(s,ghost,self,t)
       updateSet(s);pickups(s,t)
     }
     wasMenu=menu
     interiors(dt,t,camera.position,false)
     const working=s.players.some(p=>p.action==='打印礼签')
     world(t,2,(menu||s.tree>=40?2:0)|(working&&t%1<.5?16:0)|(s.launched?32:0))
-    renderer.render(scene,camera)
+    for(const root of scene.children)if(root.visible)root.updateMatrixWorld()
+    const wang=people.get(7)?.[0]
+    if(wang&&!primed&&!menu&&s.players.some(p=>p.hero===7&&p!==me)){
+      // Exercise both material variants behind the loading overlay, before
+      // actual contact. Preserve the simulation pose and the real camera.
+      primed=true
+      const previewEye=new T.PerspectiveCamera(64,camera.aspect,.041,65)
+      previewEye.position.copy(wang.root.position).add(new T.Vector3(0,1,3))
+      previewEye.lookAt(wang.root.position.x,1,wang.root.position.z)
+      for(const amount of [.5,1]){
+        cloak(renderer,wang.root,amount,t)
+        if(filtered)feed(scene,previewEye,t,0,0,0,0,false)
+        else renderer.render(scene,previewEye)
+      }
+    }
+    if(wang)cloak(renderer,wang.root,fade,t)
+    if(!menu&&filtered)feed(scene,camera,t,dt,danger(me,s.players.find(p=>p.ghost))*.32,0,0,false)
+    else renderer.render(scene,camera)
+    if(!menu&&names.children.some(m=>m.visible)){
+      renderer.autoClear=false
+      renderer.clearDepth()
+      renderer.render(names,camera)
+      renderer.autoClear=true
+    }
   }
-  return {draw,build}
+  return {draw,build,toggle,look:()=>pixels?'像素':'旧电视'}
 }
