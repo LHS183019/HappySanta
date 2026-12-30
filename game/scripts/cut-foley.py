@@ -121,7 +121,7 @@ for key,stem,a,b in [
     ('close6','老许/老许开柜',4.54,4.98),
     ('smashXu','老许/老许砸板',1.08,1.91),('smashXub','老许/老许砸板2',.88,1.63),
     ('reveal7','老王/老王解除隐身',.53,1.67),('reveal7b','老王/老王解除隐身2',.38,2.84),
-    ('search7','老王/老王开柜',.4,2.19),('search8','老潘/老潘开柜',.04,3.4),
+    ('search7','老王/老王开柜',.36,2.238),('search8','老潘/老潘开柜',.04,3.4),
     ('hit7','老王/老王命中1',0,2.19),('hit7b','老王/老王命中2',.7,4.34),
     ('hit8','老潘/老潘命中',.58,4.31),('hit8b','老潘/老潘命中2',.08,1.35),
     ('packed8','老潘/老潘扎袋子',.94,6.81),
@@ -164,4 +164,27 @@ for speed,times in enumerate([
 for key,stem,a,b in [('mergeVoice','合成周静怡1',.92,3.22),('mergeOther','合成周静怡2',1.18,4.08),
                     ('lament','天要亡我大宋',1.36,7.43),('lastStand','战至最后一刻',1.6,8.68)]:
     extract(key,sisters+'剧情台词/'+stem+'.m4a',a,b-a)
+# Identical takes share one cut via mixer.recordings (including Jane 1/3).
+extract('laugh2',sisters+'单人模式/Jane笑声2.m4a',.56,3.38)
+# Keep the separate cries aligned to the three salvos, not to the phone's pauses.
+for key,stem,a,b in [
+    ('groundVolley','一阶段远程飞弹',1.09,2.89),
+    ('groundArea','一阶段远程AoE',.54,1.39),
+    ('skyBolt1','二阶段远程飞弹',2.29,2.82),
+    ('skyBolt2','二阶段远程飞弹',3.10,3.66),
+    ('skyBolt3','二阶段远程飞弹',3.93,4.53),
+    ('skyRain1','二阶段远程AoE',1.14,2.21),
+    ('skyRain2','二阶段远程AoE',3.87,4.68),
+    ('skyLand','二阶段落地',.43,1.35)]:
+    extract(key,sisters+'单人模式/'+stem+'.m4a',a,round(b-a,3))
+extract('giftBell','巡逻铃声2.wav',.04,.257)
+extract('rattle','老周箱子抖动*.ogg',.14,.63,'afade=t=out:st=0.45:d=0.17')
+extract('hushWang','语音包/老王/老王进入隐身状态*.m4a',.77,1.42)
+for key, name in [('persuadeXu','老许'),('persuadeWang','老王'),('persuade','老潘')]:
+    extract(key,f'语音包/{name}/{name}说服.m4a')
+multi='多人模式专用/'
+extract('bandage',multi+'包扎伤口.wav',.1,3)
+extract('wrap',multi+'装入麻袋*.wav',0,2.37)
+extract('tie',multi+'绑起麻袋*.mp3',5.53,1.95)
+extract('decorate',multi+'装饰圣诞树_LOOP.wav',.72,16.25)
 manifest.write_text(json.dumps(entries,ensure_ascii=False,indent=2,sort_keys=True)+'\n',encoding='utf8')

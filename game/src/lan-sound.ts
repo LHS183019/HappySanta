@@ -5,17 +5,37 @@ export function stepInterval(a:{ghost:boolean,crouch:boolean,run:boolean,recover
   return a.run?.31:a.ghost?.37:.5
 }
 
-export const mixLabels={feet:'鬼脚步',voice:'鬼语音',action:'挥击与柜门',chant:'祈祷声',room:'房间回声'}
+export const mixLabels={feet:'鬼脚步',voice:'鬼语音',victim:'幸存者语音',impact:'受击音效',action:'挥击与柜门',chant:'祈祷声',room:'房间回声'}
 export type Channel=keyof typeof mixLabels
-export const defaults={feet:0,voice:0,action:0,chant:0,room:0}
+export const defaults={feet:0,voice:0,victim:0,impact:0,action:0,chant:0,room:0}
 export const channels=Object.keys(mixLabels) as Channel[]
 export const gainFor=(db:number)=>10**(db/20)
 
-const target={feet:-26,voice:-23,action:-20}
+export const sides=['ghost','survivor'] as const
+export type Side=typeof sides[number]
+export function profiles(){
+  return {ghost:{...defaults},survivor:{...defaults}}
+}
+export type Profiles=ReturnType<typeof profiles>
+export function readMix(value:any){
+  const result=profiles()
+  for(const side of sides)for(const k of channels){
+    const db=(value?.[side]??value)?.[k]
+    if(Number.isFinite(db))result[side][k]=Math.max(-12,Math.min(6,db))
+  }
+  return result
+}
+export function channelGain(levels:Profiles,side:Side,k:Channel){
+  const opposite=side==='ghost'?k==='victim':k==='voice'
+  return gainFor(levels[side][k]-(opposite?3:0))
+}
+const target={feet:-26,voice:-23,victim:-23,impact:-20,action:-20}
 export function group(id:string){
   if(/^(boot|boots[23]|heel|heels[23])$/.test(id))return 'feet'
   if(/^(?:(?:attack|breach|idle|search|intro|close|hit|reveal|packed|jump|frenzy)[3-8][a-f]?|hushWang|smashXub?|attackShared|hitShared)$/.test(id))return 'voice'
-  if(/^(slash|longSword|impact|blunt|longBlunt|thud|whip[12]|crack|hinge|leave|swingDoor|latchDoor)$/.test(id))return 'action'
+  if(/^(pain[0-2]?|down[0-2])$/.test(id))return 'victim'
+  if(/^(impact|thud|crack)$/.test(id))return 'impact'
+  if(/^(slash|longSword|blunt|longBlunt|whip[12]|hinge|leave|swingDoor|latchDoor)$/.test(id))return 'action'
 }
 
 // Approximate perceived strength with the loudest 200 ms instead of the peak

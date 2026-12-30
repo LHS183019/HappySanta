@@ -1,4 +1,4 @@
-import {lines,openEditor} from './failure-editor'
+import {caption,lines,openEditor} from './failure-editor'
 import {failure} from './failure-lines'
 import './styles.css'
 import './title.css'
@@ -7,6 +7,10 @@ import './search.css'
 import {inspection} from './evidence'
 import {keepsakes} from './keepsakes'
 import {finalBattle} from './finale'
+import chaseScore from '../../SFX/追逐战BGM_需要降低一下音量.mp3?inline'
+import firstScore from '../../SFX/一阶段终战BGM.mp3?inline'
+import skyScore from '../../SFX/二阶段终战BGM.mp3?inline'
+import schoolScore from '../../SFX/返校BGM.mp3?inline'
 import {summonCost,type Action} from './duel'
 import * as T from 'three'
 import { distance, flags, open, ready } from './factory'
@@ -146,7 +150,7 @@ el('default-style').onclick=()=>{
 const receipt=new Image()
 receipt.src=tickURL
 const sheet=heldPaper(night,receipt)
-const mix=mixer(sound,night)
+const mix=mixer(sound,night,false,{chaseScore,firstScore,skyScore,schoolScore})
 let arena:ReturnType<typeof finalBattle>|undefined
 let fighter:'bull'|'sigma'='bull'
 try{if(localStorage.getItem('santa-hero')==='sigma')fighter='sigma'}catch{}
@@ -398,8 +402,8 @@ function panel(next:typeof mode,reason=''){
       title=mask&64?'只有你上了岸':'船里多了一双鞋'
       hint=mask&64?'婚书化成灰。天亮后，河面漂过三件空嫁衣。':'上岸时，脚下响了两声铃。你低下头，绣花鞋已经穿在了自己脚上。'
     }
-    result.querySelector('h2')!.textContent=title
-    result.querySelector('p')!.textContent=hint
+    result.querySelector('h2')!.textContent=caption(title)
+    result.querySelector('p')!.textContent=caption(hint)
     go.textContent='重来一次'
   }else go.textContent=mode==='intro'?(resumeDuel?(practice?'预览终战':'继续终战'):stage?'继续游戏':'开始游戏'):'继续游戏'
   if(next==='pause'||next==='intro'){
@@ -433,7 +437,7 @@ function play(){
 }
 function message(s:string,important=false,crouchTip=false){
   crouchSubtitle=crouchTip
-  toastTime=5;toast.textContent=s
+  toastTime=5;toast.textContent=caption(s)
   toast.classList.toggle('stock-message',important)
 }
 function putAway(){
@@ -521,7 +525,7 @@ function tickGear(dt:number){
   if(!gear.charge){
     if(gear.cells){
       gear.cells--;gear.charge=100;mix.play('light')
-      message('已自动换电　·　备用电池 '+gear.cells,true)
+      message(caption('已自动换电　·　备用电池 {n}').replace('{n}',String(gear.cells)),true)
     }else{
       toggleLight();message('手电没电了。去侧室找电池。',true)
     }
@@ -611,7 +615,7 @@ function interact(){
   if(!preview&&item!.bit===1)sound.alarm(0)
   if(!preview)dread.take(item!.bit,clock)
   if(!preview)message(notes[item!.bit])
-  else message(item!.bit===2?'下一区已开放':item!.bit===16?'最后一区已开放':item!.label+'　✓',true)
+  else message(item!.bit===2?'下一区已开放':item!.bit===16?'最后一区已开放':caption(item!.label)+'　✓',true)
 }
 
 go.onclick=play
@@ -893,6 +897,7 @@ function simulate(dt:number){
     navStage=-1;routeKey=''
     return true
   }
+  hunt.humDuration=mix.humDuration()
   const dead=hunt.update(dt,p,stage,mask,g=>{
     if(g===hunt.girls[0]){
       const dx=g.x-p.x,dz=g.z-p.z
@@ -940,7 +945,7 @@ function updateUI(){
       pickingUp()?['这是什么...好孩子任务清单?',opening.notice+1,opening.read+.4] as const:
       ['有人吗？',opening.call,opening.end] as const
     const memory=el('memory')
-    label(memory,clock>=start&&clock<end?line:'')
+    label(memory,clock>=start&&clock<end?caption(line):'')
     memory.style.opacity=String(T.MathUtils.smoothstep(Math.min(clock-start,end-clock),0,.48))
     if(pickingUp())return
   }
@@ -955,10 +960,11 @@ function updateUI(){
     el('drink').style.setProperty('--boost',s.boost*20+'%')
   }
   const item=focusItem()
-  const text=p.hidden?'离开藏柜':item?.label
+  const action=p.hidden?'离开藏柜':item?.label
+  const text=action?.startsWith('查看')?caption('查看{title}').replace('{title}',()=>action.slice(2)):caption(action??'')
   if(hintLeft<=0&&upcoming.length){hint=upcoming.shift()!;hintLeft=4.7}
   const teaching=!text&&hintLeft>0&&!hunt.warning
-  label(prompt,text?(touch?'':'[ E ]  ')+text:teaching?hint:'')
+  label(prompt,text?(touch?'':'[ E ]  ')+text:teaching?caption(hint):'')
   prompt.classList.toggle('teaching',teaching)
   el('dot').hidden=p.hidden
   el('dot').classList.toggle('near',!!item)
@@ -980,8 +986,8 @@ function updateUI(){
   if(beats)for(let j=0;j<3;j++)el('beats').children[j].classList.toggle('on',j<beats)
   const smoke=hunt.girls[2]
   el('thought').hidden=!hunt.thought
-  label(el('thought'),hunt.thought)
-  label(status,hunt.freeze?'停步':beats?['三','二','一'][beats-1]:'')
+  label(el('thought'),caption(hunt.thought))
+  label(status,caption(hunt.freeze?'停步':beats?['三','二','一'][beats-1]:''))
   // Jane can spot the player the moment the first door opens.
   toast.hidden=toastTime<=0 || (!!hunt.warning&&!crouchSubtitle) || p.hidden
   label(el('count'),flags.filter(f=>(mask&f)===f).length+' / 6')
@@ -1102,7 +1108,8 @@ function draw(now:number){
   light(lit&&!dread.dark,hasLamp()&&(mode==='active'||reading)&&!p.hidden,walkTime,p.moving,clock,still,dt,strength,raise)
   if(mode!=='active')roomUpdate(0,clock,p,still,preview)
   world(mode==='intro'?elapsed:clock,stage,mask,hunt.beats/3)
-  actors(clock,hunt.girls,p.hidden?0:hunt.reach,hunt.giftTime)
+  const rattle=hunt.giftBell?Math.max(0,hunt.giftWait-1.42):0
+  actors(clock,hunt.girls,hunt.reach,hunt.giftTime,rattle*.094*Math.sin(41*(2-hunt.giftWait)),p.hidden?cabinetAngle:undefined)
   labels(clock,mask,stage,p.x,p.z,still)
   dread.draw(dt,mode,clock,still)
   const pressure=cameraFeed(scene,camera,elapsed,dt,hunt,p.x,p.z,still,pickup?()=>{

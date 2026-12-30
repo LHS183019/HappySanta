@@ -26,6 +26,9 @@ try{
   await page.evaluate(()=>{
     HTMLAnchorElement.prototype.click=function(){window.saved=fetch(this.href).then(r=>r.text())}
   })
+  await page.click('#sub')
+  await page.getByRole('button',{name:'轮到我啦'}).click()
+  await page.fill('#hint','现在轮到我啦！')
   await page.click('#save')
   const data=await page.evaluate(()=>window.saved)
   assert.equal(JSON.parse(data).lines.retry,'再来')
@@ -45,6 +48,9 @@ try{
   await page.reload()
   await open()
   assert.equal(await page.inputValue('#failure-dialog #hint'),'停住！\n等她转身。')
+  await page.click('#failure-dialog #sub')
+  await page.getByRole('button',{name:'轮到我啦'}).click()
+  assert.equal(await page.inputValue('#failure-dialog #hint'),'现在轮到我啦！')
   assert.deepEqual(errors,[])
   console.log('11 failure mappings, draft, preview, JSON, import, validation, application and reload OK')
 }finally{await browser.close()}

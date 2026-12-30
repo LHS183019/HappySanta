@@ -1,6 +1,53 @@
 import assert from 'node:assert/strict'
-import {Duel,waves,waveStep} from '../src/duel.ts'
+import {Duel,waves,waveStep,lastStandAt,sealAt,fusionStart,domainTime} from '../src/duel.ts'
 import {duelSound} from '../src/duel-sound.ts'
+import {speeches,speaker,appeal,appeals,castOrder,closingStep} from '../src/closing.ts'
+for(const fps of [24,60,120]){
+  const lengths=[10.601,6.506,5.567],shots=[],seen=new Map()
+  const dt=1/fps
+  for(const retry of [false,true]){
+    const plays=[]
+    const intro=new Duel(event=>duelSound({play:id=>{
+      if(id.startsWith('merge'))plays.push([id,intro.time])
+    }},intro.enemy,event),retry)
+    for(let n=0;n<5*fps;n++)intro.tick(dt,0,0)
+    assert.deepEqual(plays.map(([id])=>id),retry?[]:['mergeVoice','mergeOther'])
+    for(const [,time] of plays)assert.ok(time>=fusionStart&&time<fusionStart+dt)
+  }
+  const cues=[]
+  const d=new Duel(event=>cues.push([event,d.time,d.elapsed]),true)
+  d.enterDomain()
+  for(let i=0;d.transforming&&i<fps*8;i++){
+    if(d.elapsed<=lastStandAt)assert.equal(d.height,0)
+    else assert.ok(d.height>0)
+    if(d.liftSeconds>=1.9)assert.ok(d.height>=2.8&&d.height<=3.2)
+    d.tick(dt,0,0)
+  }
+  assert.ok(!d.transforming)
+  assert.deepEqual(cues.map(c=>c[0]),['phase','discard','lastStand','unseal'])
+  const start=cues[2][1]
+  assert.ok(Math.abs(cues[2][2]-lastStandAt)<dt+1e-7)
+  assert.ok(Math.abs(cues[3][1]-start-(sealAt-lastStandAt))<dt+1e-7)
+  assert.ok(Math.abs(d.time-start-(domainTime-lastStandAt))<dt+1e-7)
+  let time=0
+  for(let frame=0;time<23;frame++){
+    const i=speaker(time)
+    if(i>=0){
+      if(!shots[i])shots.push({key:speeches[i],start:frame/fps})
+      shots[i].end=(frame+1)/fps
+      const line=appeal(time)
+      if(!seen.has(line))seen.set(line,frame/fps-shots[i].start)
+    }else assert.equal(appeal(time),'')
+    time+=closingStep(time,1/fps,lengths[i])
+  }
+  assert.deepEqual(shots.map(s=>s.key),['persuade','persuadeWang','persuadeXu'])
+  assert.deepEqual(castOrder,[2,1,0])
+  assert.deepEqual([...seen.keys()],appeals)
+  const cuts=[0,4,6.95,0,2.34,0,1.24,3.60]
+  ;[...seen.values()].forEach((t,i)=>assert.ok(Math.abs(t-cuts[i])<2*dt))
+  shots.forEach(({start,end},i)=>assert.ok(end-start>=lengths[i]))
+}
+console.log('Immediate lift, three uncut appeals and eight caption cues at 24/60/120 fps OK')
 function setup(){
   const sounds=[]
   const mix={play:(id,pan,volume,rate)=>sounds.push({id,pan,volume,rate,t:d.time}),

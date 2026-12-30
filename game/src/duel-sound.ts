@@ -5,8 +5,11 @@ type Play=Pick<ReturnType<typeof mixer>,'play'|'variation'>
 
 // Match the visual row, not each frog or the later damage tick. Allow independent tails.
 const rows=[[-.42,1],[.34,1.045],[-.21,.96],[.48,1.08],[0,.995]] as const
-export function duelSound(mix:Play,enemy:Duel['enemy'],event:Event,index=0){
-  if(event==='summon'){
+export function duelSound(mix:Play,enemy:Duel['enemy'],event:Event,index=0,phaseTwo=false){
+  if(event==='fusionStart'){
+    mix.play('mergeVoice',-.17,.78)
+    mix.play('mergeOther',.17)
+  }else if(event==='summon'){
     const [pan,rate]=rows[index]
     mix.play('down2',pan,.31,rate)
   }else if(event==='batHit'){
@@ -19,6 +22,15 @@ export function duelSound(mix:Play,enemy:Duel['enemy'],event:Event,index=0){
     mix.variation('dodge',['dodge1','dodge2'])
   }else if(event==='hurt'){
     mix.play('impact',0,1.1)
+  }else if(event==='charge'){
+    if(enemy==='volley'&&!phaseTwo)mix.play('groundVolley')
+    if(enemy==='rain')mix.variation('skyRain',['skyRain1','skyRain2'])
+  }else if(event==='bolt'&&phaseTwo){
+    const pan=[-.26,.24,0][index]
+    mix.play((['skyBolt1','skyBolt2','skyBolt3'] as const)[index],pan)
+    mix.play('slash',pan,.64,1.24-index*.1)
+  }else if(event==='land'){
+    mix.play('skyLand')
   }else if(event==='spinReturn'){
     mix.play('longSword',.34,.96,1.14)
   }else if(event==='strike'){
@@ -35,7 +47,15 @@ export function duelSound(mix:Play,enemy:Duel['enemy'],event:Event,index=0){
         mix.play('battleSpin',0,.94)
         mix.play('longSword',-.34,1.1,.94)
         break
-      default:mix.play('slam',.24,1.1,.76)
+      case 'fall':case 'quake':
+        mix.play('groundArea')
+        mix.play('slam',.24,1.1,.76)
+        break
+      case 'rain':
+        mix.play('longSword',-.28,.8,1.23)
+        mix.play('slam',.24,1.1,.76)
+        break
+      case 'volley':mix.play('slam',.24,.67,.85)
     }
   }
 }

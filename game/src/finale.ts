@@ -1,11 +1,13 @@
 import * as T from 'three'
-import {films,rideLength,closingLength} from './films'
+import {closingStep,speaker,speeches} from './closing'
+import {caption} from './failure-editor'
+import {films,cliffAt,cliffWarningAt,rideLength,closingLength} from './films'
 import {model} from './uniform'
 import {frog,champion,type Champion} from './champions'
 import {general,arena,eggModel} from './finale-art'
 import {domain} from './domain'
 import {duelSound} from './duel-sound'
-import {Duel,powerCost,releaseAt,sealAt,dropAt,domainTime,rollWindow,type Action,type Event} from './duel'
+import {Duel,fusionStart,powerCost,releaseAt,sealAt,lastStandAt,dropAt,domainTime,rollWindow,type Action,type Event} from './duel'
 import type {Foley} from './foley'
 import type {mixer} from './mixer'
 const {PI,sin,cos,atan2,max}=Math
@@ -80,10 +82,11 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     hand.add(doll)
   }
   const flash=el('flash-hit')
-  let fight:Duel,shake=0,dialogueLeft=0,lastLine=false
+  let fight:Duel,shake=0,dialogueLeft=0,lastStandUntil=0
   function sound(e:Event,index=0){
-    duelSound(mix,fight.enemy,e,index)
+    duelSound(mix,fight.enemy,e,index,fight.phase)
     switch(e){
+      case 'fusionStart':audio.hit(77,3.44,.36,0,false,173);break
       case 'fusion':case 'win':
         if(e==='win')mix.play('battle3')
         shake=.56;mix.play('slam',0,1.5,.72);audio.rasp(.2);break
@@ -94,11 +97,14 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       case 'bolt':mix.play('blade',-.16,.74,1.46);break
       case 'charge':mix.play('blade',.2,1,.69);break
       case 'phase':
-        lastLine=false
         dialogueLeft=mix.duration('battle2')||mix.duration('lament')
         mix.play(mix.has('battle2')?'battle2':'lament')
         break
       case 'discard':mix.play('blade',-.46,1.2,.85);break
+      case 'lastStand':
+        mix.play('lastStand')
+        lastStandUntil=fight.time+(mix.duration('lastStand')||sealAt-lastStandAt)
+        break
       case 'unseal':shake=.73;mix.play('slam',0,1.5,.68);audio.hit(106,1.85,.48,0,false,34);break
       case 'land':shake=.61;mix.play('slam',0,1.6,.57);audio.hit(92,.95,.52,0,false,26);break
       case 'strike':shake=.23;break
@@ -110,7 +116,8 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
   let ride=rideLength
   let entering=0,entryX=0
   let waking=false,wakeTime=0,bearing=PI
-  const endingAt=1.16
+  let speaking=-1,spokenLength=0
+  const entryDuration=2.1,endingAt=1.16
   const screening=()=>ride<rideLength||!fight.life&&fight.deadTime>=endingAt
   function reset(retry=false){
     ride=retry?rideLength:0
@@ -119,8 +126,7 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     if(retry)scene.add(hero.root)
     else movies.seat(hero)
     fight=new Duel(sound,retry);shake=0
-    dialogueLeft=0;lastLine=false
-    if(!retry){mix.play('mergeVoice',-.17,.78);mix.play('mergeOther',.17);audio.hit(77,3.44,.36,0,false,173)}
+    dialogueLeft=0;lastStandUntil=0;speaking=-1;spokenLength=0
   }
   function act(a:Action){if(!waking&&!screening())fight.input(a)}
   function render(aspect:number,dt:number,still:boolean){
@@ -134,7 +140,7 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       const banner=el('fusion-line')
       banner.className='dialogue'
       el('duel-status').hidden=true
-      banner.textContent=movies.render(eye,t,end,still)
+      banner.textContent=caption(movies.render(eye,t,end,still))
       flash.style.opacity=String(end?max(1-step(t,0,.8),1-step(Math.abs(t-16.3),.06,.79)):step(t,20.18,20.76))
       return
     }
@@ -142,9 +148,9 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     const cut=f.transforming,sec=cut?f.elapsed:0,air=f.height
     const bow=cut?step(sec,0,1.22)*(1-step(sec,dropAt,dropAt+.67)):0
     const flourish=cut?step(sec,dropAt-.4,dropAt+.14)*(1-step(sec,dropAt+.21,dropAt+.95)):0
-    const open=cut?step(sec,3.05,sealAt)*(1-step(sec,sealAt+.84,domainTime)):0
+    const open=cut?step(f.liftSeconds,0,1.95)*(1-step(sec,sealAt+.84,domainTime)):0
     const spin=f.state==='spinning'
-    const fusion=step(t,.36,3.6),rise=step(t,3.23,4.31)
+    const fusion=step(t,fusionStart,3.6),rise=step(t,3.23,4.31)
     const ending=step(f.deadTime,0,1.52)
     const death=f.life?0:ending,fallen=f.hp?0:ending
     const windup=f.state==='windup'?1-f.wait/f.duration:0
@@ -347,9 +353,9 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     focus.lerp(to.set(p.x+sin(aim)*2.36,1.88+.52*framing+.58*lift,p.z+cos(aim)*2.36),cameraMix)
     if(cut){
       const weight=step(sec,0,.85)*(1-step(sec,domainTime-1,domainTime))
-      const wide=step(sec,3.98,sealAt+1.08)
+      const wide=.58*step(f.liftSeconds,0,2.1)+.42*step(sec,lastStandAt,sealAt+.85)
       const angle=yaw+(still?0:.34*sin(sec*1.03)-.25)
-      const tossView=step(sec,1.53,2.28)*(1-step(sec,3.27,4.09))
+      const tossView=step(sec,1.53,2.28)*(1-step(f.liftSeconds,0,1.38))
       const zoom=(5.6+wide*6.9+3.4*tossView)*max(1,1.05/aspect)
       to.set(b.x+sin(angle)*zoom,lerp(4.63,2.02,wide)+air*.56,b.z+cos(angle)*zoom)
       eye.position.lerp(to,weight)
@@ -366,7 +372,7 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       doll.visible=false
       eye.position.set(.63*p.x,1.52+1.34*up,p.z+4.36)
       focus.set(.81*p.x,.38+up*.65,p.z-2.73*up)
-      const push=step(entering,0,2.1)
+      const push=step(entering,0,entryDuration)
       eye.position.lerp(new T.Vector3(b.x,2.06,b.z+radius),push)
       eye.position.y+=.89*sin(push*PI)
       focus.lerp(new T.Vector3(b.x,1.29,b.z),push)
@@ -377,13 +383,14 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     doll.rotateZ(-.19+1.73*swing+.11*sin(17*t)*max(0,f.roar))
     const banner=el('fusion-line')
     const doom=f.fighting&&f.enemy==='plunge'&&f.state==='windup'
-    banner.classList.toggle('dialogue',cut)
+    const speakingLast=t<lastStandUntil&&!doom&&f.hp>0&&f.life>0
+    banner.classList.toggle('dialogue',cut||speakingLast)
     banner.classList.toggle('danger',doom)
     const dodgeNow=doom&&f.wait<=rollWindow-.02
     banner.classList.toggle('now',dodgeNow)
-    banner.textContent=cut?(sec<dropAt?'哎，天要亡我大宋...':sec<2.64?'':sec<sealAt?'哈哈哈哈，战至最后一刻！':''):
+    banner.textContent=caption(speakingLast?'哈哈哈哈，战至最后一刻！':cut?(sec<dropAt?'哎，天要亡我大宋...':''):
       doom?(dodgeNow?'现在闪避！':'全场坠击　·　落地前闪避'):
-      t>=4.12&&t<5.96?'唉，又是类魂':''
+      t>=4.12&&t<5.96?'唉，又是类魂':'')
     el('battle').classList.toggle('unsealing',cut)
     el('duel-status').hidden=film||cut
     el('skill-name').textContent=f.phase?'亿万奶蛙，听我号令':'奶啸断魂'
@@ -404,12 +411,28 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     if(waking){
       flash.style.opacity=String(1-step(wakeTime,.48,2.42))
       banner.className='dialogue'
-      banner.textContent=entering||wakeTime<2.54?'':matchMedia('(pointer:coarse)').matches?'推动摇杆，走进灯笼下的门':'WASD　走进灯笼下的门'
+      banner.textContent=caption(entering||wakeTime<2.54?'':matchMedia('(pointer:coarse)').matches?'推动摇杆，走进灯笼下的门':'WASD　走进灯笼下的门')
     }
   }
   let motion=0
-  function tick(dt:number,x:number,z:number,gather=false){
+  // All entrances (including retry and Shift+F2) follow the same scene clock.
+  function score(){
     if(ride<rideLength){
+      mix.theme(ride>=cliffAt?'quiet':'chaseScore',ride>=cliffWarningAt?.35:1)
+    }else if(waking&&!entering)mix.theme('score',.55)
+    else if(!fight.life){
+      const end=fight.deadTime-endingAt
+      if(end<0)mix.theme('quiet')
+      else mix.theme('schoolScore',end<16.6?.52:1)
+    }else if(!fight.hp)mix.theme('quiet')
+    else if(fight.transforming&&fight.elapsed<lastStandAt)mix.theme('firstScore',.24)
+    else if(fight.phase)mix.theme('skyScore',fight.time<lastStandUntil?.46:1)
+    else mix.theme('firstScore',fight.time<6?.56:1)
+  }
+  function tick(dt:number,x:number,z:number,gather=false){
+    score()
+    if(ride<rideLength){
+      if(ride<cliffWarningAt&&ride+dt>=cliffWarningAt)mix.play('down1')
       ride+=dt
       if(ride>=rideLength){
         scene.add(hero.root)
@@ -425,7 +448,7 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       const p=fight.player,n=Math.hypot(x,z),d=4.25*dt/max(1,n)
       if(entering){
         entering+=dt
-        const advance=step(entering,0,2.1)
+        const advance=step(entering,0,entryDuration)
         p.x=entryX*(1-advance);p.z=15-9*advance
         bearing=PI;motion=sin(advance*PI)
         if(advance>=1){waking=false;entering=0;mix.play('battle1');mix.play('hum',0,.88)}
@@ -442,22 +465,25 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       return
     }
     motion=Math.hypot(x,z)
-    // Stretch only the speaking shots. Keep the discard and unseal cues on the
-    // animation clock, so the subtitles and both gestures still agree.
-    if(fight.transforming){
-      if(!lastLine&&fight.elapsed>=2.64){
-        lastLine=true
-        dialogueLeft=mix.duration('lastStand')
-        mix.play('lastStand')
-      }
-      const end=lastLine?sealAt:dropAt,remaining=end-fight.elapsed
-      if(remaining>0&&dialogueLeft>remaining) {
-        const wallStep=dt
-        dt*=remaining/dialogueLeft
-        dialogueLeft-=wallStep
-      }else dialogueLeft=Math.max(0,dialogueLeft-dt)
+    // Only the opening lament waits for its recording. From the sword toss
+    // onward the cutscene runs at normal speed, even while the next line plays.
+    const wallDt=dt
+    if(fight.transforming&&fight.elapsed<dropAt){
+      const remaining=dropAt-fight.elapsed
+      if(dialogueLeft>remaining)dt*=remaining/dialogueLeft
+      dialogueLeft=Math.max(0,dialogueLeft-wallDt)
     }
-    fight.tick(dt,x,z,gather)
+    if(!fight.life){
+      const t=fight.deadTime-endingAt,index=speaker(t)
+      if(index!==-1&&index!==speaking){
+        speaking=index
+        const key=speeches[index]
+        spokenLength=mix.duration(key)
+        mix.play(key)
+      }
+      dt=closingStep(t,dt,spokenLength)
+    }
+    fight.tick(dt,x,z,gather,wallDt)
     if(!fight.hp&&fight.deadTime>1.56)return 'lost'
     if(!fight.life&&fight.deadTime>endingAt+closingLength)return 'won'
   }

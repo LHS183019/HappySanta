@@ -104,6 +104,13 @@
     "source": "语音包/Jane青蒸老周/多人模式/三人共用挥刀1.m4a",
     "start": 0.51
   },
+  "bandage.mp3": {
+    "filter": "anull",
+    "length": 3,
+    "sha256": "f891f2f85c6f22e42b36e32c0302ce5ec4b19851c1635491af9d3e861348d317",
+    "source": "多人模式专用/包扎伤口.wav",
+    "start": 0.1
+  },
   "blunt.mp3": {
     "filter": "anull",
     "length": 1.45,
@@ -230,6 +237,13 @@
     "source": "战斗相关/鞭子击中.wav",
     "start": 0
   },
+  "decorate.mp3": {
+    "filter": "anull",
+    "length": 16.25,
+    "sha256": "4cd771ede9f91aba9a5247adecf8d9838522a2d3488fd82a1f7fb741ec2ef7a5",
+    "source": "多人模式专用/装饰圣诞树_LOOP.wav",
+    "start": 0.72
+  },
   "dodge1.mp3": {
     "filter": "anull",
     "length": 0.325,
@@ -321,6 +335,27 @@
     "source": "语音包/蛙啸.mp3",
     "start": 0
   },
+  "giftBell.mp3": {
+    "filter": "anull",
+    "length": 0.257,
+    "sha256": "14be925786b70d972e71d4eaceea17d1752a9078774a6b74f4c5cc452ab3d1c7",
+    "source": "巡逻铃声2.wav",
+    "start": 0.04
+  },
+  "groundArea.mp3": {
+    "filter": "anull",
+    "length": 0.85,
+    "sha256": "372ef852764343544d4822d980999768c688b3e1a261db72362566d9eb0c0642",
+    "source": "语音包/Jane青蒸老周/单人模式/一阶段远程AoE.m4a",
+    "start": 0.54
+  },
+  "groundVolley.mp3": {
+    "filter": "anull",
+    "length": 1.8,
+    "sha256": "5e975de63a593a64da241ed8529149d3934f7c6a867d566c272a7f0ac526e93f",
+    "source": "语音包/Jane青蒸老周/单人模式/一阶段远程飞弹.m4a",
+    "start": 1.09
+  },
   "hard1.wav": {
     "filter": "",
     "length": 0.34,
@@ -404,6 +439,13 @@
     "sha256": "5649dad978316d728f04f3722c47e5f0ffb4a5748bd73df18bff82c2fa3460b4",
     "source": "语音包/Jane青蒸老周/多人模式/三人共用命中.m4a",
     "start": 0.63
+  },
+  "hushWang.mp3": {
+    "filter": "anull",
+    "length": 1.42,
+    "sha256": "7cb57ce88b0212005d70f775d428c97131ab116b506f2d3fe9688f42f9e9eb69",
+    "source": "语音包/老王/老王进入隐身状态（全场播报）.m4a",
+    "start": 0.77
   },
   "idle3a.mp3": {
     "filter": "anull",
@@ -523,6 +565,13 @@
     "sha256": "90d5a4051534f4162d538f07a5fea92e2c1ca2424441a59ab8abc8a2a99a0c74",
     "source": "开关非滑动门的声音.wav",
     "start": 1.82
+  },
+  "laugh2.mp3": {
+    "filter": "anull",
+    "length": 3.38,
+    "sha256": "899cba0c58ddfca8585317f50e287994edbc3605c3c4e6cb258a939de13f8867",
+    "source": "语音包/Jane青蒸老周/单人模式/Jane笑声2.m4a",
+    "start": 0.56
   },
   "liftGate.wav": {
     "filter": "",
@@ -657,6 +706,27 @@
     "source": "语音包/奶蛙受击.mp3",
     "start": 0.04
   },
+  "persuade.mp3": {
+    "filter": "anull",
+    "length": 120,
+    "sha256": "d564c7aeb358ae389b71676ee94cf09fc86b7da6ddb75ceb43fda006d46c066e",
+    "source": "语音包/老潘/老潘说服.m4a",
+    "start": 0
+  },
+  "persuadeWang.mp3": {
+    "filter": "anull",
+    "length": 120,
+    "sha256": "602b1e8934b6eb371a243a2f806727ac3a1f2de61b090ee70162dd735d874de8",
+    "source": "语音包/老王/老王说服.m4a",
+    "start": 0
+  },
+  "persuadeXu.mp3": {
+    "filter": "anull",
+    "length": 120,
+    "sha256": "8c987ee4d89d7b0f2f9dde60e55085fd3cc7627d65755906647bd0170125f538",
+    "source": "语音包/老许/老许说服.m4a",
+    "start": 0
+  },
   "pickupA.wav": {
     "filter": "",
     "length": 30,
@@ -691,6 +761,13 @@
     "sha256": "01fbd21f9713ec241c48d58185dc84982685befb9ea2d2c5f51a445657b20133",
     "source": "开门.wav",
     "start": 0.12
+  },
+  "rattle.mp3": {
+    "filter": "afade=t=out:st=0.45:d=0.17",
+    "length": 0.63,
+    "sha256": "e31e00907fd2c578b6a95d53495ac41e7950826eca956b31e88aba6c95e5e4dd",
+    "source": "老周箱子抖动(需要裁剪).ogg",
+    "start": 0.14
   },
   "relatch.wav": {
     "filter": "",
@@ -729,10 +806,10 @@
   },
   "search7.mp3": {
     "filter": "anull",
-    "length": 1.79,
+    "length": 1.8780000000000001,
     "sha256": "2c471255028b0f82f68406fcb67697fadb3eddacafe7e9f63f671481beaefae9",
     "source": "语音包/老王/老王开柜.m4a",
-    "start": 0.4
+    "start": 0.36
   },
   "search8.mp3": {
     "filter": "anull",
@@ -747,6 +824,48 @@
     "sha256": "971c600d6c84ad78396a40a252af166d09189e5c9d09cda7944e85021f0fdf83",
     "source": "关门.wav",
     "start": 0.12
+  },
+  "skyBolt1.mp3": {
+    "filter": "anull",
+    "length": 0.53,
+    "sha256": "2b7747c710fb7390d3c14a6f4380f277d61350dfcb8993eefd9f293cdf087b16",
+    "source": "语音包/Jane青蒸老周/单人模式/二阶段远程飞弹.m4a",
+    "start": 2.29
+  },
+  "skyBolt2.mp3": {
+    "filter": "anull",
+    "length": 0.56,
+    "sha256": "2b7747c710fb7390d3c14a6f4380f277d61350dfcb8993eefd9f293cdf087b16",
+    "source": "语音包/Jane青蒸老周/单人模式/二阶段远程飞弹.m4a",
+    "start": 3.1
+  },
+  "skyBolt3.mp3": {
+    "filter": "anull",
+    "length": 0.6,
+    "sha256": "2b7747c710fb7390d3c14a6f4380f277d61350dfcb8993eefd9f293cdf087b16",
+    "source": "语音包/Jane青蒸老周/单人模式/二阶段远程飞弹.m4a",
+    "start": 3.93
+  },
+  "skyLand.mp3": {
+    "filter": "anull",
+    "length": 0.92,
+    "sha256": "8c37e9daa7d3027cabe37ac85cf211fe7a5bf46ae99739d9c63dbaebb31b7ae9",
+    "source": "语音包/Jane青蒸老周/单人模式/二阶段落地.m4a",
+    "start": 0.43
+  },
+  "skyRain1.mp3": {
+    "filter": "anull",
+    "length": 1.07,
+    "sha256": "fea3f69c5ef5b9d8bc2073fa08d92e11ac69991ff0145fdcf7cc53b5bb1fe59e",
+    "source": "语音包/Jane青蒸老周/单人模式/二阶段远程AoE.m4a",
+    "start": 1.14
+  },
+  "skyRain2.mp3": {
+    "filter": "anull",
+    "length": 0.81,
+    "sha256": "fea3f69c5ef5b9d8bc2073fa08d92e11ac69991ff0145fdcf7cc53b5bb1fe59e",
+    "source": "语音包/Jane青蒸老周/单人模式/二阶段远程AoE.m4a",
+    "start": 3.87
   },
   "slash.mp3": {
     "filter": "anull",
@@ -867,6 +986,13 @@
     "source": "战斗相关/钝器击中.wav",
     "start": 0
   },
+  "tie.mp3": {
+    "filter": "anull",
+    "length": 1.95,
+    "sha256": "63cfbc7c2853c1ee22358fe60fb5ef92d6c9ea720212c5f76fa27404a95555f7",
+    "source": "多人模式专用/绑起麻袋（需要剪辑）.mp3",
+    "start": 5.53
+  },
   "two0.mp3": {
     "filter": "anull",
     "length": 1.4000000000000004,
@@ -943,6 +1069,13 @@
     "sha256": "050553c6ebd658dc1b3d3bd01a92e2107d9d6b7356c0f2ba3a33ae2d3cde9895",
     "source": "木板脚步.wav",
     "start": 4.295
+  },
+  "wrap.mp3": {
+    "filter": "anull",
+    "length": 2.37,
+    "sha256": "b6c3685201e8e337af74d16c7890cbd560de307cac206144635d5109540e382b",
+    "source": "多人模式专用/装入麻袋或解救麻袋（需要剪辑）.wav",
+    "start": 0
   },
   "yourTurn.mp3": {
     "filter": "anull",

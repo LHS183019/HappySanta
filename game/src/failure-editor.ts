@@ -1,8 +1,10 @@
-import {scenes,original,encode,decode,readLines,limit} from './failure-lines'
+import {scenes as failures,captions,subtitle,original,encode,decode,readLines,limit} from './failure-lines'
 import css from './failure-editor.css?inline'
 
 const key='HappySanta.failures.1'
 export const lines=readLines(key)
+export const caption=(source:string)=>subtitle(lines,source)
+const scenes=[...failures,...captions]
 
 function mount(host:HTMLElement,dialog?:HTMLDialogElement){
   const storageKey=dialog?key:key+'.draft'
@@ -11,13 +13,13 @@ function mount(host:HTMLElement,dialog?:HTMLDialogElement){
   const root=host.attachShadow({mode:'open'})
   root.innerHTML=`<style>${css}</style>
     <section>
-      <header><div><small>HAPPY SANTA　 /　 文字工作室</small><h1>失败文案编辑器</h1></div>
+      <header><div><small>HAPPY SANTA　 /　 文字工作室</small><h1>失败文案与字幕</h1></div>
         <div class="actions"><input hidden type="file" accept=".json,application/json">
           <button id="load">导入 JSON</button><button id="save">导出 JSON ↓</button>
           ${dialog?'<button id="apply">应用到游戏</button><button id="close" aria-label="关闭">×</button>':''}</div>
       </header>
       <div class="workspace">
-        <nav aria-label="失败场景"></nav>
+        <aside><div class="tabs"><button id="loss">失败文案</button><button id="sub">游戏字幕</button></div><nav aria-label="场景"></nav></aside>
         <main>
           <div class="stage">
             <h2></h2><p></p><div><span></span><span></span></div>
@@ -25,7 +27,7 @@ function mount(host:HTMLElement,dialog?:HTMLDialogElement){
           <div class="form">
             <div class="caption"><b></b><button id="reset">还原本条提示</button></div>
             <label><span id="scope"></span><input id="heading" type="text"></label>
-            <label>失败提示<textarea rows="2" id="hint"></textarea></label>
+            <label><span id="entry">失败提示</span><textarea rows="2" id="hint"></textarea></label>
             <div class="pair"><label>重试按钮 · 全部场景<input type="text" id="retry"></label>
               <label>返回按钮 · 全部场景<input type="text" id="home"></label></div>
           </div>
@@ -53,14 +55,26 @@ function mount(host:HTMLElement,dialog?:HTMLDialogElement){
     return b
   })
   const message=(s:string)=>{status.textContent=s}
-  const tips=dialog?'应用后在本机生效。关闭会放弃未应用的修改。':'导出后，在单人游戏的「游戏设置 → 失败文案」中导入并应用。'
+  const tips=dialog?'应用后在本机生效。关闭会放弃未应用的修改。':'导出后，在单人游戏的「游戏设置 → 文案与字幕」中导入并应用。'
+  find('#loss').onclick=()=>select(0)
+  find('#sub').onclick=()=>select(failures.length)
   function select(i:number){
+    const sub=i>=failures.length
+    find('#loss').setAttribute('aria-pressed',String(!sub))
+    find('#sub').setAttribute('aria-pressed',String(sub))
+    find('main').classList.toggle('subtitle',sub)
+    find('#entry').textContent=sub?'字幕正文':'失败提示'
+    const groups=new Set<string>(failures.map(row=>row[1]))
+    for(const h of nav.querySelectorAll('h3'))h.hidden=groups.has(h.textContent!)===sub
+    buttons.forEach((b,j)=>b.hidden=(j>=failures.length)!==sub)
+    if(i===0||i===failures.length)nav.scrollTop=nav.scrollLeft=0
     selected=i
     const [group,label,id,name]=scenes[i]
     buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
-    find('.caption b').textContent=label+'　/　'+name
+    find('.caption b').textContent=label+'　/　'+(sub?original[id]:name)
     find('#scope').textContent='失败标题 · '+label+'共用'
     ;[group,id,'retry','home'].forEach((k,j)=>{
+      if(sub&&j!==1)return
       const field=fields[j]
       field.maxLength=limit(k)
       field.value=outputs[j].textContent=draft[k]
@@ -80,7 +94,7 @@ function mount(host:HTMLElement,dialog?:HTMLDialogElement){
   }
   function valid(){
     for(const [i,[group,,id]] of scenes.entries()){
-      const j=[group,id,'retry','home'].findIndex(k=>!draft[k].trim())
+      const j=[group,id,'retry','home'].findIndex((k,n)=>(i<failures.length||n===1)&&!draft[k].trim())
       if(j<0)continue
       select(i);fields[j].focus();message('请补全这项文字。');return false
     }
@@ -91,7 +105,7 @@ function mount(host:HTMLElement,dialog?:HTMLDialogElement){
     draft[id]=original[id];select(selected);changed()
   }
   find('#defaults').onclick=()=>{
-    if(!confirm('恢复所有失败文案的默认值？'))return
+    if(!confirm('恢复所有失败文案和字幕的默认值？'))return
     draft={...original};select(selected);changed()
   }
   find('#load').onclick=()=>file.click()

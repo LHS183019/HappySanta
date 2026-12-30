@@ -14,7 +14,7 @@ export type Loot=Point&{kind:number,q?:number,remaining?:number,taken:boolean}
 export function member(id:number,name:string,ghost:boolean){
   return {...powerFields(),id,name,ghost,hero:-1,locked:false,ready:false,x:0,z:0,yaw:0,hp:2,
     life:'free' as Life,bagged:false,ttl:0,has:0,med:0,drinks:0,tool:0,bot:false,run:false,locker:-1,exitCD:0,found:false,search:-1,searchTime:0,pack:-1,wrap:0,
-    seat:0,autoUse:false,second:0,perfect:0,passed:false,bonus:false,workYaw:0,feedback:0,result:0,mutter:0,nextLine:12,working:false,untilCheck:4,qte:0,zone:.5,stall:0,
+    seat:0,autoUse:false,second:0,perfect:0,passed:false,bonus:false,workYaw:0,feedback:0,bites:0,result:0,mutter:0,nextLine:12,working:false,untilCheck:4,qte:0,zone:.5,stall:0,
     crouch:false,boost:0,hurt:0,recover:0,hit:false,ride:0,from:0,heal:0,
     action:'',job:-1,progress:0,hint:'',moving:false,kills:0}
 }
@@ -169,7 +169,7 @@ function strike(s:State,p:Player){
   if(!target)return
   p.hit=true;p.recover+=hitTime-2
   if(p.hero===4&&p.active){
-    p.recover=0;p.hit=false
+    p.recover=0;p.hit=false;p.bites++
     target.heal=0;target.stuck=5;stopReach(p);s.neck=[]
   }else injure(s,target)
 }

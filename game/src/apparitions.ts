@@ -46,7 +46,7 @@ export function stare(head:T.Object3D){
   const target=new T.Vector3(),q=new T.Quaternion(),local=new T.Quaternion()
   const pos=geo.attributes.position
   const facing=new T.Matrix4()
-  return (amount:number,camera:T.PerspectiveCamera,studio=false,preview?:number)=>{
+  return (amount:number,camera:T.PerspectiveCamera,studio=false,preview?:number,cabinetAngle?:number)=>{
     head.position.copy(rest)
     neck.geometry=amount>.001?geo:resting
     const expression=preview??smoothstep(amount,.12,.94)
@@ -55,6 +55,7 @@ export function stare(head:T.Object3D){
     if(beard)beard.position.y=-.032
     if(neck.geometry===resting)return
     if(studio)torso.localToWorld(target.set(.36,1.13,1.06))
+    else if(cabinetAngle!==undefined)target.set(camera.position.x+Math.sin(cabinetAngle)*.78,camera.position.y+.035,camera.position.z-Math.cos(cabinetAngle)*.78)
     else camera.localToWorld(target.set(Math.min(.21,camera.aspect*.17),.045,-.62))
     head.position.lerp(torso.worldToLocal(target),amount)
     head.getWorldPosition(point)
@@ -114,13 +115,13 @@ export function surprise(root:T.Group){
   // The soles stay on the floor. Thigh and shin fold in opposite directions.
   parcel.scale.set(1.48,1.68,1.6)
   lid.position.set(0,.74,-.5)
-  return (t:number)=>{
+  return (t:number,shake=0)=>{
     parcel.visible=t>=0
     pelvis.visible=t<0||t>.54
     if(t<0)return
     const fold=1-smoothstep(t,.83,1.97)
     const h=pelvis.userData.standing,angle=1.19*fold
-    parcel.rotation.z=t<.82?.025*Math.sin(37*t):0
+    parcel.rotation.z=shake
     lid.rotation.x=-2.55*smoothstep(t,.55,.98)
     front.rotation.x=1.51*smoothstep(t,.74,1.16)
     pelvis.position.set(0,h*Math.cos(angle)+.105*fold,-.22*fold)

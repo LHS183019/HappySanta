@@ -17,7 +17,7 @@ for(const tempo of [.7,1,1.55]){
   while(h.count>0)h.steam(dt,p,0,()=>false)
   assert.equal(h.reaching,false)
   assert.equal(h.freeze,false)
-  assert.ok(h.wait>=10&&h.wait<=45)
+  assert.ok(h.wait>=10&&h.wait<=30)
 }
 console.log('three countdown speeds, reveal only on freeze, interval reset OK')
 for(const fps of [30,60,120]){
@@ -39,6 +39,22 @@ for(const fps of [30,60,120]){
   for(const [i,t] of [0,.45,.74,.932,1.182].entries())assert.ok(Math.abs(events[i]-t)<1/fps+.0001,events.join(','))
 }
 console.log('Ultra countdown, continuous last phrase, freeze marker and grace period OK')
+for(const bell of [true,false]){
+  const h=new Hunt(boxes),p={...player,...parcelsAt[0]}
+  h.occupied=parcelsAt.slice(0,6);h.shuffle=30;h.chimneyWait=0;h.humDuration=7.33
+  const rng=Math.random
+  try{Math.random=()=>bell?.2:.8;h.gifts(dt,p)}finally{Math.random=rng}
+  assert.equal(h.giftBell,bell)
+  assert.equal(h.giftWait,bell?2:7.33)
+  while(h.giftWait>dt){
+    assert.equal(h.gifts(dt,p),'')
+    assert.equal(h.giftTime,0)
+  }
+  h.gifts(dt,p)
+  assert.ok(h.giftTime>=.55)
+  for(let frame=0;frame<24;frame++)h.gifts(dt,{...p,hidden:true})
+  assert.equal(h.girls[2].action,'block')
+}
 const h=new Hunt(boxes)
 h.occupied=parcelsAt.slice(0,6)
 h.shuffle=30;h.chimneyWait=0
@@ -97,14 +113,20 @@ console.log('Standing and crouched sight, patrol zones and door stop/open/resume
   h.steam(dt,p,0,()=>true);assert.equal(g.z,z)
   p.hidden=true;p.z=z
   assert.equal(h.steam(dt,p,0,()=>false),'')
-  h.count=3;h.freeze=true;h.reaching=true
   h.update(dt,p,1,0)
+  h.stage=h.entered=1
+  h.count=3;h.round=3;h.freeze=false;h.reaching=false
+  h.update(dt,p,1,1)
+  assert.ok(h.count>2.9)
+  for(let i=0;i<100;i++)assert.equal(h.update(dt,p,1,1),'')
+  assert.ok(h.freeze&&h.reaching)
+  for(let i=0;i<95;i++)assert.equal(h.update(dt,p,1,1),'')
   assert.equal(h.count,0);assert.equal(h.freeze,false);assert.equal(h.reaching,false)
   const jane=h.girls[0]
   jane.action='warn';h.saw=true;h.hidden=false
   for(let i=0;i<89;i++)assert.equal(h.pursue(dt,p,false),'')
   assert.match(h.pursue(dt+.001,p,false),/进柜/)
-  console.log('Qing follows at 75%, gaze and hiding stop her, Jane witnessed entry timeout OK')
+  console.log('Qing follows at 75%, hiding preserves countdown and inspection, Jane witnessed entry timeout OK')
 }
 
 {

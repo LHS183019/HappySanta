@@ -1,7 +1,7 @@
 export const limits={
-  sight:[12,3,40,'Jane · 发现'],track:[16,4,50,'Jane · 追踪'],hear:[7,1,25,'Jane · 听跑步'],grab:[.85,.5,3,'Jane · 抓取'],
+  sight:[12,3,40,'Jane · 发现'],track:[16,4,50,'Jane · 追踪'],hear:[8,1,25,'Jane · 听跑步'],grab:[.85,.5,3,'Jane · 抓取'],
   stripe:[26,5,48,'青蒸 · 木头人'],stalk:[35,5,60,'青蒸 · 靠近'],touch:[1.12,.5,3,'青蒸 · 抓取'],
-  alert:[5,2,14,'老周 · 惊动'],trap:[3,1,7,'老周 · 抓取']
+  alert:[5,2,14,'老周 · 惊动'],trap:[4,1,7,'老周 · 抓取']
 } as const
 export type RangeKey=keyof typeof limits
 export const rangeKeys=Object.keys(limits) as RangeKey[]

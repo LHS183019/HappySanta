@@ -126,7 +126,7 @@ try{
   {
     const {g,p,a,b,run,s}=room(4)
     a.skill=true;a.f=1;run(1);close(gap(g,arena),5.65*2.5/40);assert.ok(s.neck.length)
-    a.f=0;a.swing=true;run(19);close(gap(g,arena),0);close(p.stuck,5);assert.equal(g.recover,0);close(g.cool,45)
+    a.f=0;a.swing=true;run(19);close(gap(g,arena),0);close(p.stuck,5);assert.equal(g.bites,1);assert.equal(g.recover,0);close(g.cool,45)
     b.f=1;const pos={...p};run(199);close(gap(p,pos),0);run(1);assert.ok(p.moving)
     run(1600);a.skill=true;run(1001);close(g.cool,45);close(g.active,0)
     console.log('Qing reach, hit return, immobilization and timeout OK')
@@ -155,9 +155,9 @@ try{
   {
     const {g,p,a,run}=room(7)
     run(400);close(g.still,10);at(p,g,9);close(danger(p,g),0)
-    at(p,g,4);close(danger(p,g),.5);a.c=true;run(1);close(danger(p,g),0)
+    at(p,g,4);close(danger(p,g),.5);a.c=true;run(1);close(danger(p,g),0);at(p,g,2);close(danger(p,g),.5)
     a.f=1;run(1);close(g.still,0);close(g.reveal,3);a.f=0;run(60);close(g.reveal,1.5);run(60);close(g.reveal,0);at(p,g,4);g.hero=5;close(danger(p,g),1-gap(p,g)/16)
-    console.log('Wang fade, movement reveal and silence OK')
+    console.log('Wang fade, movement reveal and 4m crouched warning OK')
   }
   {
     const {g,p,a,b,run,s}=room(8)

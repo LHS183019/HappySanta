@@ -89,6 +89,7 @@ function receive(s:State){
   state=s;stale=false
   me=s.players.find(p=>p.id===uid)
   if(!me)return resetView()
+  if(me.life!=='dead')mix.listenAs(me.ghost)
   if(me.ghost!==prev?.ghost)choice=me.ghost?3:0
   if(old!==s.phase){
     if(s.phase==='play'&&me.ghost)mix.voice(me.hero,'intro')
@@ -365,7 +366,7 @@ const foley=new Foley(),mix=mixer(foley,false,true)
 let beat=0,inChase=false,releaseAt=0
 const panFrom=(p:Player,a:{x:number,z:number})=>((a.x-p.x)*Math.cos(yaw)+(a.z-p.z)*Math.sin(yaw))/Math.max(1,gap(p,a))
 function endAudio(){
-  inChase=false;releaseAt=0;mix.chase(false);mix.stopIdle();footsteps.clear();toolsAt.clear();mix.silencePrayer()
+  lastListener=-1;mix.workSound();inChase=false;releaseAt=0;mix.chase(false);mix.stopIdle();footsteps.clear();toolsAt.clear();mix.silencePrayer()
 }
 function unlock(){
   if(!foley.ctx){foley.start();mix.start()}
@@ -373,8 +374,10 @@ function unlock(){
 }
 const footsteps=new Map<number,number>()
 const toolsAt=new Map<number,number>()
+let lastListener=-1
 function sound(old:Player,p:Player,prior:State){
   if(!foley.ctx||foley.ctx.state!=='running')return
+  mix.listenAs(p.ghost)
   const g=state.players.find(a=>a.ghost),risk=danger(p,g),now=foley.ctx.currentTime
   if(!inChase&&risk>.55&&g&&p.locker<0&&inSight(g,p,state.launched))inChase=true
   if(risk>=.36)releaseAt=now+2
@@ -388,15 +391,17 @@ function sound(old:Player,p:Player,prior:State){
   mix.prayer(-1,hidden?.62:0,0)
   for(const a of state.players){
     const before=prior.players.find(b=>b.id===a.id)
-    const gain=a===p?1:Math.max(0,1-gap(p,a)/15)
-    const voiceGain=a.ghost?voiceLevel(a,gap(p,a),a===p):gain
+    // The head has already returned to the body in the hit snapshot.
+    const origin=before&&a.bites>before.bites?before:a
+    const gain=a===p?1:Math.max(0,1-gap(p,origin)/15)
+    const voiceGain=a.ghost?voiceLevel(a,gap(p,origin),a===p):gain
     if(a.ghost)mix.trackIdle(a===p?0:panFrom(p,a),voiceGain)
     if(before&&gain){
-      const side=a===p?0:panFrom(p,a)
+      const side=a===p?0:panFrom(p,origin)
       if(a.ghost)combat(mix,before,a,side,gain,voiceGain,state.players.some(s=>danger(s,a)>0))
       else if(a.life==='down'&&before.life!=='down')mix.voice(a.hero,'down',side,gain)
       else if(a.hurt>before.hurt||a.hp<before.hp&&a.life==='free')mix.voice(a.hero,'pain',side,gain)
-      if(a.working&&!a.stall&&(!before.working||now>=(toolsAt.get(a.id)??0))){
+      if(a.working&&a.action!=='装饰圣诞树'&&!a.stall&&(!before.working||now>=(toolsAt.get(a.id)??0))){
         const cut=a.action==='剪票根',press=a.action==='打印礼签'
         mix.play(cut?'cut':press?'press':'repair',side,gain*.67,.94+.12*Math.random())
         toolsAt.set(a.id,now+(press?1.38:cut?1.04:.78)/(a.hero===1?1.25:1))
@@ -416,10 +421,11 @@ function sound(old:Player,p:Player,prior:State){
   if(p.stuck>old.stuck)mix.play('freeze')
   if(p.feedback!==old.feedback)mix.play(p.result<0?'miss':p.result===1?'calibrate':p.result===3?'perfectCheck':'checkDone')
   if(p.working&&old.untilCheck>.45&&p.untilCheck<=.45)mix.play('warning')
-  if(p.hero===7&&old.still<10&&p.still>=10)mix.play('hushWang')
-  if(p.action!==old.action){
+  if(g?.hero===7&&g.still>=10&&(prior.players.find(a=>a.id===g.id)?.still??10)<10)mix.play('hushWang')
+  if(p.action!==old.action||lastListener!==p.id){
+    lastListener=p.id
     if(p.action==='祈祷'||p.action==='赎罪')mix.play('pray')
-    if(p.heal)mix.play('paper')
+    mix.workSound(p.heal?'bandage':p.action==='装饰圣诞树'?'decorate':p.action.startsWith('营救 ')?'wrap':undefined)
   }
   if(p.life==='aboard'&&old.life!=='aboard')mix.play('boat')
   const wrap=p.wrap|| (p.pack>=0?p.progress:0),before=old.wrap||(old.pack>=0?old.progress:0)

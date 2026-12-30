@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {appeal,castOrder,speaker} from './closing'
 import {uniform} from './fabrics'
 import {createWorld} from './world'
 import {boxes} from './factory'
@@ -11,6 +12,8 @@ import xu from './xu.webp?inline'
 
 const {sin,cos,PI}=Math
 const step=T.MathUtils.smoothstep
+export const cliffWarningAt=17.86
+export const cliffAt=19.2
 export const rideLength=21,closingLength=23
 const cube=new T.BoxGeometry(),round=new T.SphereGeometry(.5,12,9)
 const cone=new T.ConeGeometry(.5,1,8)
@@ -212,7 +215,7 @@ export function films(){
   square.add(court.scene)
   piece(campus,0xceb9a1,0,-.12,0,70,.235,70)
   const queen=general();square.add(queen.root);queen.sword.visible=false
-  const friends=[0,1,2].map(i=>friend(square,i))
+  const friends=castOrder.map(i=>friend(square,i))
   const warmth=new T.PointLight(0xffb460,14,9)
   warmth.position.set(0,2.8,1.6);square.add(warmth)
   // Red campus gate, eaves, stone steps and a bicycle by the wall.
@@ -265,7 +268,7 @@ export function films(){
       const climb=step(t,.24,1.94),sit=step(t,1.33,2.23)
       const glance=step(t,2.08,3.04)*(1-step(t,4.9,5.66))
       const drive=Math.max(0,t-6),z=drive<2?2.25*drive*drive:9*(drive-1)
-      const fall=Math.max(0,t-19.2),drop=4.9*fall*fall
+      const fall=Math.max(0,t-cliffAt),drop=4.9*fall*fall
       const sway=still?0:.24*sin(t*1.94)*step(drive,0,1)
       sled.position.set(sway,.026-drop,z)
       sled.rotation.set(.95*fall,.036*sway,still?0:.47*fall)
@@ -303,21 +306,21 @@ export function films(){
       }else if(t<6.18){
         eye.position.set(-1.39,2.05,2.16*wide)
         eye.lookAt(0,1.46,0)
-      }else if(t<19.2){
+      }else if(t<cliffAt){
         // Sweep around the rider, keeping the pursuers between camera and gate.
         const reverse=step(t,11.46,12.98)*(1-step(t,14.83,16.23))
         const a=PI*(1-reverse),r=3.97*Math.min(1.22,wide)
-        const edge=step(t,16.23,19.2)
+        const edge=step(t,16.23,cliffAt)
         eye.position.set(sway+sin(a)*r,3.04+.53*edge,z+cos(a)*r)
         eye.lookAt(sway,1.56-.94*edge,z-cos(a)*2.85)
       }else{
         eye.position.set(5.8*step(fall,0,.88),3.57-drop*.27,109.8-3.97*Math.min(1.22,wide)+fall*6)
         eye.lookAt(sway,.62-drop,z+2.85)
       }
-      return t<5.1?'':t<6.8?'快走！':t<12.66?'':t<15.39?'她们要追上来了！':t<17.86?'':t<19.82?'前面是悬崖！':''
+      return t<5.1?'':t<6.8?'快走！':t<12.66?'':t<15.39?'她们要追上来了！':t<cliffWarningAt?'':t<19.82?'前面是悬崖！':''
     }
     storm.position.z=0
-    const stand=step(t,10.3,14),who=Math.min(2,Math.floor(Math.max(0,t-1.5)/3.6))
+    const stand=step(t,10.3,14),who=speaker(t)
     const walk=step(t,17.5,23),stride=.38*sin(t*7)*day
     queen.root.position.set(-.52*day,-.6*(1-stand)+.035*Math.abs(stride),day*(-2+walk*5))
     queen.body.rotation.x=.57*(1-stand)
@@ -346,7 +349,7 @@ export function films(){
         shoulder.rotation.z=s*(.085+.34*say)
       }
     }
-    if(t>=1.5&&t<12.3){
+    if(who!==-1){
       // Look back from above Jingyi's shoulder as each friend speaks.
       const a=(who-1)*1.54,side=who===2?-.37:.37
       const push=still?0:step(t,1.5+who*3.6,5.1+who*3.6)
@@ -364,9 +367,7 @@ export function films(){
       eye.lookAt(0,2.12-day*.58,0)
     }
     court.clearView(eye.position)
-    return t<1.5?'':t<5.1?'老许　静怡，城守住了。你可以回家了。':
-      t<8.7?'老王　那只小奶蛙也在等妈妈接他回家。':
-      t<12.3?'老潘　把刀放下吧。明早的课，咱们一起去。':
+    return t<1.5||who!==-1?appeal(t):
       t<16.6?'周静怡　我认错了人……我去把他们放出来。':
       t<19?'北京一〇一中学　·　新学期':t<22.6?'周静怡　今天谁去食堂占座？':''
   }

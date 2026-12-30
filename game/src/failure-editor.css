@@ -14,7 +14,16 @@ button:focus-visible,input:focus,textarea:focus{outline:2px solid var(--gold);ou
 .actions button:last-child:not(#close),#apply{color:#211b11;background:var(--gold);border-color:var(--gold);font-weight:600}
 #close{border:0;font-size:22px;line-height:1}
 .workspace{display:grid;grid-template-columns:245px 1fr;border-block:1px solid var(--line)}
-nav{padding:24px 19px 24px 0;border-right:1px solid var(--line)}
+aside{min-width:0;border-right:1px solid var(--line)}
+.tabs{display:flex;gap:6px;padding:18px 12px 0 0}
+.tabs button{flex:1;padding:8px 4px}
+.tabs button[aria-pressed=true]{background:#efcc94;color:#1b231f}
+nav{padding:12px 12px 20px 0;max-height:clamp(375px,66vh,680px);overflow:auto}
+nav [hidden],main.subtitle .stage h2,main.subtitle .stage div,main.subtitle .pair,main.subtitle .form>label:first-of-type{display:none}
+main.subtitle .stage p{font-size:clamp(17px,2vw,26px);color:#fff4e4;margin:0}
+main.subtitle .stage{justify-content:flex-end;padding-bottom:10%}
+.caption b{overflow-wrap:anywhere}
+.caption button{flex-shrink:0}
 h3{margin:20px 10px 6px}
 h3:first-child{margin-top:0}
 nav button{display:block;width:100%;padding:10px;text-align:left;border:0;border-left:2px solid transparent;color:#c3cdc5}

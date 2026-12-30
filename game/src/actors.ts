@@ -63,7 +63,7 @@ export function createActors(scene:T.Scene,camera?:T.PerspectiveCamera) {
     gift.position.set(x,0,z);scene.add(gift)
     return gift
   })
-  return (time:number,girls:Girl[],reach=0,giftTime=-1)=>{
+  return (time:number,girls:Girl[],reach=0,giftTime=-1,shake=0,cabinetAngle?:number)=>{
     const active=girls[2]
     for(const gift of gifts){
       const here=active?.visible&&gift.position.x===active.x&&gift.position.z===active.z
@@ -95,7 +95,7 @@ export function createActors(scene:T.Scene,camera?:T.PerspectiveCamera) {
       head.rotation.x=-body.rotation.x+(warn ? .064 : .023)
       head.rotation.z=count ? (count-2)*.086 : stop||run ? 0 : .032*sin(time*1.8+i)
       head.rotation.y=warn||stop||run ? 0 : sin(time*1.1+i)*.16
-      if(i===1&&camera)stretch(T.MathUtils.smoothstep(reach,0,1),camera)
+      if(i===1&&camera)stretch(T.MathUtils.smoothstep(reach,0,1),camera,false,undefined,cabinetAngle)
       pom.rotation.x=i===0?.6*swing+.26*arc:.14*swing
       for(const {shoulder,elbow,wrist,hip,knee,s} of arms){
         const lift=stop||(warn&&(s===-1||count===3))
@@ -112,7 +112,7 @@ export function createActors(scene:T.Scene,camera?:T.PerspectiveCamera) {
         }
         knee.rotation.x=stride*max(0,s*cos(phase))*.95
       }
-      if(i===2)emerge(giftTime)
+      if(i===2)emerge(giftTime,shake)
     })
   }
 }

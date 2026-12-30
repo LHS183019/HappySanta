@@ -158,7 +158,7 @@ export class Hunt {
   private thoughtTime=0
   private met=false
   private round=0
-  private wait=10+Math.random()*35
+  private wait=10+Math.random()*20
   private tempo=1
   get countTempo(){return this.tempo}
   countVoice=1
@@ -187,6 +187,9 @@ export class Hunt {
   reaching=false
   reach=0
   giftTime=-1
+  giftWait=0
+  giftBell=false
+  humDuration=10.71
   private floor = new Floor()
   private stage = -1
   private entered = 0
@@ -251,7 +254,7 @@ export class Hunt {
       this.count=this.moved=this.release=this.reach=this.round=this.pursuitStep=0
       this.freeze=this.reaching=false
       this.nextStep=undefined
-      this.wait=10+Math.random()*35
+      this.wait=10+Math.random()*20
     }else{
       this.cancelSmoke()
       this.shuffle=0;this.occupied=[]
@@ -260,6 +263,7 @@ export class Hunt {
   }
 
   private cancelSmoke() {
+    this.giftWait=0
     this.giftTime=-1
     this.smoke = 0
     this.girls[2].visible = false
@@ -372,7 +376,7 @@ export class Hunt {
       }
       return ''
     }
-    const hearing = this.wide ? radii.hear*(p.running?1:p.crouching?.09:.36) : (p.running ? 10 : 4)
+    const hearing = this.wide ? radii.hear*(p.running?1:p.crouching?.125:.5) : (p.running ? 10 : 4)
     if (this.quiet <= 0 && !p.hidden && ((press && d < 14) || (this.ear <= 0 && p.moving && d < hearing))) {
       this.crossing=[]
       this.target = copy(p)
@@ -438,13 +442,13 @@ export class Hunt {
       return ''
     }
     this.reaching=false
-    if (!this.freeze && !this.onStripe(p)) this.count = 0
+    if (!this.freeze && !p.hidden && !this.onStripe(p)) this.count = 0
     if (this.count > 0) {
       this.freeze = true
-      this.reaching=!p.hidden
+      this.reaching=true
       g.action = 'check'
       this.warning = '停！木头人 · 只能转头'
-      if (this.count <= 1.35 && p.moving) this.moved += travel
+      if (this.count <= 1.35 && !p.hidden && p.moving) this.moved += travel
       if (this.moved > .12) {
         if (!this.demo) return cause.freeze
         this.warning = '警告 · 第三拍后要停下！'
@@ -507,13 +511,13 @@ export class Hunt {
     this.round+=dt
     if(this.round>=180){
       this.nextStep=undefined
-      this.round=0;this.wait=10+Math.random()*35
-      this.speak('一、二、三……木头人。')
+      this.round=0;this.wait=10+Math.random()*20
+      this.speak('轮到我啦')
     }
     if(this.round<120){
       if(this.count>0){
         const caught=this.inspect(dt,p,travel)
-        if(!this.count)this.wait=10+Math.random()*35
+        if(!this.count)this.wait=10+Math.random()*20
         return caught
       }
       g.action='idle'
@@ -564,10 +568,18 @@ export class Hunt {
       this.occupied.splice(this.occupied.indexOf(near),1,free[Math.floor(Math.random()*free.length)])
       Object.assign(g,near,{visible:true,action:'ash'})
       this.smoke=6
+      this.giftBell=Math.random()<.5
+      this.giftWait=this.giftBell?2:this.humDuration
+      this.giftTime=0
+      return ''
+    }
+    if(this.giftWait>0){
+      this.giftWait=Math.max(0,this.giftWait-dt)
+      if(this.giftWait)return ''
     }
     this.smoke-=dt
     if(this.smoke<=0){this.cancelSmoke();this.chimneyWait=3;return ''}
-    this.giftTime=Math.min(6-this.smoke,this.smoke*1.4)
+    this.giftTime=Math.min(.55+3.4*(6-this.smoke),this.smoke*3.4)
     if(!g.latch&&!p.hidden)this.atDoor(g,p)
     face(g,g.latch??p)
     g.action=this.giftTime>=1.85?'block':'ash'
@@ -583,8 +595,7 @@ export class Hunt {
       if(g.opening>=.86&&b.kind==='opened'||g.opening>1.7){g.latch=undefined;g.opening=0}
     }
     if((this.thoughtTime-=dt)<=0)this.thought=''
-    if(p.hidden){
-      if(this.count>0)this.wait=10+Math.random()*35
+    if(p.hidden&&!this.wide){
       this.reaching=false
       this.count=this.moved=0
       this.freeze=false

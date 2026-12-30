@@ -12,13 +12,13 @@ export const powers=[
   ['我在看着你噢~','Q · 探头疾行 25 秒，命中定身 5 秒并收回。再次按 Q 收回，冷却 45 秒。'],
   ['惊喜！','单击 Q 放置或回收礼盒。6 米感应，长按 1 / 2 两秒传送，冷却 8 秒。'],
   ['破坏主义者 · 一寸长一寸强','靠近未完成的树、闸、压印机或剪票机单击 Q ，破坏 15 秒工时。冷却 30 秒，攻击距离 +30%。'],
-  ['看不见我 · 嘘…','静止 10 秒渐隐。接近警戒范围减半，蹲下完全消除预警。'],
+  ['看不见我 · 嘘…','静止 10 秒渐隐。接近警戒范围减半，蹲下时警戒范围再减半至 4 米。'],
   ['祝福 · 轻盈的身躯','移速 +15%。幸存者须在烛台祈祷，虔诚耗尽后须在 60 秒内完成赎罪。']
 ]
 export const threatRange=16
 export function danger(p:Player,g?:Player){
-  if(!g||p.ghost||p.life!=='free'||p.ride||g.hero===7&&g.crouch)return 0
-  return Math.max(0,1-gap(p,g)/(g.hero===7?threatRange/2:threatRange))
+  if(!g||p.ghost||p.life!=='free'||p.ride)return 0
+  return Math.max(0,1-gap(p,g)/(g.hero===7?threatRange/(g.crouch?4:2):threatRange))
 }
 export function powerFields(){
   return {cool:0,active:0,stuck:0,grace:0,still:0,reveal:0,veil:0,faith:120,penance:0,prayed:0,

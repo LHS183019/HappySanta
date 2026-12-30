@@ -1,7 +1,8 @@
 import './recording.css'
 import {mixPanel} from './mix-panel'
 import {chorus} from './chant'
-import {balance,channels,defaults as defaultMix,gainFor,group} from './lan-sound'
+import {isSong,musicSlots,soundtrack,type Song,type Theme} from './soundtrack'
+import {balance,profiles,readMix,gainFor,channelGain,group,type Side} from './lan-sound'
 import {suites} from './plant'
 import type { Foley } from './foley'
 import type { Hunt } from './hunt'
@@ -10,12 +11,18 @@ const files=import.meta.glob<string>(['../audio/*.{mp3,wav}','!../audio/freeze3.
 const voiceSlots={
   caughtJaneb:['Jane · 抓到 2',1],caughtJanec:['Jane · 抓到 3',1],caughtQingb:['青蒸 · 抓到 2',1],
   yourTurn:['青蒸 · 轮到你了',.84],myTurn:['青蒸 · 轮到我了',.84],myTurnb:['青蒸 · 轮到我了 2',.84],
+  laugh2:['Jane · 笑声 2',.92],laugh3:['Jane · 笑声 3',.92],
+  persuadeXu:['老许 · 说服',.9],persuadeWang:['老王 · 说服',.9],persuade:['老潘 · 说服',.9],
+  hit4b:['青蒸 · 命中 2',.85],hit5b:['老周 · 命中 2',.85],
   snicker:['青蒸 · 靠近偷笑',.75],zhouHum:['老周 · 礼盒哼歌',.5],
   mergeOther:['三姐妹 · 合体（叠声）',.76],lament:['周静怡 · 天要亡我大宋',.95],lastStand:['周静怡 · 战至最后一刻',.95],
   noticeJane:['Jane · 发现目标',.8],caughtJane:['Jane · 抓到',1],caughtQing:['青蒸 · 抓到',1],
   surprise:['老周 · 跳出',.9],caughtZhou:['老周 · 抓到',1],mergeVoice:['三姐妹 · 合体',1],
   battle1:['周静怡 · 登场',1],battle2:['周静怡 · 转阶段',1],battle3:['周静怡 · 归校',1],
   battleDash:['周静怡 · 冲刺',.86],battleSlash:['周静怡 · 挥刀',.86],battleSpin:['周静怡 · 旋舞',.86],
+  groundVolley:['周静怡 · 一阶段飞弹',.78],groundArea:['周静怡 · 一阶段范围攻击',.77],
+  skyBolt1:['周静怡 · 凌空飞弹 1',.69],skyBolt2:['周静怡 · 凌空飞弹 2',.7],skyBolt3:['周静怡 · 凌空飞弹 3',.76],
+  skyRain1:['周静怡 · 剑雨 1',.78],skyRain2:['周静怡 · 剑雨 2',.78],skyLand:['周静怡 · 坠击落地',.76],
   intro3:['Jane · 登场',.85],  attack3:['Jane · 挥击',.85],  search3:['Jane · 搜柜',.85],
   intro4:['青蒸 · 登场',.85],  attack4:['青蒸 · 挥击',.85],  search4:['青蒸 · 搜柜',.85],
   intro5:['老周 · 登场',.85],  attack5:['老周 · 挥击',.85],  search5:['老周 · 搜柜',.85],
@@ -49,9 +56,12 @@ const counts=Object.fromEntries(['慢速','中速','快速','极快速'].flatMap
   (i===3?countNames.slice(0,3):countNames).map((key,j)=>
     [key+i,['青蒸 · '+label+' · '+(i===3&&j===2?'一木头人（连读）':['三','二','一','木头人'][j]),.9]]))) as Record<CountSlot,[string,number]>
 const slots = {
+  ...musicSlots,
   ...counts,
   score:['环境配乐',.18],laugh:['Jane · 笑声',.92],hum:['老周 · 哼唱',.44],
   three:['青蒸 · 三',1],two:['青蒸 · 二',1],one:['青蒸 · 一',1],freeze:['青蒸 · 木头人',1],
+  giftBell:['老周 · 礼盒预警铃',.78],rattle:['老周 · 箱子抖动',.42],
+  bandage:['包扎伤口',.54],decorate:['装饰圣诞树',.43],
   giggle:['青蒸探头',.7],lid:['老周开盒',.58],
   walk:['硬地 · 1',.38],hard2:['硬地 · 2',.38],hard3:['硬地 · 3',.38],
   wood1:['木板 · 1',.35],wood2:['木板 · 2',.35],wood3:['木板 · 3',.35],
@@ -76,15 +86,16 @@ const slots = {
 type Slot=keyof typeof slots
 const keys=Object.keys(slots) as Slot[]
 const recordings:Partial<Record<Slot,string>>={
+  laugh:'hit5',laugh3:'idle3a',hit4b:'caughtQingb',hit5b:'caughtZhou',
   battleDash:'attack5',battleSlash:'attackShared',battleSpin:'attack4',
   hit3:'caughtJaneb',frenzy3:'caughtJanec',search3:'noticeJane',hit4:'snicker',idle4b:'myTurnb',search5:'surprise',jump5:'surprise',
-  gate:'liftGate',cut:'punch',press:'stamp',lever:'switch',paper:'listOpen',name:'pickupA',address:'pickupB',tree:'success',star:'pickupB',walk:'hard1',light:'lightOn',door:'push',hinge:'unlatch',leave:'relatch',boot:'boots1',heel:'heels1',fold:'listOpen',tie:'fold',repair:'adjust',miss:'errorClick',checkDone:'pickupB',perfectCheck:'success'}
-const url=(id:Slot)=>{
+  gate:'liftGate',cut:'punch',press:'stamp',lever:'switch',paper:'listOpen',name:'pickupA',address:'pickupB',tree:'success',star:'pickupB',walk:'hard1',light:'lightOn',door:'push',hinge:'unlatch',leave:'relatch',boot:'boots1',heel:'heels1',fold:'listOpen',repair:'adjust',miss:'errorClick',checkDone:'pickupB',perfectCheck:'success'}
+const clipURL=(id:Slot)=>{
   const base='../audio/'+(recordings[id]??id)
   return files[base+'.mp3']||files[base+'.wav']
 }
 const builtIn=(id:Slot)=>{
-  const src=url(id)
+  const src=clipURL(id)
   if(!src)return
   const raw=atob(src.split(',')[1])
   return Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer
@@ -101,11 +112,26 @@ function storage(){
     }catch(e){reject(e)}
   })
 }
-export function mixer(audio:Foley,night:boolean,multiplayer=false){
+export function mixer(audio:Foley,night:boolean,multiplayer=false,songs?:Record<Song,string>){
+  const url=(id:Slot)=>isSong(id)?songs?.[id]??'':clipURL(id)
+  let musicPlayer:ReturnType<typeof soundtrack>|undefined
+  let pursuitUntil=0
+  function theme(id:Theme,level=1){
+    musicPlayer?.select(id,level)
+  }
   const cache=new Map<Slot,AudioBuffer>()
   const trims=new Map<Slot,number>()
-  const levels={...defaultMix}
-  const pendingMix={...defaultMix}
+  const mixes=profiles(),pendingMix=profiles()
+  let listener:Side='ghost'
+  function listenAs(ghost:boolean){
+    const side=ghost?'ghost':'survivor'
+    if(listener===side)return
+    listener=side
+    updateRoom()
+  }
+  function updateRoom(){
+    if(roomGain&&audio.ctx)roomGain.gain.setTargetAtTime(.275*gainFor(mixes[listener].room),audio.ctx.currentTime,.05)
+  }
   function install(id:Slot,clip?:AudioBuffer){
     if(!clip){cache.delete(id);trims.delete(id);return}
     cache.set(id,clip)
@@ -114,23 +140,24 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false){
   }
   function volume(id:Slot){
     const category=multiplayer&&group(id)
-    return category?(trims.get(id)??slots[id][1])*gainFor(levels[category]):slots[id][1]
+    return category?(trims.get(id)??slots[id][1])*channelGain(mixes,listener,category):slots[id][1]
   }
   const local=new Map<Slot,RecordFile>()
   let bed:AudioBufferSourceNode|undefined,bus:GainNode|undefined,filter:BiquadFilterNode|undefined
   const enable=document.getElementById('enable-music')??document.createElement('button')
   let titleTrack:HTMLAudioElement|undefined
   let titleURL=''
-  let previous='',laughAfter=0,humAfter=0,suspended=false
+  let previous='',laughIndex=0,laughAfter=0,humAfter=0,suspended=false
   let lastBeat=0,oldFreeze=false,oldAsh=false,loaded=false
   const plays:Partial<Record<Slot,number>>={}
   const db=storage().catch(()=>null)
   const restore=db.then(async store=>{
     if(!store)return
-    if(multiplayer)await new Promise<void>(ok=>{
+    await new Promise<void>(ok=>{
       const r=store.transaction('clips').objectStore('clips').get('multiplayerMix')
       r.onsuccess=()=>{
-        for(const k of channels)if(Number.isFinite(r.result?.[k]))levels[k]=Math.max(-12,Math.min(6,r.result[k]))
+        Object.assign(mixes,readMix(r.result))
+        updateRoom()
         ok()
       }
       r.onerror=()=>ok()
@@ -202,14 +229,21 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false){
     }
     bus=ctx.createGain();bus.gain.value=slots.score[1]
     filter=ctx.createBiquadFilter();filter.frequency.value=3100
-    filter.connect(bus).connect(audio.master)
+    const ambient=ctx.createGain()
+    filter.connect(ambient).connect(bus).connect(audio.master)
+    if(songs&&!night&&!multiplayer){
+      musicPlayer=soundtrack(ctx,bus,ambient,id=>{
+        const file=local.get(id)
+        return file?new Blob([file.bytes]):songs[id]
+      },id=>{plays[id]=(plays[id]||0)+1})
+    }
     ctx.addEventListener('statechange',audioState)
     restore.then(async()=>{
       titleMusic()
       // Aliased voice slots share decoded audio but retain separate user overrides.
       const decoding=new Map<string,ReturnType<typeof decode>>()
       await Promise.all(keys.map(async id=>{
-        if(id==='chant'&&!multiplayer)return
+        if(isSong(id)||id==='chant'&&!multiplayer)return
         const file=local.get(id),source=recordings[id]??id
         let pending=file?undefined:decoding.get(source)
         if(!pending){
@@ -236,14 +270,18 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false){
   }
   let echo:DelayNode|undefined,roomGain:GainNode|undefined
   let idleLine:{id:Slot,s:AudioBufferSourceNode,g:GainNode,p:StereoPannerNode}|undefined
+  let afterLine:(()=>void)|undefined
+  let release:Slot|undefined
   function stopIdle(){
+    afterLine=undefined
+    release=undefined
     if(!idleLine)return
     const {s,g}=idleLine,t=s.context.currentTime
     g.gain.setTargetAtTime(0,t,.032)
     s.stop(t+.16);idleLine=undefined
   }
   function trackIdle(pan:number,level:number){
-    if(!idleLine)return
+    if(!idleLine||idleLine.id==='hushWang'||/^hit4b?$/.test(idleLine.id))return
     const {p,g}=idleLine,t=p.context.currentTime
     p.pan.setTargetAtTime(Math.max(-1,Math.min(1,pan)),t,.065)
     g.gain.setTargetAtTime(level*volume(idleLine.id),t,.065)
@@ -255,7 +293,12 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false){
     if(index===1){lastBeat=0;near=peek=tailing=oldFreeze=false}
     if(index===2){humAfter=0;opened=oldAsh=false}
   }
-  function play(id:Slot,pan=0,level=1,rate=1){
+  let workSource:AudioBufferSourceNode|undefined
+  function workSound(id?:'decorate'|'bandage'|'wrap'){
+    workSource?.stop()
+    workSource=id?play(id,0,1,1,id!=='bandage'):undefined
+  }
+  function play(id:Slot,pan=0,level=1,rate=1,loop=false){
     const c=audio.ctx,clip=cache.get(id)
     if(!c||!clip||!audio.bus||audio.muted)return
     plays[id]=(plays[id]||0)+1
@@ -263,10 +306,11 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false){
     if(!echo){
       echo=c.createDelay()
       const tail=roomGain=c.createGain(),low=c.createBiquadFilter()
-      echo.delayTime.value=night?.166:.119;tail.gain.value=.275*gainFor(levels.room);low.frequency.value=1750
+      echo.delayTime.value=night?.166:.119;tail.gain.value=.275*gainFor(mixes[listener].room);low.frequency.value=1750
       echo.connect(low).connect(tail).connect(audio.bus)
     }
     s.buffer=clip
+    s.loop=loop
     s.playbackRate.value=rate
     p.pan.value=Math.max(-1,Math.min(1,pan))
     g.gain.value=level*volume(id)
@@ -280,10 +324,16 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false){
     if(!multiplayer){
       if(/^(noticeJane|caughtJane|laugh|heel)/.test(id))activeCues.set(s,0)
       if(/^(giggle|snicker|caughtQing|yourTurn|myTurn|three|two|one|freeze|boot)/.test(id))activeCues.set(s,1)
-      if(/^(zhouHum|hum|surprise|caughtZhou)/.test(id))activeCues.set(s,2)
+      if(/^(giftBell|rattle|zhouHum|hum|surprise|caughtZhou)/.test(id))activeCues.set(s,2)
     }
-    s.addEventListener('ended',()=>{activeCues.delete(s);if(idleLine?.s===s)idleLine=undefined;s.disconnect();g.disconnect();p.disconnect()},{once:true})
+    s.addEventListener('ended',()=>{activeCues.delete(s);s.disconnect();g.disconnect();p.disconnect()
+      if(idleLine?.s!==s)return
+      idleLine=undefined
+      const next=afterLine
+      afterLine=undefined
+      next?.()},{once:true})
     s.start()
+    return s
   }
   let pursuit:AudioBufferSourceNode|undefined
   let chaseGain:GainNode|undefined
@@ -332,7 +382,7 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false){
       choir=chorus(c,audio.bus,clip,!local.has('chant'))
       prayers.set(id,choir)
     }
-    choir.update(level*slots.chant[1]*gainFor(levels.chant),pan)
+    choir.update(level*slots.chant[1]*gainFor(mixes[listener].chant),pan)
   }
   function silencePrayer(){
     prayer(-1,0,0)
@@ -340,24 +390,53 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false){
     prayers.clear()
   }
   const lastVariant=new Map<string,Slot>()
-  type Cue='intro'|'attack'|'search'|'breach'|'idle'|'pain'|'down'|'hit'|'frenzy'|'packed'|'jump'|'reveal'|'close'|'smash'
-  function variation(key:string,options:Slot[],pan=0,level=1,take=0){
+  type Cue='windup'|'release'|'intro'|'attack'|'search'|'breach'|'idle'|'pain'|'down'|'hit'|'frenzy'|'packed'|'jump'|'reveal'|'close'|'smash'
+  function choose(key:string,options:Slot[],take=0){
     const available=options.filter(id=>cache.has(id))
-    if(!available.length||!level)return
+    if(!available.length)return
     const pool=available.length>1?available.filter(id=>id!==lastVariant.get(key)):available
     const preferred=available[(take-1)%available.length]
     const id=take&&preferred!==lastVariant.get(key)?preferred:pool[Math.floor(Math.random()*pool.length)]
-    play(id,pan,level)
     lastVariant.set(key,id)
+    return id
+  }
+  function variation(key:string,options:Slot[],pan=0,level=1,take=0){
+    if(!level)return
+    const id=choose(key,options,take)
+    if(id)play(id,pan,level)
   }
   function voice(hero:number,event:Cue,pan=0,level=1,take=0){
+    if(event==='release'){
+      const id=release
+      release=undefined
+      if(id&&level)play(id,pan,level)
+      return
+    }
+    if(!level&&event!=='windup')return
+    if(event==='windup'){
+      const key='attack'+hero
+      const options=['','b','c','d','e','f'].map(s=>key+s) as Slot[]
+      if(hero<=5)options.push('attackShared')
+      const id=choose(key,options)
+      if(id==='attack4'||id==='attack8b'){if(level)play(id,pan,level)}
+      else release=id
+      return
+    }
+    if(idleLine){
+      const talking=idleLine.id
+      if((event==='hit'||event==='frenzy')&&talking.startsWith('attack')||
+        event==='attack'&&(talking==='search7'||talking==='search5')){
+        afterLine=()=>voice(hero,event,pan,level,take)
+        return
+      }
+    }
     const key=event==='smash'?'smashXu':event+hero
     if(hero>=3){
       if(event==='idle'&&idleLine)return
       stopIdle()
     }
     const options=(event==='idle'?['a','b','c']:['','b','c','d','e','f']).map(s=>key+s) as Slot[]
-    if(hero>=3&&hero<=5&&(event==='attack'||event==='hit'))options.push(event==='attack'?'attackShared':'hitShared')
+    if(hero>=3&&hero<=5&&(event==='attack'||event==='hit'&&!cache.has(key as Slot)))options.push(event==='attack'?'attackShared':'hitShared')
     if(event==='pain'&&!cache.has(key as Slot))options.push('pain')
     variation(key,options,pan,level,take)
   }
@@ -372,7 +451,13 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false){
     play(bank[previousStep] as Slot,pan,level,rate*(.97+.06*Math.random()))
   }
   let near=false,tailing=false,peek=false,opened=false
-  function reset(){silencePrayer();near=tailing=peek=opened=false;previous='';lastBeat=laughAfter=humAfter=0;oldFreeze=oldAsh=false}
+  function reset(){
+    musicPlayer?.reset();pursuitUntil=0
+    for(const source of activeCues.keys())source.stop()
+    silencePrayer();near=tailing=peek=opened=false;previous='';lastBeat=laughAfter=humAfter=0;oldFreeze=oldAsh=false
+  }
+  const humming=()=>local.has('hum')?'hum':'zhouHum'
+  const humDuration=()=>cache.get(humming())?.duration||10.71
   function step(clock:number,p:{x:number,z:number,hidden:boolean},yaw:number,h:Hunt){
     prayer(-1,p.hidden?.64:0,0)
     const [a,b,c]=h.girls
@@ -382,7 +467,7 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false){
     if(a.visible&&!h.beats&&!c.visible){
       if((a.action==='warn'&&previous!=='warn')||(clock>=laughAfter&&close<(alert?18:12))){
         if(a.action==='warn'&&previous!=='warn'&&cache.has('noticeJane'))play('noticeJane',side(a))
-        else play('laugh',side(a),(p.hidden?.35:1)*(alert?.93:.58)*Math.max(.48,1-close/26),alert?1.06:.89)
+        else play((['laugh','laugh2','laugh3'] as const)[laughIndex++%3],side(a),(p.hidden?.35:1)*(alert?.93:.58)*Math.max(.48,1-close/26),alert?1.06:.89)
         laughAfter=clock+(alert?3.1:8.9)
       }
     }
@@ -417,29 +502,37 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false){
     }
     if(h.freeze&&!oldFreeze)countCue(3)
     if(oldFreeze&&!h.freeze)audio.hit(885,.53,.12,0,false,1280)
-    if(c.visible&&!oldAsh){
+    if(!night&&c.visible&&!oldAsh){
+      if(h.giftBell){play('giftBell',side(c));play('rattle',side(c))}
+      else play(humming(),side(c))
+    }
+    if(c.visible&&(night?!oldAsh:!h.giftWait&&!opened)){
+      if(!night)opened=true
       play('surprise',side(c))
       humAfter=clock+(cache.get('surprise')?.duration??0)
     }
-    if(c.visible&&clock>humAfter){
-      const id=night||local.has('hum')?'hum':'zhouHum'
-      play(id,side(c),.88+.25*Math.max(0,1-gap(c)/17),night?.91:1)
+    if(night&&c.visible&&clock>humAfter){
+      const id='hum'
+      play(id,side(c),.88+.25*Math.max(0,1-gap(c)/17),.91)
       humAfter=clock+Math.max(6.1,(cache.get(id)?.duration??0)+1)
     }
     oldAsh=c.visible;oldFreeze=h.freeze;lastBeat=h.beats;previous=a.action
     if(bus&&filter&&audio.ctx&&!suspended){
       const t=audio.ctx.currentTime
-      bus.gain.setTargetAtTime(slots.score[1]*(h.beats||c.visible?.34:alert?.62:p.hidden?.43:1),t,.27)
+      if(a.visible&&a.action==='chase'&&!p.hidden)pursuitUntil=clock+1.8
+      const chasing=!!musicPlayer&&!p.hidden&&clock<pursuitUntil
+      theme(chasing?'chaseScore':'score')
+      bus.gain.setTargetAtTime(slots.score[1]*(h.beats||c.visible?.34:chasing?1:alert?.62:p.hidden?.43:1),t,.27)
       filter.frequency.setTargetAtTime(p.hidden?330:alert?980:2850,t,.22)
     }
   }
   function hush(){
     silencePrayer();suspended=true
-    if(bus&&audio.ctx)bus.gain.setTargetAtTime(.025,audio.ctx.currentTime,.14)
+    if(bus&&audio.ctx)bus.gain.setTargetAtTime(musicPlayer?.theme==='schoolScore'?.12:.025,audio.ctx.currentTime,.36)
   }
   // The audition channel is deliberately independent of the in-game mute bus.
   const dialog=document.createElement('dialog');dialog.id='audio-edit'
-  dialog.innerHTML='<form method="dialog"><button aria-label="关闭">×</button></form><h2>录音带</h2><p>点名称试听，替换后请统一应用。仅保存在当前浏览器和游戏地址。</p><nav id="banks" aria-label="录音分类"></nav><div id="tracks"></div><footer><p id="track-note" role="status"></p><button id="restore-bank">恢复原始设置</button><button id="apply-bank">应用并设为默认</button></footer>'
+  dialog.innerHTML='<form method="dialog"><button aria-label="关闭">×</button></form><h2>录音带</h2><p>点名称试听，替换后请统一应用。应用到本机，或导出包含替换录音和双侧混音的配置。</p><nav id="banks" aria-label="录音分类"></nav><div id="tracks"></div><footer><p id="track-note" role="status"></p><button id="import-bank">导入配置</button><button id="export-bank">导出录音带</button><button id="restore-bank">恢复原始设置</button><button id="apply-bank">应用并设为默认</button></footer>'
   document.body.append(dialog)
   const note=dialog.querySelector('#track-note')!
   const demo=new Audio()
@@ -457,11 +550,56 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false){
   const edit=async()=>{
     await restore
     if(dialog.open||busy)return
-    draft=new Map(local);Object.assign(pendingMix,levels);revision++;refresh();dialog.showModal()
+    if(!audio.ctx){audio.start();start()}
+    draft=new Map(local);Object.assign(pendingMix,readMix(mixes));revision++;refresh();dialog.showModal()
   }
   const apply=dialog.querySelector<HTMLButtonElement>('#apply-bank')!
   const defaults=dialog.querySelector<HTMLButtonElement>('#restore-bank')!
+  const saveBank=dialog.querySelector<HTMLButtonElement>('#export-bank')!
+  const loadBank=dialog.querySelector<HTMLButtonElement>('#import-bank')!
+  saveBank.onclick=()=>{
+    const clips=Array.from(draft,([id,{name,bytes}])=>{
+      const data=new Uint8Array(bytes)
+      let raw=''
+      for(let i=0;i<data.length;i+=16384)raw+=String.fromCharCode(...data.subarray(i,i+16384))
+      return {id,name,data:btoa(raw)}
+    })
+    const a=document.createElement('a')
+    a.download='HappySanta-audio.json'
+    a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'HappySanta.audio.1',clips,offsetDB:pendingMix})],{type:'application/json'}))
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+    note.textContent='已导出当前草稿，含 '+clips.length+' 条替换录音和两侧混音。'
+  }
+  loadBank.onclick=()=>{
+    const input=document.createElement('input')
+    input.type='file';input.accept='.json,application/json'
+    input.onchange=async()=>{
+      const file=input.files?.[0]
+      if(!file||busy)return
+      stop();lock(true)
+      try{
+        const data=JSON.parse(await file.text())
+        if(!data?.offsetDB||typeof data.offsetDB!=='object')throw Error()
+        if(data.format==='HappySanta.audio.1'){
+          const next=new Map<Slot,RecordFile>()
+          const decoder=new OfflineAudioContext(1,1,24000)
+          for(const {id,name,data:raw} of data.clips){
+            if(!keys.includes(id)||typeof name!=='string'||typeof raw!=='string'||next.has(id))throw Error()
+            const bytes=Uint8Array.from(atob(raw),c=>c.charCodeAt(0)).buffer
+            await decoder.decodeAudioData(bytes.slice(0))
+            next.set(id,{name,bytes})
+          }
+          draft=next
+        }else if(data.version!==1&&data.version!==2)throw Error()
+        Object.assign(pendingMix,readMix(data.offsetDB))
+        refresh();note.textContent='已导入草稿，应用后生效。'
+      }catch{note.textContent='配置或录音无效，已保留原草稿。'}
+      finally{lock(false)}
+    }
+    input.click()
+  }
   function lock(held:boolean){
+    saveBank.disabled=loadBank.disabled=held
     busy=held;apply.disabled=defaults.disabled=held
     rows.toggleAttribute('inert',held)
   }
@@ -477,27 +615,29 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false){
       if(!store)throw Error()
       const decoded=new Map<Slot,AudioBuffer>()
       if(audio.ctx)for(const id of changed){
+        if(isSong(id))continue
         const bytes=next.get(id)?.bytes.slice(0)??builtIn(id)
         if(bytes)decoded.set(id,await audio.ctx.decodeAudioData(bytes))
       }
       await new Promise<void>((ok,bad)=>{
         const tx=store.transaction('clips','readwrite'),clips=tx.objectStore('clips')
         tx.oncomplete=()=>ok();tx.onabort=()=>bad()
-        if(multiplayer&&!original)clips.put({...pendingMix},'multiplayerMix')
+        if(!original)clips.put({...pendingMix},'multiplayerMix')
         if(original)clips.clear()
         else for(const id of changed){
           const f=next.get(id)
           if(f)clips.put(f,id);else clips.delete(id)
         }
       })
-      Object.assign(levels,original?defaultMix:pendingMix)
-      Object.assign(pendingMix,levels)
-      if(roomGain&&audio.ctx)roomGain.gain.setTargetAtTime(.275*gainFor(levels.room),audio.ctx.currentTime,.05)
+      Object.assign(mixes,original?profiles():readMix(pendingMix))
+      Object.assign(pendingMix,readMix(mixes))
+      updateRoom()
       if(changed.includes('pursuit'))chase(false)
       if(changed.includes('chant')||changed.includes('breath'))silencePrayer()
       for(const id of changed){
         const file=next.get(id),clip=decoded.get(id)
         if(file)local.set(id,file);else local.delete(id)
+        if(isSong(id)){musicPlayer?.refresh(id);continue}
         install(id,clip)
       }
       if(changed.includes('score')){stopTitle();music()}
@@ -510,20 +650,33 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false){
   defaults.onclick=()=>void commit(true)
   editor.onclick=edit
   const rows=dialog.querySelector('#tracks')!
-  const panel=multiplayer?mixPanel(pendingMix,()=>audio.ctx,
-    id=>({clip:cache.get(id),channel:group(id)!,trim:trims.get(id)??slots[id][1]}),
-    ()=>({clip:cache.get('chant'),original:!local.has('chant')}),stop,note,duck):undefined
+  const panel=mixPanel(pendingMix,()=>audio.ctx,
+    id=>{
+      const clip=cache.get(id),channel=group(id)!
+      if(clip&&!trims.has(id))trims.set(id,balance(clip,channel))
+      return {clip,channel,trim:trims.get(id)??slots[id][1]}
+    },
+    ()=>({clip:cache.get('chant'),original:!local.has('chant')}),stop,note,duck)
   const voices=keys.filter(k=>k in voiceSlots||k in counts||['laugh','hum','three','two','one','freeze','giggle','roar'].includes(k))
   const groups=[
-    'score lid walk hard2 hard3 wood1 wood2 wood3 soft1 soft2 soft3 boot boots2 boots3 heel heels2 heels3 drag hinge leave door shut gate paper fold light lightOff sputter star tree name address press lever cut boat'.split(' '),
-    'score lid walk hard2 hard3 wood1 wood2 wood3 soft1 soft2 soft3 boot boots2 boots3 heel heels2 heels3 drag hinge leave swingDoor latchDoor gate paper star tree name address press cut boat warning calibrate checkDone perfectCheck miss pursuit slash impact longSword blunt longBlunt thud whip1 whip2 crack wrap tie pray repair'.split(' '),
-    ['score','blade','thud','crack','egg','eggHit1','eggHit2','dodge1','dodge2','slam','slash','longSword','impact','battleDash','battleSlash','battleSpin','down2'],voices
+    'score chaseScore giftBell rattle lid walk hard2 hard3 wood1 wood2 wood3 soft1 soft2 soft3 boot boots2 boots3 heel heels2 heels3 drag hinge leave door shut gate paper fold light lightOff sputter star tree name address press lever cut boat'.split(' '),
+    'score lid walk hard2 hard3 wood1 wood2 wood3 soft1 soft2 soft3 boot boots2 boots3 heel heels2 heels3 drag hinge leave swingDoor latchDoor gate paper star tree name address press cut boat warning calibrate checkDone perfectCheck miss pursuit slash impact longSword blunt longBlunt thud whip1 whip2 crack wrap tie bandage decorate pray repair'.split(' '),
+    ['score','chaseScore','firstScore','skyScore','schoolScore','blade','thud','crack','egg','eggHit1','eggHit2','dodge1','dodge2','slam','slash','longSword','impact','battleDash','battleSlash','battleSpin',
+      'groundVolley','groundArea','skyBolt1','skyBolt2','skyBolt3','skyRain1','skyRain2','skyLand','persuadeXu','persuadeWang','persuade','down1','down2'],voices
   ] as Slot[][]
   let tab=multiplayer?1:0
   const tabs=['单人模式','多人模式','终战','角色语音'].map((name,i)=>{
     const b=document.createElement('button')
     b.textContent=name
-    b.onclick=()=>{stop();tab=i;refresh();dialog.scrollTop=0}
+    b.onclick=()=>{
+      stop();tab=i;refresh();dialog.scrollTop=0
+      if(i===1&&!multiplayer&&audio.ctx&&!cache.has('chant')){
+        const before=local.get('chant')
+        void decode('chant').then(clip=>{
+          if(local.get('chant')===before)install('chant',clip)
+        }).catch(()=>{note.textContent='祈祷录音解码失败。'})
+      }
+    }
     dialog.querySelector('#banks')!.append(b)
     return b
   })
@@ -534,6 +687,7 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false){
     if(tab===1&&panel){panel.sync();rows.append(panel.root)}
     const sections:Partial<Record<Slot,string>>={score:'配乐与事件',laugh:'已有配音',noticeJane:'单人故事',mergeVoice:'终战',intro3:'多人追猎者',pain0:'多人幸存者',warning:'校准与追击',walk:'脚步',hinge:'柜子和门',paper:'随身物品',star:'任务道具',blade:'终战',pursuit:'追击与协作'}
     for(const id of groups[tab]){
+      if(isSong(id)&&(!songs||night))continue
       if(sections[id]){
         const title=document.createElement('h3')
         title.textContent=sections[id]!
@@ -571,5 +725,5 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false){
       row.append(listen,load,undo,input);rows.append(row)
     }
   }
-  return {start,chase,voice,variation,stopSister,caught,has:(key:Slot)=>cache.has(key),duration:(key:Slot)=>cache.get(key)?.duration??0,stopIdle,trackIdle,ghostStep,prayer,silencePrayer,edit,footstep,step,play,hush,reset,dialog,stats:()=>({loaded,plays:{...plays},custom:[...local.keys()]})}
+  return {start,theme,workSound,listenAs,humDuration,chase,voice,variation,stopSister,caught,has:(key:Slot)=>cache.has(key),duration:(key:Slot)=>cache.get(key)?.duration??0,stopIdle,trackIdle,ghostStep,prayer,silencePrayer,edit,footstep,step,play,hush,reset,dialog,stats:()=>({loaded,theme:musicPlayer?.theme,plays:{...plays},custom:[...local.keys()]})}
 }

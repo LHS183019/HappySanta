@@ -1,12 +1,13 @@
 // Lock-on combat is simulated independently of frame rate, rendering and audio.
 export type Action='bat'|'throw'|'roar'|'roll'
 type Hit='hit'|'batHit'|'eggHit'
-export type Event=Action|Hit|'strike'|'hurt'|'break'|'fusion'|'charge'|'win'|'phase'|'bolt'|'discard'|'unseal'|'summon'|'land'|'spinReturn'
+export type Event=Action|Hit|'strike'|'hurt'|'break'|'fusionStart'|'fusion'|'charge'|'win'|'phase'|'bolt'|'discard'|'lastStand'|'unseal'|'summon'|'land'|'spinReturn'
+export const fusionStart=.36
 export const powerCost={bat:0,throw:20,roar:60,roll:0}
 export const summonCost=70
 const basicDamage=23
 export const releaseAt=.31
-export const domainTime=7.2,dropAt=2.1,sealAt=4.65
+export const domainTime=7.2,dropAt=2.1,lastStandAt=2.64,sealAt=4.65
 export const waves=5,firstContact=.88,waveStep=.22
 export const rollWindow=.36
 export const spokes=16
@@ -59,6 +60,7 @@ export class Duel{
   hitstop=0
   deadTime=0
   phase=false
+  get liftSeconds(){return this.transforming?Math.max(0,this.elapsed-lastStandAt):0}
   shots:{from:P,origin?:{x:number,y:number,z:number},to:P,t:number,total:number}[]=[]
   private dx=0
   private dz=0
@@ -80,7 +82,10 @@ export class Duel{
   }
   get height(){
     if(!this.phase)return 0
-    if(this.transforming)return 3*ease((this.elapsed-sealAt)/1.9)
+    if(this.transforming){
+      const hover=Math.max(0,this.liftSeconds-1.9)
+      return 3*ease(this.liftSeconds/1.9)+.18*ease(hover)*Math.sin(hover*2.6)
+    }
     if(this.state==='ascending')return 3*ease(this.elapsed/this.duration)
     if(this.enemy==='plunge'&&this.state==='windup')
       return (3+4.2*ease(this.elapsed/.94))*ease(this.wait/.41)
@@ -177,16 +182,18 @@ export class Duel{
       this.enterDomain()
     }
   }
-  tick(dt:number,horizontal:number,forward:number,held=false){
+  tick(dt:number,horizontal:number,forward:number,held=false,wallDt=dt){
     if(!this.hp||!this.life){this.deadTime+=dt;return}
     if(this.hitstop>0){this.hitstop-=dt;return}
     const before=this.time
-    this.time+=dt
+    this.time+=this.transforming?wallDt:dt
+    if(before<fusionStart&&this.time>=fusionStart)this.cue('fusionStart')
     if(before<3.4&&this.time>=3.4)this.cue('fusion')
     if(this.transforming){
       const prev=this.elapsed
       this.wait-=dt
       if(prev<dropAt&&this.elapsed>=dropAt)this.cue('discard')
+      if(prev<lastStandAt&&this.elapsed>=lastStandAt)this.cue('lastStand')
       if(prev<sealAt&&this.elapsed>=sealAt)this.cue('unseal')
       if(this.wait<=0)this.begin('advance',.85)
       return
@@ -310,7 +317,7 @@ export class Duel{
       if(this.fired<(this.phase?3:4)&&this.elapsed>=delay*this.fired){
         if(this.phase)this.salvo()
         else this.blades.push({...copy(b),y:1,vx:-fx*10.625,vy:0,vz:-fz*10.625,slot:-1})
-        this.fired++;this.cue('bolt')
+        this.cue('bolt',this.fired++)
       }
       if(this.wait<=0)this.begin('recover',rest)
     }else if(this.wait<=0&&this.state==='windup'){

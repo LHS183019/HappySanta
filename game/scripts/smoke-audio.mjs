@@ -14,9 +14,9 @@ const resultBundle=await build({configFile:false,logLevel:'error',plugins:[{
     import {mixer} from '/src/mixer.ts'
     import {combat,voiceLevel} from '/src/lan-combat.ts'
     import {duelSound} from '/src/duel-sound.ts'
-    import {stepInterval} from '/src/lan-sound.ts'
+    import {stepInterval,channelGain,profiles,readMix,group} from '/src/lan-sound.ts'
     import {chorus} from '/src/chant.ts'
-    window.testAPI={Foley,mixer,combat,voiceLevel,stepInterval,chorus,duelSound}`:null
+    window.testAPI={Foley,mixer,combat,voiceLevel,stepInterval,channelGain,profiles,readMix,group,chorus,duelSound}`:null
 }],build:{write:false,minify:false,rollupOptions:{input:entry}}})
 const output=resultBundle.output
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--enable-unsafe-swiftshader','--no-proxy-server']})
@@ -109,10 +109,17 @@ try{
     }
   })
   await panel.getByText('导出配置').click()
-  assert.equal((await page.evaluate(()=>window.exported)).offsetDB.feet,-2)
+  assert.equal((await page.evaluate(()=>window.exported)).offsetDB.ghost.feet,-2)
   await panel.getByText('停止试听').click()
   await panel.getByText('脚步与攻防').click()
   await panel.getByText('停止试听').click()
+  await panel.locator('input[name=impact]').fill('-5')
+  await panel.getByText('幸存者视角').click()
+  assert.equal(await panel.locator('input[name=impact]').inputValue(),'0')
+  await panel.locator('input[name=victim]').fill('3')
+  await panel.getByText('鬼视角').click()
+  assert.equal(await panel.locator('input[name=victim]').inputValue(),'0')
+  assert.equal(await panel.locator('input[name=impact]').inputValue(),'-5')
   const demo=await page.evaluate(async()=>{
     const {chorus}=window.testAPI
     const c=new OfflineAudioContext(2,24000*12,24000)
@@ -144,6 +151,22 @@ try{
   await file.locator('input').setInputFiles('audio/soft1.wav')
   await file.getByText('soft1.wav').waitFor()
   assert.deepEqual(await page.evaluate(()=>window.bank.stats().custom),[])
+  await page.evaluate(()=>{
+    const click=HTMLAnchorElement.prototype.click
+    HTMLAnchorElement.prototype.click=function(){
+      window.backup=fetch(this.href).then(res=>res.json())
+      HTMLAnchorElement.prototype.click=click
+    }
+  })
+  await page.click('#export-bank')
+  const backup=await page.evaluate(()=>window.backup)
+  assert.equal(backup.clips[0].id,'chant')
+  assert.deepEqual(Buffer.from(backup.clips[0].data,'base64'),readFileSync('audio/soft1.wav'))
+  await file.getByText('还原').click()
+  const chooser=page.waitForEvent('filechooser')
+  await page.click('#import-bank')
+  await (await chooser).setFiles({name:'bank.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))})
+  await file.getByText('soft1.wav').waitFor()
   await page.click('#apply-bank')
   await page.getByText('已应用为本机默认音频').waitFor()
   assert.deepEqual(await page.evaluate(()=>window.bank.stats().custom),['chant'])
@@ -225,7 +248,64 @@ try{
       get.onsuccess=()=>ok(get.result)
     }})
   })
-  assert.equal(saved.feet,-2)
+  assert.equal(saved.ghost.feet,-2)
+  assert.equal(saved.ghost.impact,-5)
+  assert.equal(saved.survivor.victim,3)
+  assert.equal(saved.survivor.feet,0)
+  const checks=await page.evaluate(async()=>{
+    const {combat,channelGain,profiles,readMix,group}=window.testAPI
+    const bank=window.bank,old=bank.stats().plays
+    const count=id=>(bank.stats().plays[id]??0)-(old[id]??0)
+    bank.stopIdle()
+    const p={x:0,z:1,hidden:false},girl={x:1,z:2,visible:true,action:'idle'}
+    const step=(t,box,wait=0,giftBell=false)=>bank.step(t,p,0,{
+      girls:[girl,{visible:false},{...girl,visible:box}],giftTime:box?0:-1,giftWait:wait,giftBell})
+    for(const t of [10,20,30])step(t,false)
+    step(31,true,2,true);step(32,true,1,true);step(33,true);step(34,true)
+    step(35,false);step(36,true,10);step(37,true,9);step(47,true);step(48,true)
+    const ghost={hero:4,ghost:true,recover:0,bites:0,active:5,searchTime:0}
+    const act=(a,b)=>combat(bank,a,b,0,1,1,true)
+    act(ghost,{...ghost,recover:2})
+    act({...ghost,recover:2},{...ghost,recover:1.5})
+    act({...ghost,recover:1.5},{...ghost,active:0,bites:1})
+    const bite=[count('hit4')+count('hit4b'),count('attack4'),count('attackShared'),count('blunt')]
+    const z={...ghost,hero:5,active:0}
+    act(z,{...z,searchTime:2.85})
+    const early=count('search5')
+    act({...z,searchTime:1.56},{...z,searchTime:1.48})
+    const normal=Math.random
+    let pan,first,queued
+    try{
+      Math.random=()=>.99
+      bank.stopIdle()
+      bank.voice(8,'windup')
+      bank.voice(8,'release')
+      bank.stopIdle();bank.voice(8,'windup')
+      pan=count('attack8b')
+      bank.stopIdle()
+      Math.random=()=>0
+      // Play a known long line so the hit must wait for the source to end.
+      bank.play('attack4')
+      first=count('attack4')
+      bank.voice(4,'hit')
+      queued=count('hit4')+count('hit4b')
+    }finally{Math.random=normal}
+    await new Promise(ok=>setTimeout(ok,bank.duration('attack4')*1000+350))
+    const levels=profiles(),legacy=readMix({feet:-3})
+    return {bite,pan,first,queued,done:count('hit4')+count('hit4b'),early,search:count('search5'),
+      gift:['giftBell','rattle','zhouHum','surprise','laugh','laugh2','laugh3'].map(count),
+      channels:['impact','thud','crack','pain1','down0','hit5b'].map(group),
+      opposite:['ghost','survivor'].map(side=>channelGain(levels,side,'voice')>channelGain(levels,side,'victim')),
+      legacy:[legacy.ghost.feet,legacy.survivor.feet]}
+  })
+  assert.equal(checks.pan,1)
+  assert.deepEqual(checks.bite,[1,0,0,0])
+  assert.deepEqual([checks.early,checks.search],[0,1])
+  assert.deepEqual([checks.first,checks.queued,checks.done],[1,1,2])
+  assert.deepEqual(checks.gift,[1,1,1,2,1,1,1])
+  assert.deepEqual(checks.opposite,[true,false])
+  assert.deepEqual(checks.legacy,[-3,-3])
+  assert.deepEqual(checks.channels,['impact','impact','impact','victim','victim','voice'])
   assert.deepEqual(errors,[])
   console.log('Three floor families, no immediate repeats, chase loop and combat, cadence, directional prayer, preview and export OK')
 }finally{await browser.close()}

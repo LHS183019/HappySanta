@@ -1,28 +1,40 @@
 import {chorus} from './chant'
-import {channels,gainFor,mixLabels,type Channel} from './lan-sound'
+import {channels,channelGain,mixLabels,sides,type Side,type Profiles,type Channel} from './lan-sound'
 
 const scene=[
   [0,'boot'],[.37,'boots2'],[.74,'boots3'],[1.18,'attack6'],[1.34,'slash'],
-  [1.65,'impact'],[2.2,'heel'],[2.92,'heels2'],[3.8,'search6'],[4.42,'hinge'],[5.92,'leave'],[5.92,'close6']
+  [1.65,'impact'],[1.7,'pain1'],[3.05,'down2'],[2.2,'heel'],[2.92,'heels2'],[3.8,'search6'],[4.42,'hinge'],[5.92,'leave'],[5.92,'close6']
 ] as const
 
 export function mixPanel(
-  levels:Record<Channel,number>,context:()=>AudioContext|undefined,
+  profiles:Profiles,context:()=>AudioContext|undefined,
   get:(key:typeof scene[number][1])=>{clip?:AudioBuffer,trim:number,channel:Channel},
   chant:()=>{clip?:AudioBuffer,original:boolean},
   stopAll:()=>void,note:Element,duck:(gain:number)=>void
 ){
   const root=document.createElement('details')
   root.className='mix-panel'
-  root.innerHTML='<summary>联机混音</summary><p>试听使用已应用的录音。拖动滑块可实时比较，0 dB 为校准后的默认音量。</p>'
+  root.innerHTML='<summary>联机混音</summary><p>两侧独立保存，0 dB 为该视角的默认音量。试听使用已应用的录音，可边听边调。</p>'
+  let side:Side='ghost',levels=profiles[side]
+  const tabs=document.createElement('section')
+  root.querySelector('p')!.before(tabs)
+  const selectors=sides.map(id=>{
+    const b=document.createElement('button')
+    b.textContent=id==='ghost'?'鬼视角':'幸存者视角'
+    b.onclick=()=>{stop();side=id;sync()}
+    tabs.append(b)
+    return b
+  })
   const rows=new Map<Channel,{slider:HTMLInputElement,label:HTMLOutputElement}>()
   let buses:Map<Channel,GainNode>|undefined
   function sync(){
+    levels=profiles[side]
+    selectors.forEach((b,i)=>b.setAttribute('aria-pressed',String(side===sides[i])))
     for(const [key,{slider,label}] of rows){
       slider.value=String(levels[key])
       label.value=(levels[key]>0?'+':'')+levels[key]+' dB'
       const bus=buses?.get(key)
-      if(bus)bus.gain.setTargetAtTime(gainFor(levels[key]),bus.context.currentTime,.018)
+      if(bus)bus.gain.setTargetAtTime(channelGain(profiles,side,key),bus.context.currentTime,.018)
     }
   }
   for(const key of channels){
@@ -52,7 +64,7 @@ export function mixPanel(
     const output=c.createGain()
     output.gain.value=.48;output.connect(c.destination)
     buses=new Map(channels.map(k=>[k,c.createGain()]))
-    for(const [k,b] of buses){b.gain.value=gainFor(levels[k]);b.connect(output)}
+    for(const [k,b] of buses){b.gain.value=channelGain(profiles,side,k);b.connect(output)}
     const delay=c.createDelay(),tail=c.createGain(),low=c.createBiquadFilter()
     delay.delayTime.value=.119;tail.gain.value=.275;low.frequency.value=1750
     delay.connect(low).connect(tail).connect(buses.get('room')!)
@@ -91,11 +103,11 @@ export function mixPanel(
   }
   const action=button('脚步与攻防',()=>listen(false))
   const prayer=button('祈祷轮唱',()=>listen(true))
-  button('混音归零',()=>{for(const k of channels)levels[k]=0;sync();note.textContent='混音已归零 · 待应用'})
+  button('本侧归零',()=>{for(const k of channels)levels[k]=0;sync();note.textContent='当前视角已归零 · 待应用'})
   button('导出配置',()=>{
     const a=document.createElement('a')
     a.download='HappySanta-mix.json'
-    a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,offsetDB:levels},null,2)],{type:'application/json'}))
+    a.href=URL.createObjectURL(new Blob([JSON.stringify({version:2,offsetDB:profiles},null,2)],{type:'application/json'}))
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
   })
   root.ontoggle=()=>{if(!root.open)stop()}
