@@ -1,3 +1,5 @@
+import {combat,voiceLevel} from './lan-combat'
+import {stepInterval} from './lan-sound'
 import {Foley} from './foley'
 import {mixer} from './mixer'
 import {powers,danger,patient} from './lan-powers'
@@ -6,7 +8,7 @@ import {merge} from './lan-delta'
 import './lan.css'
 import {stage} from './lan-art'
 import {boxes,tree,lever,sleds,presses,cutters,cableZ,ventZ} from './lan-map'
-import {initial,idle,strikeStart,living,powered,access,done,labels,roster,type Player,type State} from './lan-rules'
+import {initial,idle,living,powered,access,done,labels,roster,type Player,type State} from './lan-rules'
 
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const screenRoot=$('screen'),canvas=$<HTMLCanvasElement>('stage')
@@ -70,9 +72,17 @@ function resetView(){
   dialog='';loading=menu=stale=false;choice=-1;clearKeys();document.exitPointerLock?.()
   splash()
 }
-let dirty=false
+let dirty=false,spectating=-1
+function watch(s:State){
+  return s.players.find(p=>p.id===spectating&&!p.ghost&&p.life!=='dead')??s.players.find(p=>!p.ghost&&p.life!=='dead')
+}
+function limitView(){
+  if(!me?.working)return
+  const a=yaw-me.workYaw
+  yaw=me.workYaw+Math.max(-Math.PI/2,Math.min(Math.PI/2,Math.atan2(Math.sin(a),Math.cos(a))))
+}
 function receive(s:State){
-  const old=state.phase,prev=me,wasLaunched=state.launched,installed=state.installed
+  const prior=state,old=state.phase,prev=me,wasLaunched=state.launched,installed=state.installed
   if(s.players.length<state.players.length)mix.silencePrayer()
   const doors=state.doors
   syncDoors(s.doors)
@@ -104,7 +114,15 @@ function receive(s:State){
       const b=thresholds[i],level=1-gap(me!,b)/14
       if(level>0)mix.play(v?'latchDoor':'swingDoor',panFrom(me!,b),level)
     })
-    sound(prev,me)
+    if(me.life==='dead'){
+      const target=watch(s)
+      spectating=target?.id??-1
+      if(target)yaw=target.yaw
+    }else spectating=-1
+    if(me.working&&!prev.working){yaw=me.workYaw;pitch=.19}
+    limitView()
+    const listener=me.life==='dead'?watch(s)??me:me
+    sound(prior.players.find(a=>a.id===listener.id)??listener,listener,prior)
     if(prev.locker<0&&me.locker>=0){yaw=lockerFront[me.locker]>0?Math.PI:0;pitch=.1}
     if(!wasLaunched&&s.launched)mix.play('gate')
     if((s.installed&~installed)&4)mix.play('name')
@@ -137,7 +155,7 @@ function invites(){
     urls.map((url,i)=>'<option value="'+esc(url)+'">'+esc(adapters[i])+(url.includes('[fe80:')?' · 联机加入 ':' · 浏览器 ')+esc(url)+'</option>').join('')+'</select>'+button('copy','复制')+'</div>'+
     '<small>fe80 地址请用「联机加入」。普通链接打不开时也可用它直连。</small>'
 }
-const preferences=()=>button('look','滤镜 · '+view.look(),'mini')+button('sounds','录音带','mini')
+const preferences=()=>button('look','滤镜 · '+view.look(),'mini')+button('grade','导入画面','mini')+button('resetGrade','还原画面','mini')+button('sounds','录音带','mini')
 function room(p:Player){
   const owner=p.id===state.owner
   const select=state.phase==='select'
@@ -217,12 +235,14 @@ function update(id:string,html:string){
   $(id).innerHTML=html
   panelCache.set(id,html)
 }
+let aim:HTMLElement|undefined
 let shown:State|undefined
 function matchHUD(p:Player,s:State){
   if(dialog!=='match'){
     dialog='match';panelCache.clear();shown=undefined
-    screenRoot.innerHTML='<div id="match" class="hud"><div id="slats" hidden></div><div id="pulse"></div><div class="aim"></div>'+
+    screenRoot.innerHTML='<div id="match" class="hud"><div id="slats" hidden></div><div id="pulse"></div><div class="aim" id="aim"></div>'+
       panels.map(id=>'<div id="'+id+'" class="'+id+'"></div>').join('')+'</div>'
+    aim=$('aim')
   }
   const team=living(s),need=team.length,ghost=s.players.find(a=>a.ghost)
   const goal=access(s)?'登车 '+team.filter(a=>a.life==='aboard').length+' / '+need:
@@ -247,7 +267,7 @@ function matchHUD(p:Player,s:State){
           (s.installed&bit?'✓':owner?' · '+(owner===p?'我':esc(owner.name)):'')+'</span>'
       }).join('')+'</small>'))
     update('team',s.players.filter(a=>!a.ghost).map(a=>'<div class="'+(a.life==='dead'?'lost':a.hp<2?'scarlet':'')+'">'+
-      icons[15+a.hero]+'<div>'+esc(a.name)+'<small>'+status(a)+'</small></div></div>').join(''))
+      icons[15+a.hero]+'<div>'+(p.life==='dead'&&team.includes(a)?'<kbd>'+(team.indexOf(a)+1)+'</kbd> ':'')+esc(a.name)+'<small>'+status(a)+'</small></div></div>').join(''))
   }
   const supply=(i:number,n:number,k:string,title:string)=>n?'<span aria-label="'+title+' ×'+n+'">'+icons[i]+'<b>'+n+'</b><kbd>'+k+'</kbd></span>':''
   update('inventory',p.ghost||p.life==='dead'?'':supply(13,p.drinks,'1','饮料')+supply(2,p.med,'2','急救')+
@@ -278,17 +298,18 @@ function matchHUD(p:Player,s:State){
   const strength=(p.stuck||p.grace||p.active||incoming)?.68:danger(p,ghost)*.78
   $('pulse').style.boxShadow=strength?'inset 0 0 13vw rgba('+tint+','+strength.toFixed(2)+')':''
   $('match').classList.toggle('hurt',!!p.hurt)
-  const slats=$('slats'),hideSlats=p.locker<0||ghost?.search===p.locker&&ghost.searchTime<=2.19
+  const pov=p.life==='dead'?watch(s)??p:p
+  const slats=$('slats'),hideSlats=pov.locker<0||ghost?.search===pov.locker&&ghost.searchTime<=2.19
   if(slats.hidden!==hideSlats)slats.hidden=hideSlats
   const a=patient(s,p)
   const med=a&&!p.heal?'2 '+(p.life==='down'?'自救':a===p?'治疗自己':'治疗 '+esc(a.name)+(p.hp===1?' · Shift+2 自疗':'')):''
-  const line=p.life==='bag'?'麻袋中 · '+sec(p.ttl):p.life==='dead'?'已淘汰 · 观战中':p.life==='down'?'倒地':p.hint
+  const line=p.life==='bag'?'麻袋中 · '+sec(p.ttl):p.life==='dead'?'观战 · '+pov.name+'　← / → 切换　数字键直达':p.life==='down'?'倒地':p.hint
   const timed=p.action&&(!p.ghost||p.warpLeft)&&!p.ride
   const prompt=p.stall?'校准失败 · 回退 3 秒':p.recover?'':p.action||line
-  update('prompt',(incoming?'<b class="scarlet">礼盒正在打开！</b><br>':'')+esc(prompt)+(timed?bar(0):med?'<small>'+med+'</small>':''))
+  update('prompt',esc(prompt)+(timed?bar(0):med?'<small>'+med+'</small>':''))
   if(timed)$('prompt').querySelector('em')!.style.width=(100*p.progress).toFixed(2)+'%'
   update('latency',rtt?Math.round(rtt)+' ms':'…')
-  update('challenge',p.qte?'<div class="check">依次按两次空格 · 橙色额外 +3 秒<i><b></b><b></b><strong></strong><em></em></i></div>':'')
+  update('challenge',p.qte?'<div class="check"><i><b></b><b></b><strong></strong><em></em></i></div>':'')
   if(p.qte){
     const dial=$('challenge').querySelector('i')!
     dial.style.setProperty('--zone',100*p.zone+'%')
@@ -311,7 +332,7 @@ function play(p:Player){
   const s=state
   if(s.phase==='loading'||s.phase==='count'){
     return '<div class="veil"><div class="seal">厂区全开　 /　 '+(p.ghost?'追猎者':'幸存者')+'</div><h1>'+
-      (s.phase==='count'?Math.ceil(-s.time):'装载中')+'</h1><p>'+(p.ghost?'左键挥击　 ·　 E 装袋或处决':'Tab 找任务　 ·　 点 E 工作　 ·　 长按 E 救人　 ·　 2 急救')+'</p><small>WASD 移动　 ·　 '+(p.ghost?'':'Shift 跑　 ·　 ')+'C 蹲下　 ·　 点击画面锁定视角</small>'+
+      (s.phase==='count'?Math.ceil(-s.time):'装载中')+'</h1><p>'+(p.ghost?'左键挥击　 ·　 E 装袋或处决':'Tab 找任务　 ·　 点 E 工作　 ·　 空格或左键依次命中两段黄条　 ·　 长按 E 救人　 ·　 2 急救')+'</p><small>WASD 移动　 ·　 '+(p.ghost?'':'Shift 跑　 ·　 ')+'C 蹲下　 ·　 点击画面锁定视角</small>'+
       (s.phase==='loading'&&s.owner===p.id?button('reset','返回候场室','link'):'')+'</div>'
   }
   if(s.phase==='end')return '<div class="veil">'+header+'<h1>'+(s.win?'雪夜出逃':'全员失踪')+'</h1><p>'+esc(s.reason)+'</p><ol>'+
@@ -344,14 +365,15 @@ const foley=new Foley(),mix=mixer(foley,false,true)
 let beat=0,inChase=false,releaseAt=0
 const panFrom=(p:Player,a:{x:number,z:number})=>((a.x-p.x)*Math.cos(yaw)+(a.z-p.z)*Math.sin(yaw))/Math.max(1,gap(p,a))
 function endAudio(){
-  inChase=false;releaseAt=0;mix.chase(false);footsteps.clear();mix.silencePrayer()
+  inChase=false;releaseAt=0;mix.chase(false);mix.stopIdle();footsteps.clear();toolsAt.clear();mix.silencePrayer()
 }
 function unlock(){
   if(!foley.ctx){foley.start();mix.start()}
   else if(foley.ctx.state==='suspended')void foley.ctx.resume()
 }
 const footsteps=new Map<number,number>()
-function sound(old:Player,p:Player){
+const toolsAt=new Map<number,number>()
+function sound(old:Player,p:Player,prior:State){
   if(!foley.ctx||foley.ctx.state!=='running')return
   const g=state.players.find(a=>a.ghost),risk=danger(p,g),now=foley.ctx.currentTime
   if(!inChase&&risk>.55&&g&&p.locker<0&&inSight(g,p,state.launched))inChase=true
@@ -362,45 +384,47 @@ function sound(old:Player,p:Player){
     beat=now+1.04-risk*.69
     for(const t of [0,.137])foley.hit(110,.15,.04+.43*risk,t,false,39)
   }
+  const hidden=p.locker>=0&&!(g?.search===p.locker&&g.searchTime<=2.19)
+  mix.prayer(-1,hidden?.62:0,0)
   for(const a of state.players){
+    const before=prior.players.find(b=>b.id===a.id)
+    const gain=a===p?1:Math.max(0,1-gap(p,a)/15)
+    const voiceGain=a.ghost?voiceLevel(a,gap(p,a),a===p):gain
+    if(a.ghost)mix.trackIdle(a===p?0:panFrom(p,a),voiceGain)
+    if(before&&gain){
+      const side=a===p?0:panFrom(p,a)
+      if(a.ghost)combat(mix,before,a,side,gain,voiceGain,state.players.some(s=>danger(s,a)>0))
+      else if(a.life==='down'&&before.life!=='down')mix.voice(a.hero,'down',side,gain)
+      else if(a.hurt>before.hurt||a.hp<before.hp&&a.life==='free')mix.voice(a.hero,'pain',side,gain)
+      if(a.working&&!a.stall&&(!before.working||now>=(toolsAt.get(a.id)??0))){
+        const cut=a.action==='剪票根',press=a.action==='打印礼签'
+        mix.play(cut?'cut':press?'press':'repair',side,gain*.67,.94+.12*Math.random())
+        toolsAt.set(a.id,now+(press?1.38:cut?1.04:.78)/(a.hero===1?1.25:1))
+      }
+    }
     const praying=a.action==='祈祷'||a.action==='赎罪'
     mix.prayer(a.id,praying?Math.max(0,1-gap(p,a)/12):0,praying?panFrom(p,a):0)
-    if(!a.moving||a.locker>=0||a.life!=='free'||a.ride||a.crouch&&a!==p||now<(footsteps.get(a.id)??0))continue
+    if(!a.moving||a.locker>=0||a.life!=='free'||a.ride||a.crouch&&a!==p||now-(footsteps.get(a.id)??-Infinity)<stepInterval(a))continue
     const level=a===p?a.crouch?.24:.82:Math.max(0,1-gap(p,a)/12)
     if(!level)continue
     const pan=((a.x-p.x)*Math.cos(yaw)+(a.z-p.z)*Math.sin(yaw))/6
-    if(a.ghost)mix.play(a.hero===4?'heel':a.hero===5?'drag':'boot',pan,level,a.run?1.13:1)
+    if(a.ghost)mix.ghostStep(a.hero,pan,level,a.run&&!a.recover?1.13:1)
     else mix.footstep(a,level,a.run?1.14:1,pan)
-    footsteps.set(a.id,now+(a.crouch?.72:a.run?.31:a.ghost?.37:.5))
+    footsteps.set(a.id,now)
   }
   if(old.locker!==p.locker)mix.play(p.locker>=0?'hinge':'leave')
-  if(p.searchTime&&p.searchTime<=2.19&&old.searchTime>2.19)mix.play('hinge')
-  if(p.searchTime&&p.searchTime<=.68&&old.searchTime>.68)mix.play('leave')
-  if(p.found&&old.searchTime>1.21&&p.searchTime<=1.21)mix.play('slash')
-  if(p.found&&old.searchTime>.95&&p.searchTime<=.95)mix.play('impact')
-  if(p.hp<old.hp||p.grace>old.grace)mix.play('impact')
   if(p.stuck>old.stuck)mix.play('freeze')
-  if(p.stall>old.stall)mix.play('miss')
+  if(p.feedback!==old.feedback)mix.play(p.result<0?'miss':p.result===1?'calibrate':p.result===3?'perfectCheck':'checkDone')
   if(p.working&&old.untilCheck>.45&&p.untilCheck<=.45)mix.play('warning')
-  if(p.recover&&old.recover&&(old.hit?3:2)-old.recover<strikeStart&&(p.hit?3:2)-p.recover>=strikeStart){
-    mix.play('slash');mix.voice(p.hero,'attack')
-  }
-  if(p.hit&&!old.hit)mix.play('impact')
-  if(!old.searchTime&&p.searchTime)mix.voice(p.hero,'search')
-  if(p.hp<old.hp)mix.play('pain')
-  if(old.locker<0&&p.locker>=0)mix.play('breath')
   if(p.hero===7&&old.still<10&&p.still>=10)mix.play('hushWang')
-  if(p.channel==='破坏设备'&&p.channel!==old.channel)mix.play('smashXu')
   if(p.action!==old.action){
     if(p.action==='祈祷'||p.action==='赎罪')mix.play('pray')
-    if(p.working)mix.play(p.action==='剪票根'?'cut':p.action==='打印礼签'?'press':'repair')
     if(p.heal)mix.play('paper')
   }
   if(p.life==='aboard'&&old.life!=='aboard')mix.play('boat')
   const wrap=p.wrap|| (p.pack>=0?p.progress:0),before=old.wrap||(old.pack>=0?old.progress:0)
   if(wrap>=.38&&before<.38)mix.play('wrap')
   if(wrap>=.77&&before<.77)mix.play('tie')
-  if(p.channel==='破坏设备'||p.channel==='破坏房门')for(const at of [.243,.513,.9])if(p.progress>=at&&(old.channel!==p.channel||old.progress<at))mix.play('impact',-.3,at>.8?1.35:.7)
   if(p.alarm&~old.alarm||p.active>old.active||p.warpLeft>old.warpLeft)mix.play('lid')
   if(p.flourish>old.flourish)mix.play('tree')
   if(p.channel!==old.channel&&p.hero===5)mix.play('lid')
@@ -414,6 +438,21 @@ screenRoot.addEventListener('click',async e=>{
   if(!op)return
   unlock()
   if(op==='look'){view.toggle();render()}
+  else if(op==='grade'){
+    const file=document.createElement('input')
+    file.type='file';file.accept='.json'
+    file.onchange=async()=>{
+      const selected=file.files?.[0]
+      if(!selected)return
+      try{
+        const saved=view.importGrade(await selected.text())
+        render();note(saved?'画面已应用到本机':'画面已应用，本机无法保存设置')
+      }catch{note('无法读取画面配置，请选择画面调节器导出的 JSON')}
+    }
+    file.click()
+  }else if(op==='resetGrade'){
+    view.importGrade();render();note('已恢复本机默认画面')
+  }
   else if(op==='sounds')void mix.edit()
   else if(op==='copy'){
     const value=$<HTMLSelectElement>('invite').value
@@ -449,6 +488,13 @@ addEventListener('keydown',e=>{
   if(!active()||e.altKey||e.metaKey||e.ctrlKey)return
   if(e.code==='Tab')e.preventDefault()
   if(e.repeat)return
+  if(me?.life==='dead'&&e.code!=='Tab'){
+    const choices=living(state),index=choices.findIndex(a=>a.id===spectating)
+    const dir=['KeyA','ArrowLeft'].includes(e.code)?-1:['KeyD','ArrowRight'].includes(e.code)?1:0
+    const target=choices[dir?(index+dir+choices.length)%choices.length:Number(e.code.replace(/^Digit/,''))-1]
+    if(target){spectating=target.id;dirty=true;e.preventDefault()}
+    return
+  }
   keys.add(e.code)
   if(e.code==='KeyE')edges.tap=true
   if(e.code==='KeyQ')edges.skill=true
@@ -466,13 +512,14 @@ addEventListener('mousedown',e=>{
   unlock()
   drag=true
   if(document.pointerLockElement!==canvas)lock()
-  if(e.button===0&&me?.ghost){edges.swing=true;void transmit()}
+  if(e.button===0&&me?.qte){edges.check=true;void transmit()}
+  else if(e.button===0&&me?.ghost){edges.swing=true;void transmit()}
 })
 addEventListener('mouseup',()=>drag=false)
 addEventListener('contextmenu',e=>{if(active())e.preventDefault()})
 addEventListener('mousemove',e=>{
   if(!active()||me?.searchTime||me?.channel||me?.pack!==undefined&&me.pack>=0||me?.wrap||!drag&&document.pointerLockElement!==canvas)return
-  yaw+=e.movementX*.003
+  yaw+=e.movementX*.003;limitView()
   pitch=Math.max(-.44,Math.min(.82,pitch+e.movementY*.002))
 })
 let pending=false,lastReady=-1000,lastSent=0,previous=idle(NaN)
@@ -501,8 +548,9 @@ function frame(ms:number){
   const dt=Math.min((ms-last)*.001,.1)
   last=ms
   if(active()&&!me?.searchTime&&!me?.channel&&me?.pack===-1&&!me.wrap)yaw+=dt*2.7*axis('ArrowRight','ArrowLeft')
+  limitView()
   if(dirty){dirty=false;render()}
-  view.draw(state,me,choice,yaw,pitch,ms*.001,dt)
+  view.draw(state,me,choice,yaw,pitch,ms*.001,dt,spectating,dialog==='match'?aim:undefined)
   requestAnimationFrame(frame)
 }
 try{

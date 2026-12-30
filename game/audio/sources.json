@@ -1,0 +1,961 @@
+{
+  "adjust.wav": {
+    "filter": "",
+    "length": 0.4,
+    "sha256": "9e6138182aeb6815813d38b2aa4455ac62216c824f5b502624617bf9cac7c389",
+    "source": "拉动电闸拉杆.wav",
+    "start": 0.02
+  },
+  "attack3.mp3": {
+    "filter": "anull",
+    "length": 0.7699999999999999,
+    "sha256": "1300b8106361c870a071177a78a4514e0ee1228ca3355a898dfa8bd7f2178184",
+    "source": "语音包/Jane青蒸老周/多人模式/Jane挥刀1.m4a",
+    "start": 0.87
+  },
+  "attack4.mp3": {
+    "filter": "anull",
+    "length": 1.1400000000000001,
+    "sha256": "8c37e9daa7d3027cabe37ac85cf211fe7a5bf46ae99739d9c63dbaebb31b7ae9",
+    "source": "语音包/Jane青蒸老周/多人模式/青蒸挥刀1.m4a",
+    "start": 0.38
+  },
+  "attack5.mp3": {
+    "filter": "anull",
+    "length": 0.8099999999999999,
+    "sha256": "8633926d924466f06ae3a571d15fd4a3bec4bc6edac03d7d15db245631271929",
+    "source": "语音包/Jane青蒸老周/多人模式/老周挥刀1.m4a",
+    "start": 0.61
+  },
+  "attack6.mp3": {
+    "filter": "anull",
+    "length": 1.34,
+    "sha256": "528af28ff64c3a6df319f32128e3101256ff006703bdf503c0038f8eeb0cd6be",
+    "source": "语音包/老许/老许挥刀1.m4a",
+    "start": 0.75
+  },
+  "attack6b.mp3": {
+    "filter": "anull",
+    "length": 1.27,
+    "sha256": "d40c4666864ea1e6202731d1c738ae4246131003e97b06331e53cdad0d84653f",
+    "source": "语音包/老许/老许挥刀2.m4a",
+    "start": 0.67
+  },
+  "attack7.mp3": {
+    "filter": "anull",
+    "length": 1.81,
+    "sha256": "53222ebc03b619fe0e74173fe8757e72ed8f53f4debfb3bd1b31fb21dfcd71a9",
+    "source": "语音包/老王/老王挥刀1.m4a",
+    "start": 0.5
+  },
+  "attack7b.mp3": {
+    "filter": "anull",
+    "length": 1.7400000000000002,
+    "sha256": "0db0ca604e19970943da6c2f582ddc69f5a3cfafa0c101e9c90b1d54014a3abc",
+    "source": "语音包/老王/老王挥刀2.m4a",
+    "start": 0.44
+  },
+  "attack7c.mp3": {
+    "filter": "anull",
+    "length": 1.23,
+    "sha256": "64206945f5a99b982d482216c1a0ff775e671e56daae0d3a52d90494293d02fc",
+    "source": "语音包/老王/老王挥刀3.m4a",
+    "start": 0.55
+  },
+  "attack7d.mp3": {
+    "filter": "anull",
+    "length": 1.24,
+    "sha256": "d77fc1a592ea44fdae468f42f434e9714e981da3b86d85589041d880a0303333",
+    "source": "语音包/老王/老王挥刀4.m4a",
+    "start": 0.5
+  },
+  "attack7e.mp3": {
+    "filter": "anull",
+    "length": 1.77,
+    "sha256": "767d40bc5660d47303c144d39ddc219122ca6dbf0f6c5cdd6edadf71743244f9",
+    "source": "语音包/老王/老王挥刀5.m4a",
+    "start": 0.35
+  },
+  "attack7f.mp3": {
+    "filter": "anull",
+    "length": 0.9199999999999999,
+    "sha256": "5a28aebe429f21b505e1d3463c99e91aef9122174ca88bd4ace8520029583468",
+    "source": "语音包/老王/老王挥刀6.m4a",
+    "start": 0.34
+  },
+  "attack8.mp3": {
+    "filter": "anull",
+    "length": 0.82,
+    "sha256": "9dbb1b7f96c65f23927c003dbc87631b426426f938c6fe0e6b7a86b2bfe50faf",
+    "source": "语音包/老潘/老潘挥刀1.m4a",
+    "start": 0.88
+  },
+  "attack8b.mp3": {
+    "filter": "anull",
+    "length": 2.0,
+    "sha256": "25b3ed0047dc619fbb3f8a5c5daa1b19fbe5f213a4d452f5e73f1372c662f92c",
+    "source": "语音包/老潘/老潘挥刀2.m4a",
+    "start": 0.31
+  },
+  "attackShared.mp3": {
+    "filter": "anull",
+    "length": 0.95,
+    "sha256": "e41a6b4282fba5d84961a9bac01daf4e13b55843cf83fcbb5485989d9f008452",
+    "source": "语音包/Jane青蒸老周/多人模式/三人共用挥刀1.m4a",
+    "start": 0.51
+  },
+  "blunt.mp3": {
+    "filter": "anull",
+    "length": 1.45,
+    "sha256": "4861d6a789accb099f3d06aa8b619a1ec6bd183b4dc9d2248e5acc84e254e679",
+    "source": "战斗相关/挥舞钝器（短）.wav",
+    "start": 0
+  },
+  "boots1.mp3": {
+    "filter": "anull",
+    "length": 0.56,
+    "sha256": "baeff09393a2e6d9be6c33e3d23091a7d1f5055414d6894c258c506ee3c3b647",
+    "source": "鬼脚步声/老王老许老周青蒸脚步声/FEETMisc_STEP-Boots on Concrete Dungeon_HY_PC-001.wav",
+    "start": 0
+  },
+  "boots2.mp3": {
+    "filter": "anull",
+    "length": 0.56,
+    "sha256": "3c6267a34bde6f91f2c38f961f501f8f5d74e08e9211f03959b72e202d80426a",
+    "source": "鬼脚步声/老王老许老周青蒸脚步声/FEETMisc_STEP-Boots on Concrete Dungeon_HY_PC-002.wav",
+    "start": 0
+  },
+  "boots3.mp3": {
+    "filter": "anull",
+    "length": 0.56,
+    "sha256": "25bfff01c9220232e399b6dfc3485b8c87b78429d1959107f54632693e361787",
+    "source": "鬼脚步声/老王老许老周青蒸脚步声/FEETMisc_STEP-Boots on Concrete Dungeon_HY_PC-003.wav",
+    "start": 0
+  },
+  "breach7.mp3": {
+    "filter": "anull",
+    "length": 4.55,
+    "sha256": "25bc69d2b3117805d32be6cd7537e422bba66f392239ee9fc6cf5db7a0448297",
+    "source": "语音包/老王/老王砸门1.m4a",
+    "start": 0.38
+  },
+  "breach7b.mp3": {
+    "filter": "anull",
+    "length": 4.91,
+    "sha256": "80dc6ac333dc65a66abf739dba49d1f4a91b645d8aa24f490e4b67d021dc1cc5",
+    "source": "语音包/老王/老王砸门2.m4a",
+    "start": 0.77
+  },
+  "breach7c.mp3": {
+    "filter": "anull",
+    "length": 2.69,
+    "sha256": "3762d715787ad809bdecd6621f82db7aeafeb44c4be74a19df7308dd204a32ba",
+    "source": "语音包/老王/老王砸门3.m4a",
+    "start": 0.42
+  },
+  "breath.mp3": {
+    "filter": "anull",
+    "length": 14,
+    "sha256": "5879820aaa10b89819b539fd4950976efbd576a76cd122325d2ecdbfad89977c",
+    "source": "语音包/躲柜里呼吸声_LOOP.wav",
+    "start": 0
+  },
+  "calibrate.wav": {
+    "filter": "",
+    "length": 0.38,
+    "sha256": "a3d9500882ecf40ee7cf53af6caf49d54c5783f0dbb2507ab1cf6e966cb7aec2",
+    "source": "剪票根.wav",
+    "start": 1.74
+  },
+  "caughtJane.mp3": {
+    "filter": "anull",
+    "length": 1.5699999999999998,
+    "sha256": "a520f58ee2581517a1de7ea3510469b07fb5696cdb04a53123a3868ec9a98ce6",
+    "source": "语音包/Jane青蒸老周/单人模式/Jane抓人1.m4a",
+    "start": 0.91
+  },
+  "caughtJaneb.mp3": {
+    "filter": "anull",
+    "length": 1.71,
+    "sha256": "f3f0f599acd437993ac4aa26dcfdef5e63e1402bbb74d1311ae68e1fa60f9fd1",
+    "source": "语音包/Jane青蒸老周/单人模式/Jane抓人2.m4a",
+    "start": 0.64
+  },
+  "caughtJanec.mp3": {
+    "filter": "anull",
+    "length": 1.51,
+    "sha256": "86565456b1d8e74e454977a83d4312ae1eb1443e3e6ced30aceb3bfbafcc8c1a",
+    "source": "语音包/Jane青蒸老周/单人模式/Jane抓人3.m4a",
+    "start": 0.43
+  },
+  "caughtQing.mp3": {
+    "filter": "anull",
+    "length": 2.06,
+    "sha256": "1b2eee0c7e621d4ea82c5e5854bda128a31db77602443c703cf9d706653900ec",
+    "source": "语音包/Jane青蒸老周/单人模式/青蒸抓人1.m4a",
+    "start": 0.59
+  },
+  "caughtQingb.mp3": {
+    "filter": "anull",
+    "length": 1.83,
+    "sha256": "fd3d5901bcb0f0d357b9c19e46de720a55a2268defe01aa60a61135010a1ec26",
+    "source": "语音包/Jane青蒸老周/单人模式/青蒸抓人2.m4a",
+    "start": 0.46
+  },
+  "caughtZhou.mp3": {
+    "filter": "anull",
+    "length": 2.75,
+    "sha256": "43e7f65b56775fda8de2bc548d3a80315d16663720a9f2aa792de0bd44f96256",
+    "source": "语音包/Jane青蒸老周/单人模式/老周抓人.m4a",
+    "start": 0.72
+  },
+  "chant.mp3": {
+    "filter": "highpass=f=160,afftdn=nr=14:nf=-39,lowpass=f=6400,aecho=0.8:0.75:48|114|187:0.28|0.16|0.08",
+    "length": 105,
+    "sha256": "2af838e65d407c1b37c5f7028b7181ec04bb603690877cf6657a39b4ca74a99b",
+    "source": "语音包/奶龙经_待处理_混响_窃窃私语_去噪.m4a",
+    "start": 0.2
+  },
+  "close6.mp3": {
+    "filter": "anull",
+    "length": 0.4400000000000004,
+    "sha256": "3966bac605cac291fdbb39061e92ee577999c57704d934f478a1b692db619c6e",
+    "source": "语音包/老许/老许开柜.m4a",
+    "start": 4.54
+  },
+  "crack.mp3": {
+    "filter": "anull",
+    "length": 1.45,
+    "sha256": "440d18c01a347f45c5a115bc0da181d4f727eafdca504341f39fc2b4b686a1e9",
+    "source": "战斗相关/鞭子击中.wav",
+    "start": 0
+  },
+  "dodge1.mp3": {
+    "filter": "anull",
+    "length": 0.325,
+    "sha256": "a5c147611caa5fb2ffd41ebe199cacce7817b00f59d4e1f1107447112b258e9a",
+    "source": "战斗相关/闪避1.wav",
+    "start": 0
+  },
+  "dodge2.mp3": {
+    "filter": "anull",
+    "length": 0.36,
+    "sha256": "d1c4b6c37c5000743d3efa99d8d607728ee7a1d6e8a88e0a5aede5ae4ac01aa7",
+    "source": "战斗相关/闪避2.wav",
+    "start": 0
+  },
+  "down0.mp3": {
+    "filter": "anull",
+    "length": 0.8,
+    "sha256": "5fd54687b4397cfc8ea09688147250e367b1f6eb570a74f8474a0756107c6cde",
+    "source": "语音包/奶格玛倒地.wav",
+    "start": 0.06
+  },
+  "down1.mp3": {
+    "filter": "anull",
+    "length": 4.11,
+    "sha256": "648a670f8abb7d88ecaf1eb25fd31c5f5c5d968cb902fc3b44ea8ad7ef3fff4f",
+    "source": "语音包/牛来倒地（妈妈）.wav",
+    "start": 0.19
+  },
+  "down2.mp3": {
+    "filter": "anull",
+    "length": 1.91,
+    "sha256": "e5fd4967cd91ac2cfde128c626e493c89611a8f3b980cff3a7e67574e08040bb",
+    "source": "语音包/奶蛙倒地(你是奶龙).mp3",
+    "start": 2.6
+  },
+  "egg.mp3": {
+    "filter": "anull",
+    "length": 0.465,
+    "sha256": "9dbb1b7f96c65f23927c003dbc87631b426426f938c6fe0e6b7a86b2bfe50faf",
+    "source": "战斗相关/发射奶弹.m4a",
+    "start": 0.989
+  },
+  "eggHit1.mp3": {
+    "filter": "afade=t=out:st=0.74:d=0.8",
+    "length": 1.55,
+    "sha256": "530c2468f9d0fd2081b62cffd2bcc2d4c69438a318560d72e93e33ab4c274904",
+    "source": "战斗相关/奶弹命中1.wav",
+    "start": 0
+  },
+  "eggHit2.mp3": {
+    "filter": "afade=t=out:st=0.82:d=0.77",
+    "length": 1.6,
+    "sha256": "3004f5cab88d6c5b173edec2245313bb5e1753766138e1cb37e7d95a0b34f204",
+    "source": "战斗相关/奶弹命中2.wav",
+    "start": 0
+  },
+  "errorClick.wav": {
+    "filter": "",
+    "length": 0.38,
+    "sha256": "90d5a4051534f4162d538f07a5fea92e2c1ca2424441a59ab8abc8a2a99a0c74",
+    "source": "开关非滑动门的声音.wav",
+    "start": 0
+  },
+  "freeze0.mp3": {
+    "filter": "anull",
+    "length": 0.8300000000000001,
+    "sha256": "42485a9af4b0fbbb414705effd9b0ba2f1883d6831881c912780e5f6c6b75f7d",
+    "source": "语音包/Jane青蒸老周/单人模式/木头人倒数（慢速）.m4a",
+    "start": 6.66
+  },
+  "freeze1.mp3": {
+    "filter": "anull",
+    "length": 0.8499999999999996,
+    "sha256": "b80ce1eb7e038ff56314bfb62ba97d682946db205161ecf95c807ac27a72b3c1",
+    "source": "语音包/Jane青蒸老周/单人模式/木头人倒数（中速）.m4a",
+    "start": 3.17
+  },
+  "freeze2.mp3": {
+    "filter": "anull",
+    "length": 0.77,
+    "sha256": "38c71f89190412430aaa7e1f05402c84c749a55629307e2b13f8c15a2985a775",
+    "source": "语音包/Jane青蒸老周/单人模式/木头人倒数（快速）.m4a",
+    "start": 2.06
+  },
+  "frogCry.mp3": {
+    "filter": "afade=t=out:st=2.65:d=1.33",
+    "length": 3.98,
+    "sha256": "eb72c01610e48f9a8e785213480f7bc2ff94bc58246160f0b5513f9d1318935b",
+    "source": "语音包/蛙啸.mp3",
+    "start": 0
+  },
+  "hard1.wav": {
+    "filter": "",
+    "length": 0.34,
+    "sha256": "ebd42d37e1f002f04016387ca03abed949c186d2180d8567226a3cbfa68fb500",
+    "source": "坚硬脚步.wav",
+    "start": 2.485
+  },
+  "hard2.wav": {
+    "filter": "",
+    "length": 0.34,
+    "sha256": "ebd42d37e1f002f04016387ca03abed949c186d2180d8567226a3cbfa68fb500",
+    "source": "坚硬脚步.wav",
+    "start": 3.625
+  },
+  "hard3.wav": {
+    "filter": "",
+    "length": 0.34,
+    "sha256": "ebd42d37e1f002f04016387ca03abed949c186d2180d8567226a3cbfa68fb500",
+    "source": "坚硬脚步.wav",
+    "start": 5.555
+  },
+  "heels1.mp3": {
+    "filter": "anull",
+    "length": 0.45,
+    "sha256": "d2ef6616a69b8f46fbd6a9a7e771c249e74e3a5549d3a9bc2f64568b364b6471",
+    "source": "鬼脚步声/Jane老潘脚步声/高跟鞋.wav",
+    "start": 0.625
+  },
+  "heels2.mp3": {
+    "filter": "anull",
+    "length": 0.45,
+    "sha256": "d2ef6616a69b8f46fbd6a9a7e771c249e74e3a5549d3a9bc2f64568b364b6471",
+    "source": "鬼脚步声/Jane老潘脚步声/高跟鞋.wav",
+    "start": 1.3050000000000002
+  },
+  "heels3.mp3": {
+    "filter": "anull",
+    "length": 0.45,
+    "sha256": "d2ef6616a69b8f46fbd6a9a7e771c249e74e3a5549d3a9bc2f64568b364b6471",
+    "source": "鬼脚步声/Jane老潘脚步声/高跟鞋.wav",
+    "start": 1.925
+  },
+  "hit5.mp3": {
+    "filter": "anull",
+    "length": 1.06,
+    "sha256": "372ef852764343544d4822d980999768c688b3e1a261db72362566d9eb0c0642",
+    "source": "语音包/Jane青蒸老周/多人模式/老周命中.m4a",
+    "start": 0.49
+  },
+  "hit7.mp3": {
+    "filter": "anull",
+    "length": 2.19,
+    "sha256": "8f6b164e3b526f1452f9f4c58aa186abdacb3080fe5547d70c004be446cd60c3",
+    "source": "语音包/老王/老王命中1.m4a",
+    "start": 0
+  },
+  "hit7b.mp3": {
+    "filter": "anull",
+    "length": 3.6399999999999997,
+    "sha256": "a7ecccea59218ea59946d91a62e79cbad559319d32e48d9ca9c40fa7e0d1c685",
+    "source": "语音包/老王/老王命中2.m4a",
+    "start": 0.7
+  },
+  "hit8.mp3": {
+    "filter": "anull",
+    "length": 3.7299999999999995,
+    "sha256": "fdf07f518636e81fd919576a42b54ce21202afa17291dc7b663fd22cac9b06f0",
+    "source": "语音包/老潘/老潘命中.m4a",
+    "start": 0.58
+  },
+  "hit8b.mp3": {
+    "filter": "anull",
+    "length": 1.27,
+    "sha256": "5cd8811810af9be524e9e4caf6b55c8351b1aa71850cc17e62b55cc0f3cb1b9a",
+    "source": "语音包/老潘/老潘命中2.m4a",
+    "start": 0.08
+  },
+  "hitShared.mp3": {
+    "filter": "anull",
+    "length": 0.9600000000000001,
+    "sha256": "5649dad978316d728f04f3722c47e5f0ffb4a5748bd73df18bff82c2fa3460b4",
+    "source": "语音包/Jane青蒸老周/多人模式/三人共用命中.m4a",
+    "start": 0.63
+  },
+  "idle3a.mp3": {
+    "filter": "anull",
+    "length": 3.8600000000000003,
+    "sha256": "fea3f69c5ef5b9d8bc2073fa08d92e11ac69991ff0145fdcf7cc53b5bb1fe59e",
+    "source": "语音包/Jane青蒸老周/多人模式/Jane默认语音.m4a",
+    "start": 1.09
+  },
+  "idle3b.mp3": {
+    "filter": "anull",
+    "length": 10.25,
+    "sha256": "9f2123d11341f6226647580de9fd9ec2ee2785d2e0853ec14cb5b0a685aef34f",
+    "source": "语音包/Jane青蒸老周/多人模式/Jane老周共用默认语音1.m4a",
+    "start": 1.11
+  },
+  "idle4a.mp3": {
+    "filter": "anull",
+    "length": 10.57,
+    "sha256": "e8d7e2cee3baf160ca82569ef693b41c7d7cbeee2ea46785282d8415c0ee4749",
+    "source": "语音包/Jane青蒸老周/多人模式/青蒸默认语音1.m4a",
+    "start": 1.73
+  },
+  "idle5a.mp3": {
+    "filter": "anull",
+    "length": 10.25,
+    "sha256": "530fa406614dcb3059c9204f1624518604624b21ac97cd9f637f0781f01f18a1",
+    "source": "语音包/Jane青蒸老周/多人模式/老周默认语音.m4a",
+    "start": 1.11
+  },
+  "idle6a.mp3": {
+    "filter": "anull",
+    "length": 7.45,
+    "sha256": "4858ce9d0281b31a24f4a8b384ea5cc476a3dc89f5a40854c433fe1eb2b349ee",
+    "source": "语音包/老许/老许默认语音1.m4a",
+    "start": 0.65
+  },
+  "idle6b.mp3": {
+    "filter": "anull",
+    "length": 9,
+    "sha256": "5777b80c40b5d9a4cc12f5d0e72afab105abdaa0a556eaf7d4e3fee31a17edb5",
+    "source": "语音包/老许/老许默认语音2.m4a",
+    "start": 0.67
+  },
+  "idle6c.mp3": {
+    "filter": "anull",
+    "length": 2.45,
+    "sha256": "a30e39669b254e231478c0c35e1586e29964344fc31d0c73e7393494630ce410",
+    "source": "语音包/老许/老许默认语音3.m4a",
+    "start": 0.66
+  },
+  "idle7a.mp3": {
+    "filter": "anull",
+    "length": 4.87,
+    "sha256": "3a9ae24d1cba8c8be0c675b6ec7d2002c8d2356986379d4e4d3b8a92d494d2ed",
+    "source": "语音包/老王/老王默认语音1.m4a",
+    "start": 0.41
+  },
+  "idle7b.mp3": {
+    "filter": "anull",
+    "length": 27.450000000000003,
+    "sha256": "9b222bbb24ef478e1eb6ca3fcb889d89d5959828957216e6f7aa65788dd59fb8",
+    "source": "语音包/老王/老王默认语音2.m4a",
+    "start": 0.4
+  },
+  "idle7c.mp3": {
+    "filter": "anull",
+    "length": 2.46,
+    "sha256": "f861d26b17c9fe169673388393a7e784ee2e6ec37a9f7975c57caf268e13f2e8",
+    "source": "语音包/老王/老王默认语音3.m4a",
+    "start": 0.42
+  },
+  "idle8a.mp3": {
+    "filter": "anull",
+    "length": 4.74,
+    "sha256": "9900d3865965cac878c167c16d352c80470f8fc233ef005399d7670463d0cadf",
+    "source": "语音包/老潘/老潘默认语音1.m4a",
+    "start": 0.2
+  },
+  "idle8b.mp3": {
+    "filter": "anull",
+    "length": 8.33,
+    "sha256": "1d576c042093b43cd26697b90609bb0da3ef662401262b044a9a46cb4489ef87",
+    "source": "语音包/老潘/老潘默认语音2.m4a",
+    "start": 0.69
+  },
+  "idle8c.mp3": {
+    "filter": "anull",
+    "length": 6.99,
+    "sha256": "2182f4f2b621078bf802a481c2c7ca4b3df1e002b2844bbf27b6998f2937549a",
+    "source": "语音包/老潘/老潘默认语音3.m4a",
+    "start": 0.6
+  },
+  "impact.mp3": {
+    "filter": "anull",
+    "length": 1.45,
+    "sha256": "5e92a8629bdb4a7b3d20fdfaecea0abca4ba9538ffd400d66aea6b7612e05f83",
+    "source": "战斗相关/锐器击中.wav",
+    "start": 0
+  },
+  "lament.mp3": {
+    "filter": "anull",
+    "length": 6.069999999999999,
+    "sha256": "2e4160b3cbe0a5cd8d041a028474e51465ef7036a47ab785d0a82b5b26bd4bac",
+    "source": "语音包/Jane青蒸老周/剧情台词/天要亡我大宋.m4a",
+    "start": 1.36
+  },
+  "lastStand.mp3": {
+    "filter": "anull",
+    "length": 7.08,
+    "sha256": "b3ad6bd2c5b70566665e2c7b93e26f159f3c2a7bcccdd045f736a1113be3e00d",
+    "source": "语音包/Jane青蒸老周/剧情台词/战至最后一刻.m4a",
+    "start": 1.6
+  },
+  "latchDoor.wav": {
+    "filter": "",
+    "length": 0.94,
+    "sha256": "90d5a4051534f4162d538f07a5fea92e2c1ca2424441a59ab8abc8a2a99a0c74",
+    "source": "开关非滑动门的声音.wav",
+    "start": 1.82
+  },
+  "liftGate.wav": {
+    "filter": "",
+    "length": 7.5,
+    "sha256": "f250e00d744a0e83f0054ff3d5a64167aa65916d56cb38a6dfc810d9e9013075",
+    "source": "地图大闸开.wav",
+    "start": 0.04
+  },
+  "lightOff.wav": {
+    "filter": "",
+    "length": 0.35,
+    "sha256": "ed07054ccdc3c4670c85fe91a6213bd7026cee933723594fc0ea7fdd19f21f90",
+    "source": "关手电.wav",
+    "start": 0
+  },
+  "lightOn.wav": {
+    "filter": "",
+    "length": 0.3,
+    "sha256": "1a0e01b861b39196d75994efbaeda4be2f954014a3287578a9c1d98e47b3c43d",
+    "source": "开手电.wav",
+    "start": 0
+  },
+  "listOpen.wav": {
+    "filter": "",
+    "length": 30,
+    "sha256": "6f49ad3dbc577e1164ce0a4ce490a430511bbad46c7aa2da7ee4860c36e4600c",
+    "source": "查看和收起清单.wav",
+    "start": 0
+  },
+  "longBlunt.mp3": {
+    "filter": "anull",
+    "length": 1.45,
+    "sha256": "6b4aa05ccb1c88553a7bdda7f59b966745a3f12093e1614af1a3725bf061665a",
+    "source": "战斗相关/挥舞钝器（长）.wav",
+    "start": 0.18
+  },
+  "longSword.mp3": {
+    "filter": "anull",
+    "length": 1.45,
+    "sha256": "6f97557fc7e2fcf9f682a6bbedd9560fedea41f92d2cc36548a8fe8f20b7c2bf",
+    "source": "战斗相关/挥舞剑（长）.wav",
+    "start": 0
+  },
+  "mergeOther.mp3": {
+    "filter": "anull",
+    "length": 2.9000000000000004,
+    "sha256": "4a85f199e22cbec780b50cb5546a554b0c07f2eaf10089286252bfccb5f48b19",
+    "source": "语音包/Jane青蒸老周/剧情台词/合成周静怡2.m4a",
+    "start": 1.18
+  },
+  "mergeVoice.mp3": {
+    "filter": "anull",
+    "length": 2.3000000000000003,
+    "sha256": "f2ca56de49b4119342ece224cd755f5102019174649e37c812268cd10f2c5f0c",
+    "source": "语音包/Jane青蒸老周/剧情台词/合成周静怡1.m4a",
+    "start": 0.92
+  },
+  "myTurn.mp3": {
+    "filter": "anull",
+    "length": 2.95,
+    "sha256": "f44f885d804652871c887a9f1a8322a96e05c262350b2bb4c500ddd37121a8dc",
+    "source": "语音包/Jane青蒸老周/单人模式/青蒸“轮到我了”1.m4a",
+    "start": 0.75
+  },
+  "myTurnb.mp3": {
+    "filter": "anull",
+    "length": 1.51,
+    "sha256": "8d1d33b034b4a2a176bb22795320144cd4f331ab43d23b3bb2aa0117364ebafb",
+    "source": "语音包/Jane青蒸老周/单人模式/青蒸“轮到我了”2.m4a",
+    "start": 0.74
+  },
+  "noticeJane.mp3": {
+    "filter": "anull",
+    "length": 2.65,
+    "sha256": "f2e6548acb7c68a65841c70f7de022a3e58684cec4d86f6b0b5a229a476f8613",
+    "source": "语音包/Jane青蒸老周/单人模式/Jane发现玩家.m4a",
+    "start": 1.48
+  },
+  "one0.mp3": {
+    "filter": "anull",
+    "length": 1.29,
+    "sha256": "42485a9af4b0fbbb414705effd9b0ba2f1883d6831881c912780e5f6c6b75f7d",
+    "source": "语音包/Jane青蒸老周/单人模式/木头人倒数（慢速）.m4a",
+    "start": 4.11
+  },
+  "one1.mp3": {
+    "filter": "anull",
+    "length": 0.5099999999999998,
+    "sha256": "b80ce1eb7e038ff56314bfb62ba97d682946db205161ecf95c807ac27a72b3c1",
+    "source": "语音包/Jane青蒸老周/单人模式/木头人倒数（中速）.m4a",
+    "start": 2.43
+  },
+  "one2.mp3": {
+    "filter": "anull",
+    "length": 0.30999999999999983,
+    "sha256": "38c71f89190412430aaa7e1f05402c84c749a55629307e2b13f8c15a2985a775",
+    "source": "语音包/Jane青蒸老周/单人模式/木头人倒数（快速）.m4a",
+    "start": 1.7
+  },
+  "one3.mp3": {
+    "filter": "anull",
+    "length": 0.7920000000000003,
+    "sha256": "4f6032b0709e745757107aaca155e73a7dae655dd9608887ac9311597b560cf0",
+    "source": "语音包/Jane青蒸老周/单人模式/木头人倒数（极快速）.m4a",
+    "start": 1.948
+  },
+  "packed8.mp3": {
+    "filter": "anull",
+    "length": 5.869999999999999,
+    "sha256": "2b0b0b8f0a687bb271335663b32692f551729ce7db1753f5e2303e23511f319f",
+    "source": "语音包/老潘/老潘扎袋子.m4a",
+    "start": 0.94
+  },
+  "pain0.mp3": {
+    "filter": "anull",
+    "length": 1.13,
+    "sha256": "1401a2d1578ba3bb3313249cfe957bf908aa6bb45526839a3d295d9655325660",
+    "source": "语音包/奶格玛受击.wav",
+    "start": 0
+  },
+  "pain1.mp3": {
+    "filter": "anull",
+    "length": 1.73,
+    "sha256": "648a670f8abb7d88ecaf1eb25fd31c5f5c5d968cb902fc3b44ea8ad7ef3fff4f",
+    "source": "语音包/牛来受击（哞叫）.wav",
+    "start": 4.16
+  },
+  "pain2.mp3": {
+    "filter": "anull",
+    "length": 1.15,
+    "sha256": "e2eaf570c5df9dffa87d62fd6af0862961a5647684a26eeda47d05cbb83a4636",
+    "source": "语音包/奶蛙受击.mp3",
+    "start": 0.04
+  },
+  "pickupA.wav": {
+    "filter": "",
+    "length": 30,
+    "sha256": "8af9e551285b36d1f30f69c029b950c76ce9fc4c8b37f7e71ab9c0e9defd2dcb",
+    "source": "捡东西1.wav",
+    "start": 0
+  },
+  "pickupB.wav": {
+    "filter": "",
+    "length": 30,
+    "sha256": "d4f4bfb008ca6a60bdb0e07713feaea11ad6177db955abe14045b6d64d44e267",
+    "source": "捡东西2.wav",
+    "start": 0
+  },
+  "punch.wav": {
+    "filter": "",
+    "length": 0.95,
+    "sha256": "a3d9500882ecf40ee7cf53af6caf49d54c5783f0dbb2507ab1cf6e966cb7aec2",
+    "source": "剪票根.wav",
+    "start": 1.49
+  },
+  "pursuit.wav": {
+    "filter": "",
+    "length": 10.9,
+    "sha256": "65c4353f7ce7467ae0c04705cb24e9eaae21222f5856eb0a8d1837707e8bebe6",
+    "source": "巡逻铃声.wav",
+    "start": 0.34
+  },
+  "push.wav": {
+    "filter": "",
+    "length": 0.88,
+    "sha256": "01fbd21f9713ec241c48d58185dc84982685befb9ea2d2c5f51a445657b20133",
+    "source": "开门.wav",
+    "start": 0.12
+  },
+  "relatch.wav": {
+    "filter": "",
+    "length": 1.77,
+    "sha256": "462808e1fd80c981b0f5226176ec9e544357d1d539795fb2970f93f8bd545f39",
+    "source": "关柜子.wav",
+    "start": 0.58
+  },
+  "reveal7.mp3": {
+    "filter": "anull",
+    "length": 1.14,
+    "sha256": "a2bd7ec9a39c1e3e5d23be1e5008d69f9ca039e1d02724f3fd3ab5f1c4c5a823",
+    "source": "语音包/老王/老王解除隐身.m4a",
+    "start": 0.53
+  },
+  "reveal7b.mp3": {
+    "filter": "anull",
+    "length": 2.46,
+    "sha256": "c8c236ed40420e6bf86878cf83bfaa75abeb67771656af5ed39cc4710492927a",
+    "source": "语音包/老王/老王解除隐身2.m4a",
+    "start": 0.38
+  },
+  "search4.mp3": {
+    "filter": "anull",
+    "length": 2.3100000000000005,
+    "sha256": "a8547e3d978db05d624f01bf72eac31ca32726eddbdd6fd0614290d94ae2f0b1",
+    "source": "语音包/Jane青蒸老周/多人模式/青蒸开柜.m4a",
+    "start": 1.84
+  },
+  "search6.mp3": {
+    "filter": "anull",
+    "length": 2.75,
+    "sha256": "3966bac605cac291fdbb39061e92ee577999c57704d934f478a1b692db619c6e",
+    "source": "语音包/老许/老许开柜.m4a",
+    "start": 1.43
+  },
+  "search7.mp3": {
+    "filter": "anull",
+    "length": 1.79,
+    "sha256": "2c471255028b0f82f68406fcb67697fadb3eddacafe7e9f63f671481beaefae9",
+    "source": "语音包/老王/老王开柜.m4a",
+    "start": 0.4
+  },
+  "search8.mp3": {
+    "filter": "anull",
+    "length": 3.36,
+    "sha256": "3741b9a8ecf269d49d4fedd43b9354309930c2dbe62efd51c280d8f7edcbda71",
+    "source": "语音包/老潘/老潘开柜.m4a",
+    "start": 0.04
+  },
+  "shut.wav": {
+    "filter": "",
+    "length": 1.28,
+    "sha256": "971c600d6c84ad78396a40a252af166d09189e5c9d09cda7944e85021f0fdf83",
+    "source": "关门.wav",
+    "start": 0.12
+  },
+  "slash.mp3": {
+    "filter": "anull",
+    "length": 1.45,
+    "sha256": "332e400c3e53b9d986ba677630ea26fe81fe2098fd093fad31b7a4f3f7ba04ce",
+    "source": "战斗相关/挥舞剑（短）.wav",
+    "start": 0
+  },
+  "smashXu.mp3": {
+    "filter": "anull",
+    "length": 0.8299999999999998,
+    "sha256": "721846d40a4e5e41435bcc6082ecbc37fde358b222e44b8c8c29ac92ed0e691b",
+    "source": "语音包/老许/老许砸板.m4a",
+    "start": 1.08
+  },
+  "smashXub.mp3": {
+    "filter": "anull",
+    "length": 0.7499999999999999,
+    "sha256": "b8ac5827d8cce79eec554c5a97a537164637277709cd4b1abccb5de2a4919be4",
+    "source": "语音包/老许/老许砸板2.m4a",
+    "start": 0.88
+  },
+  "snicker.mp3": {
+    "filter": "anull",
+    "length": 0.76,
+    "sha256": "4707565ecd84ab70ee8d365a6ed8249bb753e0787b862af1c316ef7dbbf5ccda",
+    "source": "语音包/Jane青蒸老周/单人模式/青蒸偷笑.m4a",
+    "start": 0.46
+  },
+  "soft1.wav": {
+    "filter": "",
+    "length": 0.46,
+    "sha256": "3a5ded519870fa734a71816786c6a54eef9224066855923d410d45734943a5f6",
+    "source": "没那么坚硬脚步.wav",
+    "start": 0.095
+  },
+  "soft2.wav": {
+    "filter": "",
+    "length": 0.46,
+    "sha256": "3a5ded519870fa734a71816786c6a54eef9224066855923d410d45734943a5f6",
+    "source": "没那么坚硬脚步.wav",
+    "start": 0.605
+  },
+  "soft3.wav": {
+    "filter": "",
+    "length": 0.46,
+    "sha256": "3a5ded519870fa734a71816786c6a54eef9224066855923d410d45734943a5f6",
+    "source": "没那么坚硬脚步.wav",
+    "start": 1.625
+  },
+  "stamp.wav": {
+    "filter": "",
+    "length": 1.4,
+    "sha256": "e0f25c83bfaf43f18d2c5ff580aa15f94b8dae6e825987396754b62fa537f3f3",
+    "source": "压印机.wav",
+    "start": 0.035
+  },
+  "success.wav": {
+    "filter": "",
+    "length": 30,
+    "sha256": "73ae1f6f85bd82729132429799df781d738a95d69165ab89d567cd70569d418d",
+    "source": "完成了什么.wav",
+    "start": 0
+  },
+  "surprise.mp3": {
+    "filter": "anull",
+    "length": 1.23,
+    "sha256": "73dd86e87ebb1eae7f1fe613032396222c336ff5bfb6b131531802d2c67eb122",
+    "source": "语音包/Jane青蒸老周/单人模式/老周跳盒.m4a",
+    "start": 1.92
+  },
+  "swingDoor.wav": {
+    "filter": "",
+    "length": 1.23,
+    "sha256": "90d5a4051534f4162d538f07a5fea92e2c1ca2424441a59ab8abc8a2a99a0c74",
+    "source": "开关非滑动门的声音.wav",
+    "start": 0
+  },
+  "switch.wav": {
+    "filter": "",
+    "length": 30,
+    "sha256": "9e6138182aeb6815813d38b2aa4455ac62216c824f5b502624617bf9cac7c389",
+    "source": "拉动电闸拉杆.wav",
+    "start": 0
+  },
+  "three0.mp3": {
+    "filter": "anull",
+    "length": 1.26,
+    "sha256": "42485a9af4b0fbbb414705effd9b0ba2f1883d6831881c912780e5f6c6b75f7d",
+    "source": "语音包/Jane青蒸老周/单人模式/木头人倒数（慢速）.m4a",
+    "start": 1.16
+  },
+  "three1.mp3": {
+    "filter": "anull",
+    "length": 0.68,
+    "sha256": "b80ce1eb7e038ff56314bfb62ba97d682946db205161ecf95c807ac27a72b3c1",
+    "source": "语音包/Jane青蒸老周/单人模式/木头人倒数（中速）.m4a",
+    "start": 0.84
+  },
+  "three2.mp3": {
+    "filter": "anull",
+    "length": 0.37,
+    "sha256": "38c71f89190412430aaa7e1f05402c84c749a55629307e2b13f8c15a2985a775",
+    "source": "语音包/Jane青蒸老周/单人模式/木头人倒数（快速）.m4a",
+    "start": 0.9
+  },
+  "three3.mp3": {
+    "filter": "anull",
+    "length": 0.43999999999999995,
+    "sha256": "4f6032b0709e745757107aaca155e73a7dae655dd9608887ac9311597b560cf0",
+    "source": "语音包/Jane青蒸老周/单人模式/木头人倒数（极快速）.m4a",
+    "start": 1.21
+  },
+  "thud.mp3": {
+    "filter": "anull",
+    "length": 1.45,
+    "sha256": "685e647afbacf35c61fda100465c4b58f40d64e4bb3bd2c6464ef7ffa797c15c",
+    "source": "战斗相关/钝器击中.wav",
+    "start": 0
+  },
+  "two0.mp3": {
+    "filter": "anull",
+    "length": 1.4000000000000004,
+    "sha256": "42485a9af4b0fbbb414705effd9b0ba2f1883d6831881c912780e5f6c6b75f7d",
+    "source": "语音包/Jane青蒸老周/单人模式/木头人倒数（慢速）.m4a",
+    "start": 2.55
+  },
+  "two1.mp3": {
+    "filter": "anull",
+    "length": 0.6599999999999999,
+    "sha256": "b80ce1eb7e038ff56314bfb62ba97d682946db205161ecf95c807ac27a72b3c1",
+    "source": "语音包/Jane青蒸老周/单人模式/木头人倒数（中速）.m4a",
+    "start": 1.66
+  },
+  "two2.mp3": {
+    "filter": "anull",
+    "length": 0.3599999999999999,
+    "sha256": "38c71f89190412430aaa7e1f05402c84c749a55629307e2b13f8c15a2985a775",
+    "source": "语音包/Jane青蒸老周/单人模式/木头人倒数（快速）.m4a",
+    "start": 1.32
+  },
+  "two3.mp3": {
+    "filter": "anull",
+    "length": 0.278,
+    "sha256": "4f6032b0709e745757107aaca155e73a7dae655dd9608887ac9311597b560cf0",
+    "source": "语音包/Jane青蒸老周/单人模式/木头人倒数（极快速）.m4a",
+    "start": 1.67
+  },
+  "unlatch.wav": {
+    "filter": "",
+    "length": 0.85,
+    "sha256": "dc761b442b56336a38d38ed3d49fff010489604e06bf7b7c2b214bf37fe99184",
+    "source": "开柜子.wav",
+    "start": 0
+  },
+  "warning.wav": {
+    "filter": "",
+    "length": 0.29,
+    "sha256": "14be925786b70d972e71d4eaceea17d1752a9078774a6b74f4c5cc452ab3d1c7",
+    "source": "巡逻铃声2.wav",
+    "start": 2.72
+  },
+  "whip1.mp3": {
+    "filter": "anull",
+    "length": 1.45,
+    "sha256": "b67935abba4f8a9bf4d033f3b1f6287d1217e6e8d09b94fcedeed8efd3442c2c",
+    "source": "战斗相关/挥舞长鞭1.wav",
+    "start": 0
+  },
+  "whip2.mp3": {
+    "filter": "anull",
+    "length": 1.45,
+    "sha256": "7678312133cce2ba1bc76df7862be260a47f7c15ad86db10d0956fde1f54d093",
+    "source": "战斗相关/挥舞长鞭2.wav",
+    "start": 0
+  },
+  "wood1.wav": {
+    "filter": "",
+    "length": 0.46,
+    "sha256": "050553c6ebd658dc1b3d3bd01a92e2107d9d6b7356c0f2ba3a33ae2d3cde9895",
+    "source": "木板脚步.wav",
+    "start": 1.415
+  },
+  "wood2.wav": {
+    "filter": "",
+    "length": 0.46,
+    "sha256": "050553c6ebd658dc1b3d3bd01a92e2107d9d6b7356c0f2ba3a33ae2d3cde9895",
+    "source": "木板脚步.wav",
+    "start": 2.1750000000000003
+  },
+  "wood3.wav": {
+    "filter": "",
+    "length": 0.46,
+    "sha256": "050553c6ebd658dc1b3d3bd01a92e2107d9d6b7356c0f2ba3a33ae2d3cde9895",
+    "source": "木板脚步.wav",
+    "start": 4.295
+  },
+  "yourTurn.mp3": {
+    "filter": "anull",
+    "length": 1.3699999999999997,
+    "sha256": "7c5907412bccac09db6c10645431a9349f680a384061f1b53de2ff4c0777d5c2",
+    "source": "语音包/Jane青蒸老周/单人模式/青蒸“轮到你了”.m4a",
+    "start": 0.93
+  },
+  "zhouHum.mp3": {
+    "filter": "anull",
+    "length": 10.709999999999999,
+    "sha256": "1c5370c4f878394cc5e2c857d7ada0d1f9bf44389c84093126f281c43242ad9f",
+    "source": "语音包/Jane青蒸老周/单人模式/老周哼歌.m4a",
+    "start": 1.55
+  }
+}

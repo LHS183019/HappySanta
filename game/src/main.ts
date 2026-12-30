@@ -1,3 +1,5 @@
+import {lines,openEditor} from './failure-editor'
+import {failure} from './failure-lines'
 import './styles.css'
 import './title.css'
 import './battle.css'
@@ -184,7 +186,7 @@ function beginDuel(retry=false){
   document.body.classList.remove('checking')
   el('battle').hidden=false
   document.body.classList.add('in-duel')
-  hunt=new Hunt(boxes)
+  hunt=new Hunt(boxes,banned)
   battling=true;resumeDuel=false
   arena??=finalBattle(sound,mix)
   arena.selectHero(fighter)
@@ -218,7 +220,8 @@ function resize(){
 resize()
 window.addEventListener('resize',resize)
 
-let hunt=new Hunt(boxes)
+const banned=new Set<number>()
+let hunt=new Hunt(boxes,banned)
 let mask=0,stage=0,clock=0,frame=0,toastTime=0,walkTime=0,stepTime=0
 let mode:'intro'|'active'|'pause'|'lost'|'won'='intro'
 let yaw=0,pitch=-.04,stickX=0,stickY=0,stickId=-1,lookId=-1,lastX=0,lastY=0
@@ -231,14 +234,17 @@ const status=el('cue')
 const prompt=el('prompt')
 const hud=el('hud')
 const eyelids=el('eyelids')
+let taughtCrouch=false,crouchSubtitle=false
+const upcoming:string[]=[]
 let hint='',hintLeft=0,lampPickedAt=-1
 function teach(action:'list'|'lamp'|'drink'){
-  hint={
+  const line={
     list:touch?'按住左上角纸签查看清单':'[ Space ]  按住查看清单',
     lamp:touch?'轻触手电图标开关手电筒':'[ F ]  开关手电筒',
     drink:touch?'轻触饮料罐，喝能力饮料':'[ 1 ]  喝能力饮料'
   }[action]
-  hintLeft=3.2
+  if(hintLeft>0){upcoming.push(line);return}
+  hint=line;hintLeft=4.7
 }
 function syncLamp(){
   el('flash').hidden=!hasLamp()
@@ -251,7 +257,7 @@ const overlay=el('overlay')
 const result=el('outcome')
 const go=el('go')
 let hadLock=false,notePointer=-1
-let lastCue='',boots=0
+let lastCue='',boots=0,following=0
 let cabinetAngle=0
 const slot=night?'happy-santa-manor-v1':'happy-santa-mvp-v1'
 let debugging=false
@@ -316,9 +322,9 @@ function spawn(at:number,retry=false){
   yaw=at?Math.PI/2:0;pitch=-.04
   p.hidden=false
   walkTime=stepTime=toastTime=clock=0
-  hunt=new Hunt(boxes)
-  lastCue='';boots=0;routeKey=''
-  hintLeft=0;lampPickedAt=-1
+  hunt=new Hunt(boxes,banned)
+  lastCue='';boots=following=0;routeKey=''
+  hintLeft=0;lampPickedAt=-1;taughtCrouch=false;upcoming.length=0
   lit=hasLamp()&&(!pack||pack.state.charge>0)
   syncLamp()
   el('shade').classList.remove('danger')
@@ -338,6 +344,7 @@ function page(name=''){
   const intro=mode==='intro',end=mode==='lost'||mode==='won'
   el('menu-heading').textContent=name==='controls'?'操作说明':name==='settings'?'游戏设置':name==='exit'?'夜班结束':mode==='pause'?'暂停':''
   el('jump').hidden=name!=='jump'
+  el('difficulty').hidden=night||name!=='jump'
   if(name==='jump')el('menu-heading').textContent='调试跳关 · 不写入存档'
   el('routes').hidden=!!name
   el('prefs').hidden=name!=='settings'
@@ -353,6 +360,7 @@ function page(name=''){
   overlay.dataset.page=name
 }
 el('preferences').onclick=()=>page('settings')
+el('edit-failures').onclick=openEditor
 el('guidebook').onclick=()=>page('controls')
 el('back').onclick=()=>page()
 el('quit').onclick=()=>{if(window.opener)window.close();page('exit')}
@@ -371,22 +379,27 @@ function panel(next:typeof mode,reason=''){
   if(document.pointerLockElement)document.exitPointerLock()
   hadLock=false
   page()
-  if(mode==='lost'||mode==='won'){
-    const won=mode==='won'
-    result.querySelector('h2')!.textContent=won?(mask&64?'不再投递':'已送达家门'):'你没能离开工厂'
-    result.querySelector('p')!.textContent=won?(mask&64?'三道脚印停在门外。打孔机空响了一声。':'门缝里，滑进一张印着明年日期的空白清单。'):reason
-    if(night){
-      result.querySelector('h2')!.textContent=won?(mask&64?'只有你上了岸':'船里多了一双鞋'):'你成了第四个纸人'
-      result.querySelector('p')!.textContent=won?(mask&64?'婚书化成灰。天亮后，河面漂过三件空嫁衣。':'上岸时，脚下响了两声铃。你低下头，绣花鞋已经穿在了自己脚上。'):reason.replace('Jane','新娘')
+  el('title-screen').textContent=mode==='lost'?lines.home:'返回标题'
+  if(mode==='lost'){
+    const text=failure(lines,reason,night,battling,!!arena?.state.phase)
+    result.querySelector('h2')!.textContent=text.title
+    result.querySelector('p')!.textContent=text.hint
+    go.textContent=lines.retry
+  }else if(mode==='won'){
+    let title=mask&64?'不再投递':'已送达家门'
+    let hint=mask&64?'三道脚印停在门外。打孔机空响了一声。':'门缝里，滑进一张印着明年日期的空白清单。'
+    if(preview){
+      title='地图预览完成'
+      hint='已完成所有区域的任务。本次预览没有改动存档。'
+    }else if(battling){
+      title=mask&64?'最后一张存根':'派送完成'
+      hint='新学期第一天。周静怡和老许、老王、老潘一起走进了北京一〇一中学。'
+    }else if(night){
+      title=mask&64?'只有你上了岸':'船里多了一双鞋'
+      hint=mask&64?'婚书化成灰。天亮后，河面漂过三件空嫁衣。':'上岸时，脚下响了两声铃。你低下头，绣花鞋已经穿在了自己脚上。'
     }
-    if(battling){
-      result.querySelector('h2')!.textContent=won?(mask&64?'最后一张存根':'派送完成'):'你倒在了周静怡的剑下'
-      result.querySelector('p')!.textContent=won?'新学期第一天。周静怡和老许、老王、老潘一起走进了北京一〇一中学。':arena?.state.phase?'全场坠击落地前闪避。她在空中时用奶弹或召唤援军，落地后再近攻。':'红圈收满前闪避，或靠近后用奶啸断魂打断她。'
-    }
-    if(preview&&won){
-      result.querySelector('h2')!.textContent='地图预览完成'
-      result.querySelector('p')!.textContent='已完成所有区域的任务。本次预览没有改动存档。'
-    }
+    result.querySelector('h2')!.textContent=title
+    result.querySelector('p')!.textContent=hint
     go.textContent='重来一次'
   }else go.textContent=mode==='intro'?(resumeDuel?(practice?'预览终战':'继续终战'):stage?'继续游戏':'开始游戏'):'继续游戏'
   if(next==='pause'||next==='intro'){
@@ -406,7 +419,7 @@ function play(){
   if(mode==='active')return
   reading=false
   resetInput()
-  mode='active';overlay.hidden=true;hud.hidden=false
+  sub='';mode='active';overlay.hidden=true;hud.hidden=false
   sound.start();mix.start()
   if(arrival&&clock===0){
     eyelids.style.setProperty('--dark','1')
@@ -418,7 +431,8 @@ function play(){
   if(!battling)updateUI()
   sound.click();lock()
 }
-function message(s:string,important=false){
+function message(s:string,important=false,crouchTip=false){
+  crouchSubtitle=crouchTip
   toastTime=5;toast.textContent=s
   toast.classList.toggle('stock-message',important)
 }
@@ -559,6 +573,10 @@ function interact(){
     navStage=-1;routeKey=''
     if(!preview){hunt.awake=true;if(closing)hunt.doorNoise(b)}
     if(arrival){arrival=false;el('arrival').hidden=true}
+    if(!closing&&!preview&&!night&&!taughtCrouch){
+      taughtCrouch=true
+      message(touch?'轻触「蹲」蹲下，让她更难发现你。':'按 C 蹲下，让她更难发现你。',true,true)
+    }
     mix.play(closing?'shut':'door',0,.83)
     return
   }
@@ -647,6 +665,26 @@ function crouch(){
 }
 el('crouch').onpointerdown=e=>{e.preventDefault();crouch()}
 el('use').onpointerdown=e=>{e.preventDefault();interact()}
+const switches=['Jane','青蒸','老周'].map((name,i)=>{
+  const button=document.createElement('button')
+  button.innerHTML=name+'<small></small>'
+  button.setAttribute('aria-label',name+' 出场')
+  button.onclick=()=>toggleSister(i,banned.has(i))
+  el('sisters').append(button)
+  return button
+})
+function toggleSister(i:number,enabled:boolean){
+  hunt.setDisabled(i,!enabled)
+  if(!enabled)mix.stopSister(i)
+  const button=switches[i]
+  button.setAttribute('aria-pressed',String(enabled))
+  button.querySelector('small')!.textContent=enabled?'出场':'禁用'
+  el('shade').classList.toggle('danger',hunt.freeze||['warn','chase'].includes(hunt.girls[0].action))
+  resizeNeeded=true
+}
+function enableSisters(){switches.forEach((_,i)=>toggleSister(i,true))}
+el('enable-sisters').onclick=enableSisters
+enableSisters()
 const destinations=night?[...estate.zones]:['包装大厅','货架库','装车站','雪橇追逐 → 步行入场 → 终战','终战 · 直接战斗']
 destinations.forEach((name,i)=>{
   const jump=document.createElement('button')
@@ -863,11 +901,18 @@ function simulate(dt:number){
     const q=new T.Vector3(g.x,1.4,g.z).project(camera)
     return Math.abs(q.x)<=1&&Math.abs(q.y)<=1&&Math.abs(q.z)<=1
   })
-  if(dead){mix.play(dead.includes('第三拍')||dead.includes('青蒸')?'caughtQing':dead.includes('灰圈')||dead.includes('老周')||dead.includes('礼盒')?'caughtZhou':'caughtJane');sound.alarm(3);el('slats').hidden=true;dread.die(dead,still);panel('lost',dead);return}
+  if(dead){mix.caught(dead.includes('第三拍')||dead.includes('青蒸')?'Qing':dead.includes('灰圈')||dead.includes('老周')||dead.includes('礼盒')?'Zhou':'Jane');sound.alarm(3);el('slats').hidden=true;dread.die(dead,still);panel('lost',dead);return}
   dread.step(dt,clock,p,stage,mask,hunt,yaw,still)
   mix.step(clock,p,yaw,hunt)
   const cue=hunt.warning
   const hunter=hunt.girls[0]
+  const tail=hunt.girls[1]
+  following-=dt
+  if(tail.visible&&tail.action==='walk'&&!p.hidden&&following<=0){
+    const gap=Math.hypot(tail.x-p.x,tail.z-p.z)
+    if(gap<13)mix.ghostStep(4,((tail.x-p.x)*Math.cos(yaw)+(tail.z-p.z)*Math.sin(yaw))/Math.max(1,gap),.76*(1-gap/13))
+    following=.63
+  }
   boots-=dt
   if(boots<=0 && hunter.visible && ['walk','chase'].includes(hunter.action) && !hunt.freeze){
     const gap=Math.hypot(hunter.x-p.x,hunter.z-p.z)
@@ -875,7 +920,7 @@ function simulate(dt:number){
     if(gap<15){
       const volume=(1-gap/15)*(p.hidden?.11:.27)
       const pan=((hunter.x-p.x)*Math.cos(yaw)+(hunter.z-p.z)*Math.sin(yaw))/Math.max(1,gap)
-      mix.play('boot',pan,volume*3.2,hunter.action==='chase'?1.17:.94)
+      mix.ghostStep(3,pan,volume*3.2,hunter.action==='chase'?1.17:.94)
     }
   }
   if(cue!==lastCue){
@@ -911,6 +956,7 @@ function updateUI(){
   }
   const item=focusItem()
   const text=p.hidden?'离开藏柜':item?.label
+  if(hintLeft<=0&&upcoming.length){hint=upcoming.shift()!;hintLeft=4.7}
   const teaching=!text&&hintLeft>0&&!hunt.warning
   label(prompt,text?(touch?'':'[ E ]  ')+text:teaching?hint:'')
   prompt.classList.toggle('teaching',teaching)
@@ -936,7 +982,8 @@ function updateUI(){
   el('thought').hidden=!hunt.thought
   label(el('thought'),hunt.thought)
   label(status,hunt.freeze?'停步':beats?['三','二','一'][beats-1]:'')
-  toast.hidden=toastTime<=0 || !!hunt.warning || p.hidden
+  // Jane can spot the player the moment the first door opens.
+  toast.hidden=toastTime<=0 || (!!hunt.warning&&!crouchSubtitle) || p.hidden
   label(el('count'),flags.filter(f=>(mask&f)===f).length+' / 6')
   const room=p.x<doors[0]?0:p.x<doors[1]?1:2
   el('compass').hidden=p.hidden

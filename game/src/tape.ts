@@ -12,7 +12,7 @@ export function tape(renderer:T.WebGLRenderer,grade:Grade=defaults,compare={cut:
   const u={
     style:{value:new Float32Array(keys.length)},cut:{value:0},
     page:{value:target.texture},raised:{value:0},picture:{value:target.texture},size:{value:size},time:{value:0},
-    pressure:{value:0},sweep:{value:0},hold:{value:0},ash:{value:0},
+    penance:{value:0},penanceFront:{value:1}, pressure:{value:0},sweep:{value:0},hold:{value:0},ash:{value:0},
     tracking:{value:1},strength:{value:1}
   }
   const pass=new T.ShaderMaterial({
@@ -24,7 +24,7 @@ export function tape(renderer:T.WebGLRenderer,grade:Grade=defaults,compare={cut:
       uniform sampler2D picture,page;
       uniform float raised;
       uniform vec2 size;
-      uniform float time, pressure, sweep, hold, ash, tracking, strength;
+      uniform float penance, penanceFront, time, pressure, sweep, hold, ash, tracking, strength;
       varying vec2 v;
       float random(vec2 p){
         vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33);
@@ -41,6 +41,16 @@ export function tape(renderer:T.WebGLRenderer,grade:Grade=defaults,compare={cut:
         float roll=exp(-130.*pow(abs(fract(v.y-time*.31)-.5),2.));
         float stress=tracking*pressure*fx_risk;
         vec2 uv=.5+.5*q*(1.+fx_curve*(.05*r-.058));
+        // The same advancing edge erodes the HUD dot on the CPU.
+        if(penance>0. && fx_warp>0.){
+          float depth=penance*(.62+.38*penance);
+          float mask=smoothstep(0.,.62,r-penanceFront);
+          float t=time*fx_pulse*3.;
+          float phase=11.*r-t*2.2+1.6*sin(q.x*4.+q.y*3.+t);
+          vec2 drift=vec2(sin(phase+q.y*3.),cos(phase*.78-q.x*4.+t));
+          vec2 pull=q*(.052+.028*sin(phase*.57-t));
+          uv+=fx_warp*depth*mask*(.048*drift*(1.-.74*abs(q))-pull);
+        }
         uv.x+=((4.*fx_shake*strength+stress*1.55)*row+(wave+roll*1.6)*stress*3.5)/size.x;
         uv.y+=tracking*ash*.002*sin(q.x*25.+time*7.)*fx_risk;
         vec2 px=1./size;
@@ -119,10 +129,26 @@ export function tape(renderer:T.WebGLRenderer,grade:Grade=defaults,compare={cut:
   scene.add(new T.Mesh(new T.PlaneGeometry(2,2),pass))
   renderer.info.autoReset=false
   let last=0
-  return (world:T.Scene,eye:T.PerspectiveCamera,t:number,dt:number,h:Hunt|number,x:number,z:number,still:boolean,foreground?:()=>void)=>{
+  return (world:T.Scene,eye:T.PerspectiveCamera,t:number,dt:number,h:Hunt|number,x:number,z:number,still:boolean,foreground?:()=>void,penance=0,reticle?:HTMLElement)=>{
     renderer.info.reset()
     keys.forEach((k,i)=>u.style.value[i]=grade[k]/100)
     u.cut.value=compare.cut
+    u.penance.value=penance
+    if(penance>0&&grade.warp>0){
+      const depth=penance*(.62+.38*penance)
+      // Gradual advance, then close the remaining clear centre during the last 21s.
+      const finish=Math.max(0,(penance-.72)/.28)
+      const front=1.15-(.55+.0087*grade.spread)*depth-.62*finish*finish
+      u.penanceFront.value=front
+      if(reticle){
+        const clear=1-T.MathUtils.smoothstep(-front,0,.62)*Math.min(1,grade.warp/50)
+        reticle.style.opacity=String(clear)
+        reticle.style.clipPath='circle('+(50*Math.sqrt(clear))+'%)'
+      }
+    }else if(reticle?.style.opacity){
+      reticle.style.removeProperty('opacity')
+      reticle.style.removeProperty('clip-path')
+    }
     renderer.getDrawingBufferSize(size)
     if(target.width!==size.x||target.height!==size.y)target.setSize(size.x,size.y)
     let aim=0,beats=0

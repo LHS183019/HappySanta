@@ -44,7 +44,7 @@ try{
         if(g.search!==locker||((p.locker===locker)!==(f<.67)))throw Error('Invalid search state '+f)
       }
       if(['stab','lash','wipe'].includes(name)){
-        Object.assign(g,{hero:name==='stab'?6:name==='lash'?7:3,recover:3-f,hit:true})
+        Object.assign(g,{hero:name==='stab'?6:name==='lash'?7:3,recover:4-f,hit:true})
       }
       if(name==='breach'){
         const index=thresholds.findIndex(v=>v.d<v.w&&free(v.x,v.z+1.28,false,false))
@@ -70,7 +70,7 @@ try{
   await page.evaluate(()=>window.cabinet(true))
   assert.ok(empty.equals(await page.screenshot()),'Hiding must not change any exterior pixels')
   console.log('Closed locker is pixel-identical with and without a survivor')
-  for(const [name,times] of Object.entries({door:[.24,.39,.57,.67,.87],bag:[.2,.39,.6,.76,.93],gift:[.4,.66],smash:[.8,.91],work:[.36,.43],sled:[1],stab:[.33,.68],lash:[.33,.55,.71],wipe:[1.62,2.31],breach:[.1,.35,.61,.93]})){
+  for(const [name,times] of Object.entries({door:[.24,.39,.57,.67,.87],bag:[.2,.39,.6,.76,.93],gift:[.4,.66],smash:[.8,.91],work:[.36,.43],sled:[1],stab:[.33,.68,3.33,3.58],lash:[.33,.55,.71,3.28,3.5],wipe:[1.62,2.31,3.21,3.42,3.73],breach:[.1,.35,.61,.93]})){
     for(const f of times){
       await page.evaluate(([n,v])=>window.show(n,v),[name,f])
       await page.screenshot({path:'dist/'+name+f+'.png'})

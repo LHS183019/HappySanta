@@ -18,6 +18,15 @@ try{
     return {s,g,p,q,a,b,c,run}
   }
   {
+    const {g,s,a,run}=room(6)
+    s.time=13;run(2);assert.equal(g.mutter,0)
+    a.f=1;run(1)
+    const first=g.mutter
+    assert.ok(first>0&&first<=3&&g.nextLine-s.time>=16&&g.nextLine-s.time<=31)
+    g.nextLine=s.time;run(1);assert.notEqual(g.mutter,first)
+    console.log('Walking voice selection, delay and no consecutive repeat OK')
+  }
+  {
     const {s,p,g,q,a,b,run}=room(3,2)
     p.hp=1;b.med=true;run(80);assert.ok(p.heal>0)
     b.f=1;run(1);assert.equal(p.heal,0);assert.equal(p.med,1)
@@ -27,7 +36,7 @@ try{
     for(let n=0;n<80;n++){
       a.swing=true;run(19);assert.equal(p.life,'down')
       assert.equal(s.loot.length,4)
-      b.med=true;run(120);assert.equal(p.life,'free')
+      b.med=true;run(160);assert.equal(p.life,'free')
       for(let i=0;i<3;i++){b.tap=true;run(1)}
       assert.equal(p.has,3);assert.equal(p.tool,7)
       p.med=1
@@ -92,7 +101,7 @@ try{
   }
   {
     const {p,a,b,run}=room(3,0)
-    a.swing=true;run(120);a.swing=true;run(19);close(p.grace,10)
+    a.swing=true;run(19);close(p.boost,6);run(142);a.swing=true;run(19);close(p.grace,10)
     b.f=1;run(399);assert.equal(p.life,'free');run(1);assert.equal(p.life,'down')
     p.med=1;b.med=true;run(120);assert.equal(p.life,'down')
     console.log('Sigma 10s delay and no self-revival OK')
@@ -110,9 +119,9 @@ try{
   {
     const {g,a,run}=room(3)
     a.skill=true;a.run=true;a.f=1;run(1);close(gap(g,arena),5.65*1.5/40)
-    a.f=0;a.swing=true;run(1);run(80);assert.equal(g.recover,0)
-    run(399);close(g.cool,50);run(2000);close(g.cool,0)
-    console.log('Jane speed, 2s hit recovery, 12s frenzy and 50s cooldown OK')
+    a.f=0;a.swing=true;run(1);run(80);assert.ok(g.recover>0);run(27);assert.equal(g.recover,0)
+    run(372);close(g.cool,50);run(2000);close(g.cool,0)
+    console.log('Jane speed, accelerated hit recovery, 12s frenzy and 50s cooldown OK')
   }
   {
     const {g,p,a,b,run,s}=room(4)
@@ -135,7 +144,7 @@ try{
   }
   {
     const {g,p,a,s,run}=room(6)
-    at(p,g,2.8);a.swing=true;run(19);assert.equal(p.hp,1);run(120)
+    at(p,g,2.8);a.swing=true;run(19);assert.equal(p.hp,1);run(160)
     at(g,tree,-tree.d/2-.6);s.tree=32;a.skill=true;run(119);close(s.tree,32);run(1);close(s.tree,17);close(g.cool,30)
     a.hold=false;run(1200);a.skill=true;s.tree=40;run(120);close(s.tree,40);close(g.cool,0)
     at(g,lever,-lever.d/2-.6);s.wire=7;a.skill=true;run(120);close(s.wire,0)

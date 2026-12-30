@@ -18,7 +18,8 @@ writeFileSync('../终战预览.html',html.replace('<body>','<body data-start="du
 for(const [template,entry,target] of [
   ['showcase','showcase','三姐妹造型室'],
   ['map-editor','map-editor','地图编辑器'],
-  ['style-lab','style-lab','画面调节器']
+  ['style-lab','style-lab','画面调节器'],
+  ['failure-editor','failure-editor','失败文案编辑器']
 ]){
   const [{output}]=await build({configFile:false,logLevel:'error',build:{
     write:false,lib:{entry:'src/'+entry+'.ts',name:'HappySantaTool',formats:['iife']}

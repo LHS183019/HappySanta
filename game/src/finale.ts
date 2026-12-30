@@ -4,6 +4,7 @@ import {model} from './uniform'
 import {frog,champion,type Champion} from './champions'
 import {general,arena,eggModel} from './finale-art'
 import {domain} from './domain'
+import {duelSound} from './duel-sound'
 import {Duel,powerCost,releaseAt,sealAt,dropAt,domainTime,rollWindow,type Action,type Event} from './duel'
 import type {Foley} from './foley'
 import type {mixer} from './mixer'
@@ -79,26 +80,29 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     hand.add(doll)
   }
   const flash=el('flash-hit')
-  let fight:Duel,shake=0
-  function sound(e:Event){
+  let fight:Duel,shake=0,dialogueLeft=0,lastLine=false
+  function sound(e:Event,index=0){
+    duelSound(mix,fight.enemy,e,index)
     switch(e){
       case 'fusion':case 'win':
         if(e==='win')mix.play('battle3')
         shake=.56;mix.play('slam',0,1.5,.72);audio.rasp(.2);break
-      case 'roar':mix.play('roar',-.15,1.35,1.22);mix.play('roar',.28,.82,.78);audio.hit(126,.82,.55,0,false,31);shake=.4;break
-      case 'hurt':shake=.32;mix.play('slam');break
+      case 'roar':mix.play('frogCry',0,1);audio.hit(126,.82,.55,0,false,31);shake=.4;break
+      case 'hurt':shake=.32;break
+      case 'batHit':case 'eggHit':shake=.17;break
       case 'hit':shake=.17;mix.play('slam',0,.82,1+fight.chain*.12);break
       case 'bolt':mix.play('blade',-.16,.74,1.46);break
       case 'charge':mix.play('blade',.2,1,.69);break
-      case 'phase':mix.play('battle2');mix.play('hum',-.28,.91,.68);audio.rasp(.21);break
-      case 'discard':mix.play('blade',-.46,1.2,.85);mix.play('giggle',.24,.95,.72);break
+      case 'phase':
+        lastLine=false
+        dialogueLeft=mix.duration('battle2')||mix.duration('lament')
+        mix.play(mix.has('battle2')?'battle2':'lament')
+        break
+      case 'discard':mix.play('blade',-.46,1.2,.85);break
       case 'unseal':shake=.73;mix.play('slam',0,1.5,.68);audio.hit(106,1.85,.48,0,false,34);break
       case 'land':shake=.61;mix.play('slam',0,1.6,.57);audio.hit(92,.95,.52,0,false,26);break
-      case 'summon':mix.play('roar',-.3,1.12,.87);mix.play('laugh',.35,.88,1.38);break
-      case 'strike':mix.play('slam',.24,1.1,.76);shake=.23;break
+      case 'strike':shake=.23;break
       case 'bat':mix.play('blade',-.28,.66,1.36);break
-      case 'throw':mix.play('egg');break
-      case 'roll':break
       case 'break':audio.hit(1770,.71,.17,0,false,321);break
     }
   }
@@ -115,7 +119,8 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     if(retry)scene.add(hero.root)
     else movies.seat(hero)
     fight=new Duel(sound,retry);shake=0
-    if(!retry){mix.play('mergeVoice');mix.play('hum',.33);mix.play('laugh',-.6,.74,.66);audio.hit(77,3.44,.36,0,false,173)}
+    dialogueLeft=0;lastLine=false
+    if(!retry){mix.play('mergeVoice',-.17,.78);mix.play('mergeOther',.17);audio.hit(77,3.44,.36,0,false,173)}
   }
   function act(a:Action){if(!waking&&!screening())fight.input(a)}
   function render(aspect:number,dt:number,still:boolean){
@@ -437,6 +442,21 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       return
     }
     motion=Math.hypot(x,z)
+    // Stretch only the speaking shots. Keep the discard and unseal cues on the
+    // animation clock, so the subtitles and both gestures still agree.
+    if(fight.transforming){
+      if(!lastLine&&fight.elapsed>=2.64){
+        lastLine=true
+        dialogueLeft=mix.duration('lastStand')
+        mix.play('lastStand')
+      }
+      const end=lastLine?sealAt:dropAt,remaining=end-fight.elapsed
+      if(remaining>0&&dialogueLeft>remaining) {
+        const wallStep=dt
+        dt*=remaining/dialogueLeft
+        dialogueLeft-=wallStep
+      }else dialogueLeft=Math.max(0,dialogueLeft-dt)
+    }
     fight.tick(dt,x,z,gather)
     if(!fight.hp&&fight.deadTime>1.56)return 'lost'
     if(!fight.life&&fight.deadTime>endingAt+closingLength)return 'won'

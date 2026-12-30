@@ -5,7 +5,7 @@ import {champion,frog} from './champions'
 import {model,grip} from './uniform'
 import {fingers} from './lan-fingers'
 import {prop} from './keepsakes'
-import {defaults,savedGrade,original,preset} from './grade'
+import {defaults,savedGrade,original,preset,parseGrade,encodeGrade,penanceStrength} from './grade'
 import {tape} from './tape'
 import {danger} from './lan-powers'
 import {friend} from './films'
@@ -13,7 +13,7 @@ import {starLamp,letter} from './parcels'
 import {shutters} from './shutters'
 import {wearyPaint} from './printworks'
 import {thresholds,free,lockerFront,boxes,cableZ,ventZ,docks,shrines,tree,lever,sleds,cutters,lockers,gap} from './lan-map'
-import {strikeStart,strikeEnd,searchDuration,labels,member,type Player,type State} from './lan-rules'
+import {hitTime,strikeStart,strikeEnd,searchDuration,labels,member,type Player,type State} from './lan-rules'
 
 const cube=new T.BoxGeometry(),round=new T.SphereGeometry(.5,12,10)
 const mats=new Map<number,T.Material>()
@@ -174,16 +174,20 @@ const smooth=T.MathUtils.smoothstep
 function swingPose(p:Player){
   if(p.channel==='破坏房门'){
     const k=blow(p.progress)
-    return {swing:k.impact,wipe:0,lift:k.lift,phase:p.progress}
+    return {swing:k.impact,flick:0,spin:0,arc:0,wipe:0,lift:k.lift,phase:p.progress}
   }
-  const t=p.searchTime?(p.found?(searchDuration-p.searchTime-1.56)*1.84:0):p.recover?(p.hit?3:2)-p.recover:0
+  const t=p.searchTime?(p.found?(searchDuration-p.searchTime-1.56)*1.84:0):p.recover?(p.hit?hitTime:2)-p.recover:0
   const lift=smooth(t,0,.32)*(1-smooth(t,strikeStart,.68))
   const drive=T.MathUtils.clamp((t-strikeStart)/.235,0,1)
   const hit=p.hit&&!p.searchTime&&p.recover>0
   const back=smooth(t,strikeEnd,hit?1.45:2)
   const swing=drive**2.7*(1-back**1.8)
   const wipe=hit?smooth(t,1.07,1.62)*(1-smooth(t,2.43,3)):0
-  return {swing,wipe,lift,phase:t}
+  const u=hit?smooth(t,2.8,hitTime):0
+  const arc=Math.sin(Math.PI*u)
+  const flick=p.hero===6||p.hero===7?Math.sin(u*4*Math.PI)*arc:0
+  const spin=p.hero===6||p.hero===7?0:u*2*Math.PI
+  return {swing,wipe,lift,phase:t,flick,spin,arc}
 }
 function blow(f:number){
   const heavy=f>.56
@@ -233,7 +237,9 @@ function equip(hand:T.Object3D,id:number){
     return {prop,flex:(t:number,swing:number,phase:number)=>links.forEach((link,j)=>{
       // A bend runs down the tapered lash, followed by a smaller rebound.
       const travel=phase-.36-.39*(j/17)**.83
-      const kick=Math.exp(-110*travel*travel)-.74*Math.exp(-84*(travel-.18)**2)
+      const shake=Math.max(0,phase-2.83-.23*j/17)
+      const wave=shake<.94?.18*Math.sin(shake*15)*Math.sin(Math.PI*shake/.94):0
+      const kick=wave+Math.exp(-110*travel*travel)-.74*Math.exp(-84*(travel-.18)**2)
       link.rotation.x=-.194*(1-.88*swing)+.048*Math.sin(t*3-.45*j)+.46*kick
       link.rotation.z=-.065+.052*Math.cos(t*2-.24*j)-.24*kick
     })}
@@ -334,9 +340,11 @@ function actor(id:number){
     figure.add(a.root)
     const rest=a.head.position.clone()
     const weapon=equip(a.root.getObjectByName('grip')!,id)
+    const restAngle=weapon.prop.rotation.z
     const headPoint=new T.Vector3()
     animate=(t,walk,p)=>{
-      const {swing,wipe,lift,phase}=swingPose(p)
+      const {swing,wipe,lift,phase,flick,spin,arc}=swingPose(p)
+      weapon.prop.rotation.z=restAngle+spin
       const smash=blow(p.progress)
       weapon.flex?.(t,swing,phase)
       const packing=p.action==='装入麻袋'||!!p.channel&&p.channel!=='破坏房门'||!!p.warpLeft
@@ -344,14 +352,14 @@ function actor(id:number){
       a.root.position.y=-.35*duck
       if(id===5&&p.target===-2&&p.flourish)a.root.position.y+=.16*Math.sin(Math.PI*p.flourish/.65)
       a.body.rotation.x=duck*.49+(packing?.84:0)+(p.run?.19:0)+.08+Math.abs(walk)*.2+swing*.35
-      a.body.rotation.y=swing*.6-wipe*.32
+      a.body.rotation.y=swing*.6-wipe*.32+.075*flick+.11*arc
       a.head.rotation.x=-a.body.rotation.x
       for(const {s,hip,knee,shoulder,elbow,wrist} of a.arms){
         hip.rotation.x=-s*walk-1.15*duck
         knee.rotation.x=duck*1.87+Math.max(0,s*Math.cos(t*(p.run?13:8)))*.8*Math.abs(walk)
         shoulder.rotation.set(-reach*(packing?.68:1.39)+.72*s*walk-(s<0?1.42*swing+wipe:.67*wipe),0,s*(.12+.26*wipe+.22*swing))
         if(s<0){
-          shoulder.rotation.x-=1.86*lift
+          shoulder.rotation.x-=1.86*lift+.75*arc+.16*flick
           if(id===6){shoulder.rotation.z+=.51*swing;wrist.rotation.x=-1.48*swing}
           if(id===7)shoulder.rotation.y=.92*swing-.45*lift
           if(p.searchTime)shoulder.rotation.x+=reach*1.1
@@ -361,7 +369,7 @@ function actor(id:number){
         if(id===3&&p.active)shoulder.rotation.x-=.52+.1*Math.cos(t*11)
         elbow.rotation.x=-.34+(id===6&&s<0?.34*swing:0)-.89*wipe-(p.run?.53:0)-reach*.41
         if(id===5&&p.target===-2&&p.flourish)shoulder.rotation.z+=s*1.36*Math.sin(Math.PI*p.flourish/.7)
-        wrist.rotation.z=s<0?-.49*wipe+.17*swing:0
+        wrist.rotation.z=s<0?-.49*wipe+.17*swing+.81*flick:0
       }
       if(id===4){
         a.head.position.copy(rest)
@@ -558,7 +566,18 @@ export function stage(canvas:HTMLCanvasElement){
     pixels=localStorage.getItem('santa-pixels')!=='off'
   }catch{/* Storage is optional. */}
   const pixelGrade={...grade}
-  const applyLook=()=>pixels?Object.assign(grade,pixelGrade):Object.assign(grade,original,preset['旧电视'])
+  const applyLook=()=>pixels?Object.assign(grade,pixelGrade):Object.assign(grade,original,preset['旧电视'],{
+    warp:pixelGrade.warp,spread:pixelGrade.spread,pulse:pixelGrade.pulse
+  })
+  function importGrade(raw?:string){
+    Object.assign(pixelGrade,raw===undefined?defaults:parseGrade(raw))
+    pixels=true;applyLook()
+    try{
+      localStorage.setItem('hs-grade-v3',encodeGrade(pixelGrade))
+      localStorage.setItem('santa-pixels','on')
+    }catch{return false}
+    return true
+  }
   applyLook()
   const toggle=()=>{
     pixels=!pixels;applyLook()
@@ -586,6 +605,7 @@ export function stage(canvas:HTMLCanvasElement){
     }
   }
   const hands=new T.Group();camera.add(hands)
+  const workRotation=new T.Quaternion(),workEuler=new T.Euler()
   const sets=new Map<number,ReturnType<typeof viewpoint>[]>()
   const gift=surprise(hands),kit=new T.Group()
   hands.add(kit);kit.position.set(0,-.135,-.44)
@@ -626,7 +646,7 @@ export function stage(canvas:HTMLCanvasElement){
     sack.visible=covering>0
     sack.position.set(.13-.12*reach,-.06-.27*(1-covering),-.47-.14*reach)
     sack.rotation.set(-.8-.48*reach,0,-.2)
-    const {swing,wipe,lift,phase}=swingPose(p),smash=blow(f)
+    const {swing,wipe,lift,phase,flick,spin,arc}=swingPose(p),smash=blow(f)
     if(search){
       camera.worldToLocal(aim.copy(handlePoint))
       aim.multiplyScalar(.52/Math.max(.35,aim.length()))
@@ -659,10 +679,16 @@ export function stage(canvas:HTMLCanvasElement){
           hand.position.x+=.146*lift+.081*swing
           hand.rotation.y+=.52*lift-.72*swing;hand.rotation.z-=.6*lift
         }
-        hand.position.y+=.112*wipe;hand.rotation.z+=.65*wipe
+        hand.position.y+=.112*wipe+.063*arc+.032*flick
+        hand.position.x+=.055*flick-.058*arc
+        hand.position.z-=.068*arc
+        hand.rotation.z+=.65*wipe+.83*flick
+        hand.rotation.x+=.28*flick+.18*arc
+        weapon.prop.rotation.z=Math.PI+spin
+        curl-=.18*arc
       }else if(p.ghost){
         const recoil=smooth(swing,0,1)
-        hand.position.x+=-.095*recoil+.018*lift+.153*wipe
+        hand.position.x+=-.095*recoil+.018*lift+.153*wipe-.04*arc+.013*flick
         hand.position.y+=-.066*recoil+.05*lift+.158*wipe
         hand.position.z+=.116*recoil-.03*lift-.027*wipe
         hand.rotation.y+=.83*wipe
@@ -765,10 +791,10 @@ export function stage(canvas:HTMLCanvasElement){
   }
   const actorCounts=new Uint8Array(9)
   let wasMenu=true,primed=false
-  function draw(s:State,me:Player|undefined,id:number,yaw:number,pitch:number,t:number,dt:number){
+  function draw(s:State,me:Player|undefined,id:number,yaw:number,pitch:number,t:number,dt:number,spectating=-1,aim?:HTMLElement){
     const menu=!me||['lobby','select'].includes(s.phase)
     for(const list of people.values())for(const a of list)if(a)a.root.visible=false
-    let fade=0
+    let fade=0,penance=0
     set.visible=!menu
     hands.visible=false
     if(menu){
@@ -786,9 +812,11 @@ export function stage(canvas:HTMLCanvasElement){
       }
       fill.position.set(-.48,2.07,4.7);fill.intensity=6
     }else{
-      const self=me.life==='dead'?s.players.find(p=>!p.ghost&&p.life!=='dead')??me:me
+      const self=me.life==='dead'?s.players.find(p=>p.id===spectating&&!p.ghost&&p.life!=='dead')??s.players.find(p=>!p.ghost&&p.life!=='dead')??me:me
       if(self!==me){yaw=self.yaw;pitch=.2}
       const ghost=s.players.find(p=>p.ghost)
+      if(ghost?.hero===8&&!self.ghost&&self.life==='free'&&self.penance>0)
+        penance=penanceStrength(self.penance)
       animateDoor(ghost)
       const count=actorCounts.fill(0)
       for(const p of s.players){
@@ -801,7 +829,7 @@ export function stage(canvas:HTMLCanvasElement){
         const aligning=p.pack>=0||p.searchTime||p.channel
         const alpha=wasMenu||revealed||!aligning&&gap(g.position,dest)>2?1:1-Math.exp(-dt*(aligning?13:28))
         g.position.x+=(dest.x-g.position.x)*alpha;g.position.z+=(dest.z-g.position.z)*alpha
-        g.rotation.y=revealed?ghost.yaw:Math.PI-(anchor?p.homeYaw:p===me?yaw:p.yaw)
+        g.rotation.y=revealed?ghost.yaw:Math.PI-(anchor?p.homeYaw:p.working?p.workYaw:p===me?yaw:p.yaw)
         if(g.visible&&!anchor&&gap(self,p)>48)g.visible=false
         if(g.visible)a.update(t,p)
         if(p!==self)continue
@@ -846,13 +874,17 @@ export function stage(canvas:HTMLCanvasElement){
         const stroke=swingPose(p)
         pitch+=stroke.swing*.083-stroke.lift*.067+(knock?knock.impact*(knock.heavy?.14:.073)-knock.lift*.085:0)
         if(p.working||p.heal||p.action==='祈祷'||p.action==='赎罪')pitch+=.012*Math.sin(t*8)
-        camera.rotation.set(-pitch,-yaw,.034*stroke.swing-.024*stroke.lift+.008*kneel*Math.sin(t*7),'YXZ')
+        camera.rotation.set(-pitch,-yaw,-.016*stroke.flick+.009*stroke.arc+.034*stroke.swing-.024*stroke.lift+.008*kneel*Math.sin(t*7),'YXZ')
         fill.position.copy(camera.position);fill.intensity=p.locker>=0?0:p.ghost?1.75:1.38
         const fov=p.active?p.hero===4?86:76:p.warpLeft?59:64
         if(camera.fov!==fov){
           camera.fov=Math.abs(fov-camera.fov)<.01?fov:camera.fov+(fov-camera.fov)*(1-Math.exp(-dt*9))
           camera.updateProjectionMatrix()
         }
+        if(p.working){
+          workRotation.setFromEuler(workEuler.set(-.19,-p.workYaw,0,'YXZ'))
+          hands.quaternion.copy(camera.quaternion).invert().multiply(workRotation)
+        }else hands.quaternion.identity()
         gesture(p,t,dt)
       }
       if(ghost)ritual(s,ghost,self,t)
@@ -879,8 +911,8 @@ export function stage(canvas:HTMLCanvasElement){
       }
     }
     if(wang)cloak(renderer,wang.root,fade,t)
-    if(!menu&&filtered)feed(scene,camera,t,dt,danger(me,s.players.find(p=>p.ghost))*.32,0,0,false)
+    if(!menu&&filtered)feed(scene,camera,t,dt,danger(me,s.players.find(p=>p.ghost))*.32,0,0,false,undefined,penance,aim)
     else renderer.render(scene,camera)
   }
-  return {draw,build,toggle,look:()=>pixels?'像素':'旧电视'}
+  return {draw,build,toggle,importGrade,look:()=>pixels?'像素':'旧电视'}
 }

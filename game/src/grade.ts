@@ -1,4 +1,9 @@
 import custom from './HappySanta-grade.json'
+// Both the match and the preview start with a slight ripple in the corners.
+export function penanceStrength(remaining:number){
+  // Hold the final keyframe for the entire last second.
+  return remaining>0?1-.82*Math.max(0,Math.min(1,(remaining-1)/59)):0
+}
 // The fourth column is the original baseline used to author the presets.
 export const effects={
   exposure:['曝光',-100,100,0],contrast:['对比度',-60,80,0],sat:['饱和度',0,170,89],warm:['冷暖',-100,100,0],
@@ -6,13 +11,14 @@ export const effects={
   moire:['摩尔纹',0,100,15],grain:['胶片颗粒',0,100,20],split:['色差',0,100,8],
   shake:['磁带抖动',0,100,2],ghost:['残影',0,100,0],pixel:['像素块',0,100,0],paperPixel:['清单像素块',0,100,0],paperStyle:['清单风格强度',0,100,100],
   poster:['色阶压缩',0,100,0],dither:['抖色',0,100,0],ink:['墨线描边',0,100,0],hatch:['阴影排线',0,100,0],
-  glow:['高光晕染',0,100,0],risk:['追逐干扰',0,150,100]
+  glow:['高光晕染',0,100,0],risk:['追逐干扰',0,150,100],
+  warp:['赎罪扭曲',0,100,62],spread:['侵入范围',0,100,70],pulse:['波动速度',0,100,40]
 } as const
 export type Key=keyof typeof effects
 export type Grade=Record<Key,number>
 export const keys=Object.keys(effects) as Key[]
 export const original=Object.fromEntries(keys.map(k=>[k,effects[k][3]])) as Grade
-export const defaults:Grade={paperPixel:0,paperStyle:original.paperStyle,...custom.effects}
+export const defaults:Grade={...original,...custom.effects}
 export const defaultName='游戏默认 · 冬夜'
 export const preset:Record<string,Partial<Grade>>={
   [defaultName]:defaults,
@@ -31,7 +37,7 @@ export function parseGrade(raw:string){
   const grade={...defaults}
   for(const k of keys){
     const v=obj.effects[k], [,lo,hi]=effects[k]
-    if((k==='paperPixel'||k==='paperStyle')&&v===undefined)continue
+    if(v===undefined&&['paperPixel','paperStyle','warp','spread','pulse'].includes(k))continue
     if(!Number.isFinite(v)||v<lo||v>hi)throw Error()
     grade[k]=v
   }

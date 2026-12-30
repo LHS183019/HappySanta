@@ -12,6 +12,7 @@ writeFileSync('dist/reach-fixture.mjs',code.replace('tick(s, inputs);',`
     if(g.active&&g.z>8.15&&inputs.has(g.id))inputs.get(g.id).f=0
   }
   tick(s,inputs);
+  if(s.players[1]?.penance>0&&s.players[1].penance<=1)s.players[1].penance=1
   if(s.phase==='count'||s.phase==='loading'){
     Object.assign(s.players[0],{x:-2.55,z:6.85,yaw:Math.atan2(4,-2.7)})
     Object.assign(s.players[1],{x:0,z:10,yaw:0})
@@ -33,6 +34,16 @@ process.on('message',op=>{
   if(op==='supplies'){
     Object.assign(p,{x:0,z:10})
     for(const [i,kind] of [0,2,6,5,7].entries())s.loot.push({x:(i-2)*.72,z:8.55-.12*Math.abs(i-2),kind,taken:false})
+    return
+  }
+  if(op==='penance'||op==='finalSecond'||op==='forgiven'){
+    s.players[0].hero=8
+    Object.assign(p,{penance:op==='penance'?12:op==='finalSecond'?1:0,faith:op==='forgiven'?45:0})
+    return
+  }
+  if(op==='spectate'){
+    Object.assign(p,{life:'dead',hp:0,action:'',qte:0,working:false,autoUse:false})
+    for(let i=0;i<2;i++)s.players.push({...p,id:100+i,name:'ally'+i,life:'free',x:3*i,z:7,hp:2,hero:i,bot:false})
     return
   }
   if(op==='work'){
@@ -64,6 +75,16 @@ try{
   await page.click('form button')
   const op=x=>page.locator('[data-op="'+x+'"]').click({timeout:12000})
   await page.waitForSelector('[data-op="bot"]')
+  const config=JSON.parse(readFileSync('src/HappySanta-grade.json','utf8'))
+  config.effects.warp=25
+  const chooser=page.waitForEvent('filechooser')
+  await op('grade')
+  await (await chooser).setFiles({name:'custom.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(config))})
+  const warp=value=>page.waitForFunction(v=>JSON.parse(localStorage.getItem('hs-grade-v3'))?.effects.warp===v,value)
+  await warp(25)
+  await op('resetGrade')
+  await warp(62)
+  console.log('Local grade import and restore OK')
   const invite=new URL(page.url());invite.hash=''
   const guest=await browser.newPage({viewport:{width:960,height:540}})
   guest.on('pageerror',e=>errors.push(e.message))
@@ -77,6 +98,17 @@ try{
     proto.stop=function(...args){
       if(this.loop&&this.buffer.duration<12)window.chaseStops++
       return stop.apply(this,args)
+    }
+    const gl=WebGL2RenderingContext.prototype,loc=gl.getUniformLocation,set=gl.uniform1f
+    const markers=new WeakSet()
+    gl.getUniformLocation=function(program,key){
+      const slot=loc.call(this,program,key)
+      if(slot&&key==='penance')markers.add(slot)
+      return slot
+    }
+    gl.uniform1f=function(slot,v){
+      if(markers.has(slot))window.penance=v
+      return set.call(this,slot,v)
     }
     const Stream=window.EventSource
     window.EventSource=class extends Stream{
@@ -156,5 +188,25 @@ try{
   assert.doesNotMatch(await guest.locator('#match').innerText(),/\d+%/)
   assert.equal(await guest.locator('.check b').count(),2)
   assert.equal(await guest.locator('.check strong').count(),1)
+  assert.equal(await guest.locator('.check').textContent(),'')
+  await guest.mouse.click(400,310)
+  await guest.waitForFunction(()=>window.team[1].feedback>0)
+  await guest.evaluate(()=>document.dispatchEvent(new MouseEvent('mousemove',{movementX:780,bubbles:true})))
+  await guest.waitForFunction(()=>Math.abs(window.team[1].yaw-window.team[1].workYaw)>1.5)
+  assert.ok(await guest.evaluate(()=>Math.abs(window.team[1].yaw-window.team[1].workYaw)<=Math.PI/2+.001))
+  child.send('penance')
+  await guest.waitForFunction(()=>window.penance>.8)
+  child.send('finalSecond')
+  await guest.waitForFunction(()=>window.penance===1&&getComputedStyle(document.querySelector('.aim')).opacity==='0')
+  await guest.screenshot({path:'dist/penance-lan.png'})
+  child.send('forgiven')
+  await guest.waitForFunction(()=>window.penance===0&&getComputedStyle(document.querySelector('.aim')).opacity==='1')
+  console.log('Guest penance shader enabled then cleared OK')
+  child.send('spectate')
+  const observe=name=>guest.waitForFunction(name=>document.querySelector('#prompt')?.textContent.includes(name),name)
+  await observe('ally0')
+  await guest.keyboard.press('ArrowRight');await observe('ally1')
+  await guest.keyboard.press('1');await observe('ally0')
+  console.log('Bare QTE, work yaw clamp, spectator cycling and direct selection OK')
   assert.deepEqual(errors,[])
 }finally{await browser.close();child.kill()}

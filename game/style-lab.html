@@ -22,14 +22,20 @@ input[type=range]{width:100%;min-width:20px;cursor:pointer;margin:0;height:22px}
 input::-webkit-inner-spin-button{appearance:none}nav{padding:14px 18px;border-top:1px solid var(--br)}
 nav button{flex:1;font-size:13px}#msg{width:100%;font-size:12px;color:#b3bcba;line-height:1.5}#clear{margin-left:auto}#compare{display:flex;align-items:center;gap:8px;margin-left:auto}#compare input{width:105px}
 @media(max-width:860px){body{grid-template-columns:1fr;grid-template-rows:50% 50%}.top{display:flex;align-items:center;justify-content:space-between;padding:7px 12px}small,#hint{display:none}h1{font-size:16px}#preset{margin:0;width:52%}header,footer,nav{padding:5px 8px;gap:4px}button,select{font-size:12px;padding:4px 7px}#sliders{padding:0 14px}}
+#countdown:not([hidden]){display:flex;align-items:center;gap:10px;color:var(--gold)}
+#countdown:not([hidden])+#hint{display:none}
+#countdown input{width:clamp(90px,15vw,230px)}
+#aim{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:5px;height:5px;border-radius:50%;background:#ffe4a4;box-shadow:0 0 4px #000;pointer-events:none;z-index:1}
+#remaining{min-width:6em;font-variant-numeric:tabular-nums}
 </style>
 <body>
 <section>
-<header><select id="shot" aria-label="选择镜头"><option>包装大厅</option><option>货架库</option><option>装车站</option><option>纸嫁夜 · 花轿堂</option><option>纸嫁夜 · 旧戏台</option><option>纸嫁夜 · 沉灯渡</option></select><button id="sheet">清单</button><button id="detail">放大清单</button><button id="actor">人物</button><button id="lit">手电</button><button id="stress">追逐</button><button id="freeze">定格</button></header>
-<div id="box"><canvas></canvas><div id="divider" hidden></div></div>
-<footer><span id="hint">拖动画面转头　·　滚轮调视角</span><label id="compare">原始对照<input id="cut" type="range" min="0" max="100" value="0"></label></footer>
+<header><select id="shot" aria-label="选择镜头"><option>包装大厅</option><option>货架库</option><option>装车站</option><option>纸嫁夜 · 花轿堂</option><option>纸嫁夜 · 旧戏台</option><option>纸嫁夜 · 沉灯渡</option></select><button id="sheet">清单</button><button id="detail">放大清单</button><button id="actor">人物</button><button id="lit">手电</button><button id="stress">追逐</button><button id="atonement">赎罪</button><button id="freeze">定格</button></header>
+<div id="box"><canvas></canvas><div id="aim" hidden></div><div id="divider" hidden></div></div>
+<footer><label id="countdown" hidden>赎罪预览<input type="range" min="0" max="59" value="50" id="elapsed" aria-label="已赎罪秒数"><output id="remaining">剩余 10 秒</output></label><span id="hint">拖动画面转头　·　滚轮调视角</span><label id="compare">原始对照<input id="cut" type="range" min="0" max="100" value="0"></label></footer>
 </section>
 <aside><div class="top"><h1><small>HAPPY SANTA / 02</small>画面调节室</h1><select id="preset" aria-label="风格预设"></select></div>
 <div id="sliders"></div>
 <nav><button id="load">导入</button><button id="clear">重置</button><button id="export">导出 JSON</button><input type="file" accept=".json" id="file" hidden><div id="msg">拖动滑杆即时预览，双击参数名称还原单项。</div></nav></aside>
+<canvas hidden id="artifact"></canvas>
 <script type="module" src="./src/style-lab.ts"></script></body></html>

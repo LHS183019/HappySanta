@@ -91,8 +91,14 @@
     <button id="title-screen">返回标题</button>
     <button id="quit">退出游戏</button>
    </nav>
+   <section id="difficulty" hidden aria-label="难度调节">
+    <header>难度调节<button id="enable-sisters">全部启用</button></header>
+    <div id="sisters"></div>
+    <p>点击切换出场状态，仅影响工厂探索。刷新后重置。</p>
+   </section>
    <nav id="jump" hidden></nav>
    <div id="prefs" hidden>
+     <button id="edit-failures">失败文案</button>
      <button id="sound">声音</button><button id="steady">镜头晃动</button><button id="assist">引导</button>
      <button id="champion">终战角色　牛来</button><button id="stylize">像素风格 开</button><button id="load-style">导入画面</button><button id="default-style">恢复默认画面</button><input type="file" hidden id="style-json" accept=".json"><div id="map-controls"><button id="load-layout">导入地图</button><button id="restore-layout">恢复默认地图</button><input hidden type="file" id="layout-file" accept=".json"></div><span role="status" id="grade-msg"></span>
    </div>

@@ -89,3 +89,27 @@ body #overlay:is([data-mode=won],[data-mode=lost]) #choices button:is(#go,#title
   body #overlay:is([data-mode=won],[data-mode=lost]),body #overlay:is([data-mode=won],[data-mode=lost]) :is(h2,p,#choices){animation:none}
 }
 body #overlay:is([data-mode=won],[data-mode=lost]) #routes{display:flex;gap:clamp(12px,4vw,64px);justify-content:center}
+
+/* The practice controls stay independent of the numbered chapter shortcuts. */
+#overlay[data-page=jump] #choices{max-height:88vh;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#a78660 transparent}
+#overlay[data-page=jump] #menu-heading{font-size:clamp(18px,2.9vh,26px);margin:0 0 1vh}
+#overlay[data-page=jump] #jump{gap:0}
+#overlay[data-page=jump] #jump button{font-size:clamp(15px,2.4vh,22px);min-height:34px}
+#difficulty{border-block:1px solid #bd91555c;padding:.5em 0;margin:.8em 0}
+#difficulty header{display:flex;align-items:center;justify-content:space-between;font-size:19px;letter-spacing:.12em}
+#overlay #choices #enable-sisters{width:auto;min-height:32px;font-size:14px;transform:none}
+#sisters{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 10px}
+#overlay #choices #sisters button{width:100%;border:1px solid #bc995e99;color:#ffe4b5;background:#38281888;text-align:center;font:19px/1.35 Georgia,SimSun,serif;transform:none;padding:9px 0}
+#sisters small{display:block;font:14px/1.3 SimSun,serif;letter-spacing:.2em;margin-top:4px;color:#a5d6b4}
+#overlay #choices #sisters [aria-pressed=false]{background:#3f1716aa;border-color:#ad6256;color:#dfbcb0}
+#sisters [aria-pressed=false] small{color:#ff9384}
+#overlay #choices #sisters button:hover{border-color:#ffdfae}
+#difficulty p{color:#d2baa2;font-size:14px;line-height:1.5;letter-spacing:.02em;margin:0}
+@media(max-width:760px) and (orientation:portrait){#overlay[data-page=jump] #masthead{display:none}}
+#overlay[data-page=settings] #choices{max-height:88vh;overflow-y:auto}
+#overlay[data-mode=lost] #outcome :is(h2,p){white-space:pre-wrap;overflow-wrap:anywhere}
+#overlay[data-mode=lost] #routes{flex-wrap:wrap;max-width:90vw}
+#overlay[data-mode=lost] #choices button{overflow-wrap:anywhere;white-space:normal}
+body #failure-dialog{padding:0;border:1px solid #46514c;width:min(1120px,96vw);max-width:96vw;max-height:94dvh;background:#101715;overflow:auto;user-select:text;touch-action:auto}
+body #failure-dialog::backdrop{background:#000c}
+@media(max-height:600px){body #overlay[data-mode=lost]{justify-content:safe center;gap:15px}}

@@ -5,7 +5,7 @@ import type {Player,State,Input} from './lan-rules'
 export const step=.025
 export const countdown=(value:number)=>value<=step+1e-8?0:value-step
 export const powers=[
-  ['筋肉之力','致命一击后还能行动 10 秒，随后倒地。'],
+  ['筋肉之力','受击加速额外持续 1 秒。致命一击后还能行动 10 秒，随后倒地。'],
   ['吃苦耐劳','装饰、接电、压印和剪票速度提高 25%，可与维修箱叠加。'],
   ['留得青山在','开局携带急救包。倒地时按 2 消耗一包自救。'],
   ['狂热圣诞','Q · 移速与攻击恢复速度提高 50%，持续 12 秒，冷却 50 秒。'],

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {defaults,original,defaultName,keys,effects,preset,encodeGrade,parseGrade,savedGrade,type Key} from './grade'
+import {defaults,original,defaultName,keys,effects,preset,encodeGrade,parseGrade,savedGrade,penanceStrength,type Key} from './grade'
 import {tape} from './tape'
 import {keepsakes} from './keepsakes'
 import {suites,bays} from './plant'
@@ -61,7 +61,7 @@ for(const wing of wings(true)){
   shot.add(new Option('纸嫁夜'+' · '+label))
 }
 let x=0,z=10,facing=0,yaw=0,pitch=-.04,angle=68,t=0,last=0
-const flags:Record<string,boolean>={sheet:false,detail:false,actor:true,lit:true,stress:false,freeze:false}
+const flags:Record<string,boolean>={sheet:false,detail:false,actor:true,lit:true,stress:false,atonement:false,freeze:false}
 let dirty=true
 function camera(){
   const idx=shot.selectedIndex
@@ -70,10 +70,25 @@ function camera(){
   yaw=facing;pitch=-.04;angle=68;dirty=true
 }
 shot.onchange=camera
+function showPenance(on:boolean){
+  flags.atonement=on
+  $('atonement').setAttribute('aria-pressed',String(on))
+  $('countdown').hidden=!on
+  $('aim').hidden=!on
+  dirty=true
+}
+$('elapsed').oninput=()=>{
+  $('remaining').textContent='剩余 '+(60-Number($('elapsed').value))+' 秒'
+  dirty=true
+}
 for(const k in flags){
   const update=()=>{$(k).setAttribute('aria-pressed',String(flags[k]));dirty=true}
   $(k).onclick=()=>{
     flags[k]=!flags[k]
+    if(k==='atonement'){
+      showPenance(flags[k])
+      if(flags[k])$('sliders').scrollTop=$('sliders').scrollHeight
+    }
     if(k==='detail'&&flags.detail){flags.sheet=true;$('sheet').setAttribute('aria-pressed','true')}
     if(k==='sheet'&&!flags.sheet){flags.detail=false;$('detail').setAttribute('aria-pressed','false')}
     update()
@@ -103,7 +118,8 @@ function paint(now:number){
   })
   focus.rooms(dt,t,{x,z},flags.freeze)
   world(t,stage,mask,0);actors(t,h.girls);items(t,mask,stage,x,z,flags.freeze)
-  render(scene,eye,t,flags.freeze?1:dt,h,x,z,false,flags.sheet?()=>sheets[Number(focus!==factory)].draw(renderer,eye.aspect,1,flags.detail,mask,t,flags.freeze,flags.lit,0):undefined)
+  render(scene,eye,t,flags.freeze?1:dt,h,x,z,false,flags.sheet?()=>sheets[Number(focus!==factory)].draw(renderer,eye.aspect,1,flags.detail,mask,t,flags.freeze,flags.lit,0):undefined,
+    flags.atonement?penanceStrength(60-Number($('elapsed').value)):0,$('aim'))
 }
 function resize(){
   const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight)
@@ -131,7 +147,7 @@ function refresh(msg='已更新预览'){
   $('msg').textContent=msg
   try{localStorage.setItem(slot,encodeGrade(grade))}catch{}
 }
-const sections:Partial<Record<Key,string>>={exposure:'色调',edge:'显像管与录像带',pixel:'像素与印刷',glow:'光学与遭遇'}
+const sections:Partial<Record<Key,string>>={exposure:'色调',edge:'显像管与录像带',pixel:'像素与印刷',glow:'光学与遭遇',warp:'老潘 · 赎罪'}
 $('sliders').innerHTML=keys.map(k=>{
   const [name,min,max]=effects[k]
   return (sections[k]?'<h3>'+sections[k]+'</h3>':'')+'<div class="row"><span id="l-'+k+'">'+name+'</span>'+
@@ -141,6 +157,7 @@ for(const k of keys){
   const [,min,max]=effects[k]
   const update=(v:number)=>{
     if(k==='paperPixel'||k==='paperStyle'){flags.sheet=true;$('sheet').setAttribute('aria-pressed','true')}
+    if(k==='warp'||k==='spread'||k==='pulse')showPenance(true)
     grade[k]=T.MathUtils.clamp(Math.round(v),min,max);$('preset').value=''
     refresh('自定义效果已生效 · 双击参数名称还原')
   }
@@ -162,7 +179,7 @@ $('export').onclick=()=>{
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([encodeGrade(grade)],{type:'application/json'}))
   a.download='HappySanta-grade.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
-  $('msg').textContent='在游戏暂停菜单选择「导入画面」即可使用。'
+  $('msg').textContent='在联机候场室或暂停菜单点「导入画面」即可使用。'
 }
 $('preset').value=defaultName
 try{

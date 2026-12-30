@@ -1,6 +1,7 @@
 // Lock-on combat is simulated independently of frame rate, rendering and audio.
 export type Action='bat'|'throw'|'roar'|'roll'
-export type Event=Action|'strike'|'hurt'|'hit'|'break'|'fusion'|'charge'|'win'|'phase'|'bolt'|'discard'|'unseal'|'summon'|'land'
+type Hit='hit'|'batHit'|'eggHit'
+export type Event=Action|Hit|'strike'|'hurt'|'break'|'fusion'|'charge'|'win'|'phase'|'bolt'|'discard'|'unseal'|'summon'|'land'|'spinReturn'
 export const powerCost={bat:0,throw:20,roar:60,roll:0}
 export const summonCost=70
 const basicDamage=23
@@ -66,8 +67,8 @@ export class Duel{
   private queued:Action|null=null
   private buffer=0
   private connect=false
-  private cue:(e:Event)=>void
-  constructor(cue:(e:Event)=>void,retry=false){
+  private cue:(e:Event,index?:number)=>void
+  constructor(cue:(e:Event,index?:number)=>void,retry=false){
     this.cue=cue
     if(retry)this.time=6
   }
@@ -166,11 +167,11 @@ export class Duel{
     this.begin('windup',timing[this.enemy])
     this.cue('charge')
   }
-  private damage(amount:number){
+  private damage(amount:number,source:Hit='hit'){
     if(this.life<=0)return
     this.life=Math.max(0,this.life-amount)
     this.hitstop=this.phase?0:.048;this.spark=.19
-    this.cue('hit')
+    this.cue(source,source==='batHit'?this.chain:undefined)
     if(!this.life){this.cue('win');this.shots=[];this.blades=[];return}
     if(!this.phase&&this.life<=this.maxLife/2){
       this.enterDomain()
@@ -220,7 +221,7 @@ export class Duel{
             }
           }
         }
-        this.cue(a==='roar'&&this.phase?'summon':a)
+        if(a!=='throw')this.cue(a==='roar'&&this.phase?'summon':a)
       }
     }
     this.buffer-=dt
@@ -237,7 +238,7 @@ export class Duel{
       this.connect=true
       if(!this.airborne&&this.range<3.48){
         this.energy=Math.min(100,this.energy+10)
-        this.damage([basicDamage,28,46][this.chain])
+        this.damage([basicDamage,28,46][this.chain],'batHit')
         if(!this.fighting)return
         if(this.chain===2&&!this.phase)move(b,fx*.24,fz*.24,9.8)
       }
@@ -245,6 +246,7 @@ export class Duel{
     if(this.action==='throw'&&!this.connect&&this.anim>=releaseAt){
       this.connect=true
       this.shots.push({from:copy(p),to:copy(b),total:Math.max(.17,this.range/17),t:0})
+      this.cue('throw')
     }
     if(this.action&&this.anim>({bat:this.chain===2?.52:.37,roar:.74,throw:.69,roll:rollWindow})[this.action])this.action=null
     for(let i=this.shots.length-1;i>=0;i--){
@@ -252,10 +254,15 @@ export class Duel{
       shot.t+=dt
       if(shot.t<shot.total)continue
       this.shots.splice(i,1)
-      if(distance(shot.to,b)<2.95)this.damage(basicDamage)
+      if(distance(shot.to,b)<2.95)this.damage(basicDamage,'eggHit')
       if(!this.fighting)return
     }
     for(const wave of this.summons){
+      // The cast already announced row zero. Use the same clock as domain.ts for rows 1–4.
+      for(let row=1;row<waves;row++){
+        const at=wave.start+row*waveStep
+        if(before<at&&this.time>=at)this.cue('summon',row)
+      }
       if(this.time-wave.start>=firstContact+wave.hits*waveStep){
         wave.hits++;this.damage(17*1.5)
         if(!this.life)return
@@ -281,6 +288,7 @@ export class Duel{
       if(range>3.2||b.x*fx+b.z*fz<0)move(b,-b.x*dt*.82,-b.z*dt*.82)
       if(this.wait<=0){this.cycle=this.melee=0;this.begin('advance',.36)}
     }else if(this.state==='spinning'){
+      if(this.elapsed-dt<this.duration/2&&this.elapsed>=this.duration/2)this.cue('spinReturn')
       const turn=Math.min(1,Math.floor(2*this.elapsed/this.duration))
       if(turn!==this.spinHit&&this.range<this.radius){this.spinHit=turn;this.wound(16,-fx,-fz)}
       if(this.wait<=0)this.begin('recover',1.52)

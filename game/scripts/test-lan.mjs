@@ -48,7 +48,7 @@ try{
   a.swing=true;run(18);assert.equal(p.life,'free');run(1);assert.equal(p.life,'down')
   assert.deepEqual(s.loot.map(a=>a.kind),[0,1,4,5,6,7])
   assert.equal(p.med+p.tool+p.has+p.drinks,0)
-  run(120)
+  run(160)
   a.tap=true;run(1);a.f=1;a.swing=true;run(198);assert.equal(p.life,'down');run(1)
   assert.equal(p.life,'bag');assert.equal(p.ttl,30)
   a.f=0;Object.assign(q,{x:p.x+.4,z:p.z});c.use=true;run(90);assert.equal(p.ttl,30)
@@ -59,7 +59,7 @@ try{
   Object.assign(p,{x:tree.x,z:tree.z+tree.d/2+.6,tool:20})
   s.installed=3;c.use=false;b.tap=true
   run(1/step)
-  assert.equal(s.tree,1.25);assert.ok(Math.abs(p.tool-19)<1e-7)
+  assert.equal(s.tree,1.25);assert.ok(Math.abs(p.workYaw)<1e-6);assert.ok(Math.abs(p.tool-19)<1e-7)
   b.f=1;run(1);b.f=0;run(39);assert.ok(Math.abs(p.tool-19)<1e-7)
   b.tap=true;run(120);assert.ok(p.qte>0)
   const oldTree=s.tree
@@ -68,8 +68,9 @@ try{
     while(p.qte&&1-p.qte/2<target)run(1)
     b.check=true;run(1);assert.equal(p.stall,0)
   }
+  assert.equal(p.feedback,2);assert.equal(p.result,3)
   assert.ok(s.tree>=oldTree+3&&p.bonus&&!p.qte)
-  p.untilCheck=step;run(1);const amount=s.tree;b.check=true;run(1);assert.ok(p.stall>0)
+  p.untilCheck=step;run(1);const amount=s.tree;b.check=true;run(1);assert.ok(p.stall>0);assert.equal(p.result,-1)
   assert.equal(s.tree,Math.max(0,amount-3))
   const work=s.tree;run(12);assert.equal(s.tree,work)
   for(let i=0;i<1600;i++){if(p.qte&&1-p.qte/2>(p.passed?p.second:p.zone)+.055)b.check=true;run(1)}

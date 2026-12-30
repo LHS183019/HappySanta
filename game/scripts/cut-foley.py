@@ -1,10 +1,30 @@
 """Trim local 16/24-bit PCM recordings. No synthesized replacements."""
 from pathlib import Path
 import wave
+import hashlib
+import json
 import numpy as np
 
 root = Path(__file__).resolve().parents[1]
+manifest = root / 'audio' / 'sources.json'
+old = json.loads(manifest.read_text(encoding='utf8')) if manifest.exists() else {}
+entries = {}
+def digest(f):
+    return hashlib.sha256(f.read_bytes()).hexdigest()
+
+def current(name, f, ext, start, length, fx=''):
+    dest = root/'audio'/(name+'.'+ext)
+    spec = dict(source=f.relative_to(root.parent/'SFX').as_posix(), sha256=digest(f),
+                start=start, length=length, filter=fx)
+    entries[dest.name] = spec
+    if dest.exists() and old.get(dest.name) == spec:
+        # Preserve hand-edited clips when the input and edit points haven't changed.
+        return True
+    print(dest.name, flush=True)
+    return False
+
 def cut(name, source, start=0, length=30):
+    if current(name, root.parent/'SFX'/(source+'.wav'), 'wav', start, length): return
     with wave.open(str(root.parent / 'SFX' / (source+'.wav'))) as src:
         rate=src.getframerate()
         src.setpos(round(start*rate))
@@ -44,10 +64,104 @@ cut('warning','巡逻铃声2',2.72,.29)
 cut('liftGate','地图大闸开',.04,7.5)
 cut('punch','剪票根',1.49,.95)
 cut('stamp','压印机',.035,1.4)
-cut('switch','拉电闸')
+cut('switch','拉动电闸拉杆')
 cut('pickupA','捡东西1')
 cut('pickupB','捡东西2')
 cut('success','完成了什么')
-cut('listOpen','查看清单')
+cut('listOpen','查看和收起清单')
 cut('swingDoor','开关非滑动门的声音',0,1.23)
 cut('latchDoor','开关非滑动门的声音',1.82,.94)
+
+# FFmpeg reads the phone recordings and downmixes the combat/footstep takes.
+import subprocess
+def extract(key, source, start=0, length=120, fx='anull'):
+    f, = (root.parent/'SFX').glob(source)
+    if current(key, f, 'mp3', start, length, fx): return
+    audio=subprocess.check_output(['ffmpeg','-v','error','-ss',str(start),'-i',str(f),
+        '-t',str(length),'-af',fx,'-ac','1','-ar','24000','-f','f32le','pipe:1'])
+    a=np.frombuffer(audio,'<f4').copy()
+    a[:48]*=np.linspace(0,1,48)
+    a[-600:]*=np.linspace(1,0,600)
+    a*=.81/np.max(np.abs(a))
+    subprocess.run(['ffmpeg','-v','error','-y','-f','f32le','-ac','1','-ar','24000','-i','pipe:0',
+        '-b:a','80k',str(root/'audio'/(key+'.mp3'))],input=a.tobytes(),check=True)
+
+for i,t in enumerate([.68,1.36,1.98],1):
+    extract('heels'+str(i),'鬼脚步声/*/高跟鞋.wav',t-.055,.45)
+    extract('boots'+str(i),'鬼脚步声/*/*00'+str(i)+'.wav',0,.56)
+for k,s in [('slash','挥舞剑（短）'),('longSword','挥舞剑（长）'),('blunt','挥舞钝器（短）'),
+            ('longBlunt','挥舞钝器（长）'),('whip1','挥舞长鞭1'),('whip2','挥舞长鞭2'),
+            ('impact','锐器击中'),('thud','钝器击中'),('crack','鞭子击中')]:
+    extract(k,'战斗相关/'+s+'.wav',.18 if k=='longBlunt' else 0,1.45)
+# The spoken launch starts around 1.01 s. Fade the impact tails for successive shots.
+extract('egg','战斗相关/发射奶弹.m4a',.989,.465)
+extract('eggHit1','战斗相关/奶弹命中1.wav',0,1.55,'afade=t=out:st=0.74:d=0.8')
+extract('eggHit2','战斗相关/奶弹命中2.wav',0,1.60,'afade=t=out:st=0.82:d=0.77')
+extract('dodge1','战斗相关/闪避1.wav',0,.325)
+extract('dodge2','战斗相关/闪避2.wav',0,.36)
+for key,stem,t,d in [
+    ('pain0','奶格玛受击',0,1.13),('down0','奶格玛倒地',.06,.8),
+    # Both cow files are the same take. Isolate the moo and the call for mum.
+    ('pain1','牛来受击',4.16,1.73),('down1','牛来倒地',.19,4.11),
+    ('pain2','奶蛙受击',.04,1.15),('down2','奶蛙倒地',2.60,1.91),
+    ('breath','躲柜里呼吸声',0,14),
+    ('attack6','老许/老许挥刀1',.75,1.34),('attack6b','老许/老许挥刀2',.67,1.27),
+    ('search6','老许/老许开柜',1.43,2.75),
+    ('idle6a','老许/老许默认语音1',.65,7.45),('idle6b','老许/老许默认语音2',.67,9),
+    ('idle6c','老许/老许默认语音3',.66,2.45)]:
+    extract(key,'语音包/'+stem+'*',t,d)
+extract('chant','语音包/奶龙经*.m4a',.2,105,
+        'highpass=f=160,afftdn=nr=14:nf=-39,lowpass=f=6400,aecho=0.8:0.75:48|114|187:0.28|0.16|0.08')
+cut('adjust','拉动电闸拉杆',.02,.4)
+cut('calibrate','剪票根',1.74,.38)
+cut('errorClick','开关非滑动门的声音',0,.38)
+
+extract('frogCry','语音包/蛙啸.mp3',0,3.98,'afade=t=out:st=2.65:d=1.33')
+for key,stem,a,b in [
+    ('close6','老许/老许开柜',4.54,4.98),
+    ('smashXu','老许/老许砸板',1.08,1.91),('smashXub','老许/老许砸板2',.88,1.63),
+    ('reveal7','老王/老王解除隐身',.53,1.67),('reveal7b','老王/老王解除隐身2',.38,2.84),
+    ('search7','老王/老王开柜',.4,2.19),('search8','老潘/老潘开柜',.04,3.4),
+    ('hit7','老王/老王命中1',0,2.19),('hit7b','老王/老王命中2',.7,4.34),
+    ('hit8','老潘/老潘命中',.58,4.31),('hit8b','老潘/老潘命中2',.08,1.35),
+    ('packed8','老潘/老潘扎袋子',.94,6.81),
+    ('attack8','老潘/老潘挥刀1',.88,1.7),('attack8b','老潘/老潘挥刀2',.31,2.31),
+    ('idle7a','老王/老王默认语音1',.41,5.28),('idle7b','老王/老王默认语音2',.4,27.85),
+    ('idle7c','老王/老王默认语音3',.42,2.88),
+    ('idle8a','老潘/老潘默认语音1',.2,4.94),('idle8b','老潘/老潘默认语音2',.69,9.02),
+    ('idle8c','老潘/老潘默认语音3',.6,7.59),
+    ('breach7','老王/老王砸门1',.38,4.93),('breach7b','老王/老王砸门2',.77,5.68),
+    ('breach7c','老王/老王砸门3',.42,3.11)]:
+    extract(key,'语音包/'+stem+'.m4a',a,b-a)
+for i,(a,b) in enumerate([(.5,2.31),(.44,2.18),(.55,1.78),(.5,1.74),(.35,2.12),(.34,1.26)]):
+    extract('attack7'+['','b','c','d','e','f'][i],f'语音包/老王/老王挥刀{i+1}.m4a',a,b-a)
+
+sisters = '语音包/Jane青蒸老周/'
+for key,stem,a,b in [
+    ('attack3','Jane挥刀1',.87,1.64),('attack4','青蒸挥刀1',.38,1.52),('attack5','老周挥刀1',.61,1.42),
+    ('attackShared','三人共用挥刀1',.51,1.46),('hitShared','三人共用命中',.63,1.59),
+    ('hit5','老周命中',.49,1.55),('search4','青蒸开柜',1.84,4.15),
+    ('idle3a','Jane默认语音',1.09,4.95),('idle3b','Jane老周共用默认语音1',1.11,11.36),
+    ('idle4a','青蒸默认语音1',1.73,12.3),('idle5a','老周默认语音',1.11,11.36)]:
+    extract(key,sisters+'多人模式/'+stem+'.m4a',a,b-a)
+for key,stem,a,b in [
+    ('noticeJane','Jane发现玩家',1.48,4.13),
+    ('caughtJane','Jane抓人1',.91,2.48),('caughtJaneb','Jane抓人2',.64,2.35),
+    ('caughtJanec','Jane抓人3',.43,1.94),
+    ('caughtQing','青蒸抓人1',.59,2.65),('caughtQingb','青蒸抓人2',.46,2.29),
+    ('yourTurn','青蒸“轮到你了”',.93,2.3),('myTurn','青蒸“轮到我了”1',.75,3.7),
+    ('myTurnb','青蒸“轮到我了”2',.74,2.25),('snicker','青蒸偷笑',.46,1.22),
+    ('zhouHum','老周哼歌',1.55,12.26),('surprise','老周跳盒',1.92,3.15),('caughtZhou','老周抓人',.72,3.47)]:
+    extract(key,sisters+'单人模式/'+stem+'.m4a',a,b-a)
+for speed,times in enumerate([
+    ('慢速',1.16,2.42,2.55,3.95,4.11,5.4,6.66,7.49),
+    ('中速',.84,1.52,1.66,2.32,2.43,2.94,3.17,4.02),
+    ('快速',.90,1.27,1.32,1.68,1.7,2.01,2.06,2.83),
+    # The final ultra-fast clip contains 一木头人 unbroken. 木 starts 192 ms in.
+    ('极快速',1.21,1.65,1.67,1.948,1.948,2.74)]):
+    for label,a,b in zip(['three','two','one','freeze'],times[1::2],times[2::2]):
+        extract(label+str(speed),sisters+'单人模式/木头人倒数（'+times[0]+'）.m4a',a,b-a)
+for key,stem,a,b in [('mergeVoice','合成周静怡1',.92,3.22),('mergeOther','合成周静怡2',1.18,4.08),
+                    ('lament','天要亡我大宋',1.36,7.43),('lastStand','战至最后一刻',1.6,8.68)]:
+    extract(key,sisters+'剧情台词/'+stem+'.m4a',a,b-a)
+manifest.write_text(json.dumps(entries,ensure_ascii=False,indent=2,sort_keys=True)+'\n',encoding='utf8')

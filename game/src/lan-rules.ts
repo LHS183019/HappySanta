@@ -14,7 +14,7 @@ export type Loot=Point&{kind:number,q?:number,remaining?:number,taken:boolean}
 export function member(id:number,name:string,ghost:boolean){
   return {...powerFields(),id,name,ghost,hero:-1,locked:false,ready:false,x:0,z:0,yaw:0,hp:2,
     life:'free' as Life,bagged:false,ttl:0,has:0,med:0,drinks:0,tool:0,bot:false,run:false,locker:-1,exitCD:0,found:false,search:-1,searchTime:0,pack:-1,wrap:0,
-    seat:0,autoUse:false,second:0,perfect:0,passed:false,bonus:false,working:false,untilCheck:4,qte:0,zone:.5,stall:0,
+    seat:0,autoUse:false,second:0,perfect:0,passed:false,bonus:false,workYaw:0,feedback:0,result:0,mutter:0,nextLine:12,working:false,untilCheck:4,qte:0,zone:.5,stall:0,
     crouch:false,boost:0,hurt:0,recover:0,hit:false,ride:0,from:0,heal:0,
     action:'',job:-1,progress:0,hint:'',moving:false,kills:0}
 }
@@ -157,7 +157,7 @@ function move(s:State,p:Player,u:Input){
   }
   p.moving=Math.hypot(x-p.x,z-p.z)>.002
 }
-export const strikeStart=.45,strikeEnd=.92
+export const strikeStart=.45,strikeEnd=.92,hitTime=4
 function strike(s:State,p:Player){
   const elapsed=2-p.recover
   if(!p.recover||p.hit||elapsed<strikeStart-1e-8||elapsed>=strikeEnd)return
@@ -167,7 +167,7 @@ function strike(s:State,p:Player){
     return a.life==='free'&&a.locker<0&&!a.ride&&!a.grace&&d<=2.2*(p.hero===6?1.3:1)&&(!s.launched||!sleds.some(b=>blocked(p,a,b,0)))&&dot>=d*.48&&clear(p,a)
   }).sort((a,b)=>gap(a,p)-gap(b,p))[0]
   if(!target)return
-  p.hit=true;p.recover+=1
+  p.hit=true;p.recover+=hitTime-2
   if(p.hero===4&&p.active){
     p.recover=0;p.hit=false
     target.heal=0;target.stuck=5;stopReach(p);s.neck=[]
@@ -179,7 +179,7 @@ function down(s:State,p:Player){
   p.faith=120;drop(s,p)
 }
 function injure(s:State,target:Player){
-  target.heal=0;target.hurt=.6;target.boost=5
+  target.heal=0;target.hurt=.6;target.boost=target.hero===0?6:5
   if(target.hp>1)target.hp--
   else if(target.hero===0)target.grace=10
   else down(s,target)
@@ -205,12 +205,13 @@ function processJobs(s:State,workers:Station[],jobs:number[],limit:number,verb:s
     const index=queue.findIndex(t=>t.i===previous)
     const j=queue.splice(Math.max(0,index),1)[0].i
     if(jobs===s.print)s.pressAt[j]=i;else s.cutAt[j]=i
-    jobs[j]=Math.min(10,Math.round((jobs[j]+work(p))*1e9)/1e9)
+    jobs[j]=Math.min(10,Math.round((jobs[j]+work(p,(jobs===s.print?presses:cutters)[i]))*1e9)/1e9)
     p.job=jobs[j]===10?-1:j
     mark(p,verb,jobs[j]/10)
   }
 }
-function work(p:Player){
+function work(p:Player,b:Point){
+  p.workYaw=Math.atan2(b.x-p.x,p.z-b.z)
   p.working=true
   if(p.stall)return 0
   if(!p.qte&&(p.untilCheck=countdown(p.untilCheck))===0){p.qte=2;p.passed=p.bonus=false
@@ -229,6 +230,8 @@ function check(s:State,p:Player,u:Input){
   if(!u.check&&pos<=start+.15)return
   const success=u.check&&pos>=start&&pos<=start+.15
   if(success&&pos>=p.perfect&&pos<=p.perfect+.046)p.bonus=true
+  p.feedback++
+  p.result=!success?-1:!p.passed?1:p.bonus?3:2
   if(success&&!p.passed){p.passed=true;return}
   if(!success)p.stall=.45
   const delta=success?p.bonus?3:0:-3
@@ -318,6 +321,11 @@ export function tick(s:State,inputs:Map<number,Input>){
     }else if((p.grace&&!(p.grace=countdown(p.grace)))||(ghost.hero===8&&devotion(p,u)))down(s,p)
 
   }
+  // Publish a single cue so nearby clients hear the same line at the same time.
+  if(s.time>=ghost.nextLine&&ghost.moving&&!ghost.crouch&&!ghost.recover&&!ghost.channel&&!ghost.searchTime&&!ghost.active&&!use(ghost).swing){
+    ghost.mutter=ghost.mutter?(ghost.mutter+Math.floor(Math.random()*2))%3+1:1+Math.floor(Math.random()*3)
+    ghost.nextLine=s.time+16+Math.random()*15
+  }
   const breaking=doorStep(s,ghost,use(ghost))
   // Resolve survivor door taps first, independent of seat or packet order.
   const cabinet=(p:Player)=>lockers.findIndex((b,i)=>Math.abs(b.x-p.x)<.98&&(p.z-b.z)*lockerFront[i]>.54&&distance(p.x,p.z,b)<1.14&&clear(p,b,b))
@@ -378,7 +386,7 @@ export function tick(s:State,inputs:Map<number,Input>){
         if(!p.searchTime){p.search=-1;p.found=false}
         continue
       }
-      if(p.recover){mark(p,p.hit?'整理武器':'收招',1-p.recover/(p.hit?3:2));continue}
+      if(p.recover){mark(p,p.hit?'整理武器':'收招',1-p.recover/(p.hit?hitTime:2));continue}
       if(docks.some(a=>gap(p,a)<1.45))p.hint='吊带仅供幸存者使用'
       const victim=team.find(a=>a.life==='down'&&(p.pack>=0?a.id===p.pack:gap(p,a)<1.8&&clear(p,a)))
       if(victim){
@@ -490,7 +498,7 @@ export function tick(s:State,inputs:Map<number,Input>){
   for(const key of ['tree','wire'] as const){
     const workers=key==='tree'?decor:wire, max=key==='tree'?40:60
     if(!workers.length)continue
-    const contribution=workers.reduce((n,p)=>n+work(p),0)/workers.length
+    const contribution=workers.reduce((n,p)=>n+work(p,key==='tree'?tree:lever),0)/workers.length
     s[key]=Math.min(max,Math.round((s[key]+contribution*(1+.25*(workers.length-1)))*1e9)/1e9)
     for(const p of workers)mark(p,key==='tree'?'装饰圣诞树':'闸门接电',s[key]/max)
   }

@@ -142,6 +142,24 @@ function walk(path:string){
 }
 const compressed=new Map<string,Buffer>()
 const types:Record<string,string>={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2','.wav':'audio/wav'}
+// A cross-subnet guest must know the current invitation and get an explicit
+// per-address decision in the host terminal. Never infer access from headers.
+const campus=process.argv.includes('--campus')
+const waiting=new Map<number,{address:string,expires:number}>()
+let sequence=0
+function visitor(address:string){
+  if(!campus)return '访客 IPv6 与房主不在同一 /64。请房主使用「联机开房-校园网.cmd」重开后分享新邀请。'
+  const now=Date.now()
+  for(const [id,v] of waiting){
+    if(v.expires<=now)waiting.delete(id)
+    else if(v.address===address)return '请房主在开房窗口允许申请 '+id+'，然后刷新此页。'
+  }
+  if(waiting.size>=8)return '待处理的申请较多，请稍后再试。'
+  const id=++sequence
+  waiting.set(id,{address,expires:now+120000})
+  console.log('跨网段申请 '+id+'  来自 '+address+'。与伙伴核对编号后，输入 '+id+' 并回车放行该地址。忽略则两分钟后失效。')
+  return '请把申请编号 '+id+' 告诉房主。房主在开房窗口同意后，请刷新此页。'
+}
 function serve(req:IncomingMessage,res:ServerResponse){
   const addr=req.socket.remoteAddress?.split('%')[0]||''
   const local=addr==='::1'
@@ -149,13 +167,13 @@ function serve(req:IncomingMessage,res:ServerResponse){
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('X-Frame-Options','DENY')
-  const refusal=!allowed.check(addr,'ipv6')?'访客 IPv6 与房主不在同一 /64 子网。校园网可能分配不同前缀，请改用同一路由器的局域网。':
-    !/^\[[a-f0-9:]+\]:\d+$/i.test(host)?'邀请地址格式错误，请复制完整链接。':
-    req.headers.origin&&req.headers.origin!=='http://'+host?'浏览器来源与邀请地址不一致，请直接打开原始邀请。':''
+  const [path,query]=(req.url||'/').split('?')
+  const refusal=!/^\[[a-f0-9:]+\]:\d+$/i.test(host)?'邀请地址格式错误，请复制完整链接。':
+    req.headers.origin&&req.headers.origin!=='http://'+host?'浏览器来源与邀请地址不一致，请直接打开原始邀请。':
+    allowed.check(addr,'ipv6')?'':req.method==='GET'&&path==='/'+invite+'/'?visitor(addr):'请使用房主本次分享的完整邀请链接。'
   if(refusal){
     res.writeHead(403,{'Content-Type':'text/plain; charset=utf-8'}).end('邀请被拒绝。'+refusal);return
   }
-  const [path,query]=(req.url||'/').split('?')
   if(req.method==='GET'&&path==='/events'){
     const client=clients.get(new URLSearchParams(query).get('key')||'')
     if(!client){res.writeHead(403).end();return}
@@ -198,6 +216,16 @@ function launch(link:string){
     spawn('rundll32.exe',['url.dll,FileProtocolHandler',link],{windowsHide:true})
 }
 function hostGame(){
+  if(campus){
+    console.log('校园网模式 · 跨网段访客需逐个批准。只批准已核对的编号，关闭窗口后授权清空。')
+    createInterface({input:process.stdin,output:process.stdout}).on('line',line=>{
+      const id=Number(line.trim()),v=waiting.get(id)
+      waiting.delete(id)
+      if(!v||Date.now()>=v.expires){console.log('申请不存在或已过期。');return}
+      allowed.addAddress(v.address,'ipv6')
+      console.log('已放行申请 '+id+'，请伙伴刷新邀请页。')
+    })
+  }
   walk('')
   for(const [name,bytes] of assets)if(/\.(html|css|js)$/.test(name))compressed.set(name,gzipSync(bytes,{level:3}))
   const server=createServer({noDelay:true,keepAlive:true,keepAliveTimeout:15000},serve)
@@ -232,7 +260,7 @@ async function bridge(){
   rl.close()
   const m=raw.match(/^http:\/\/\[([a-f0-9:]+)\]:(\d{1,5})\/([a-f0-9]{36})\/?$/i)
   if(!m||!isIPv6(m[1]))throw Error('邀请格式不正确')
-  if(!allowed.check(m[1],'ipv6'))throw Error('仅支持本地 IPv6 /64 邀请')
+  if(!allowed.check(m[1],'ipv6'))throw Error('跨网段请直接用浏览器打开校园网模式的邀请，请房主核对申请编号')
   const port=Number(m[2])
   const hosts=m[1].startsWith('fe80:')?interfaces.filter(a=>a.scopeid).map(a=>m[1]+'%'+a.scopeid):[m[1]]
   for(const hostname of hosts){
