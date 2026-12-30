@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {closingStep,speaker,speeches} from './closing'
+import {closingStep,closingVoice,closingLines} from './closing'
 import {caption} from './failure-editor'
 import {films,cliffAt,cliffWarningAt,rideLength,closingLength} from './films'
 import {model} from './uniform'
@@ -423,7 +423,7 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
     else if(!fight.life){
       const end=fight.deadTime-endingAt
       if(end<0)mix.theme('quiet')
-      else mix.theme('schoolScore',end<16.6?.52:1)
+      else mix.theme('schoolScore',end<16.6||end>=19&&end<22.6?.52:1)
     }else if(!fight.hp)mix.theme('quiet')
     else if(fight.transforming&&fight.elapsed<lastStandAt)mix.theme('firstScore',.24)
     else if(fight.phase)mix.theme('skyScore',fight.time<lastStandUntil?.46:1)
@@ -474,10 +474,10 @@ export function finalBattle(audio:Foley,mix:ReturnType<typeof mixer>){
       dialogueLeft=Math.max(0,dialogueLeft-wallDt)
     }
     if(!fight.life){
-      const t=fight.deadTime-endingAt,index=speaker(t)
+      const t=fight.deadTime-endingAt,index=closingVoice(t)
       if(index!==-1&&index!==speaking){
         speaking=index
-        const key=speeches[index]
+        const key=closingLines[index]
         spokenLength=mix.duration(key)
         mix.play(key)
       }

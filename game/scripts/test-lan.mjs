@@ -53,7 +53,7 @@ try{
   assert.equal(p.life,'bag');assert.equal(p.ttl,30)
   a.f=0;Object.assign(q,{x:p.x+.4,z:p.z});c.use=true;run(90);assert.equal(p.ttl,30)
   c.use=false;run(2);assert.ok(p.ttl<30)
-  c.use=true;run(239);assert.equal(p.life,'bag');run(1)
+  c.use=true;run(119);assert.equal(p.life,'bag');run(1)
   assert.equal(p.life,'free');assert.equal(p.hp,1)
   console.log('Simultaneous cabinet taps, exit CD, forced search, drops, pack and rescue OK')
   Object.assign(p,{x:tree.x,z:tree.z+tree.d/2+.6,tool:20})

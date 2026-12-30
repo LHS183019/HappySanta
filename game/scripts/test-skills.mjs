@@ -65,7 +65,7 @@ try{
     assert.equal(s.doors[i],4);assert.ok(clear(p,g));assert.equal(g.channel,'')
     at(p,docks[0]);b.tap=true;run(1);close(s.cableCD,20)
     run(200);close(s.cableCD,15);b.tap=true;run(1);assert.equal(p.ride,0)
-    s.launched=true;s.print=s.cut=[10,10];at(p,sleds[1],-sleds[1].d/2-.5);b.tap=true;run(1)
+    s.launched=true;s.print=[10,10];s.cut=[18,18];at(p,sleds[1],-sleds[1].d/2-.5);b.tap=true;run(1)
     assert.equal(p.life,'aboard');assert.equal(p.seat,1)
     for(const a of [p,q]){a.life='bag';a.ttl=25}
     run(1);assert.equal(s.phase,'end');assert.equal(s.win,false)

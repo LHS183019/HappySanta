@@ -270,9 +270,15 @@ try{
     act({...ghost,recover:1.5},{...ghost,active:0,bites:1})
     const bite=[count('hit4')+count('hit4b'),count('attack4'),count('attackShared'),count('blunt')]
     const z={...ghost,hero:5,active:0}
+    bank.stopIdle()
+    act({...z,mutter:0},{...z,mutter:1})
     act(z,{...z,searchTime:2.85})
     const early=count('search5')
     act({...z,searchTime:1.56},{...z,searchTime:1.48})
+    const beforeJump=count('jump5')
+    act({...z,warpLeft:.05,cool:0},{...z,warpLeft:0,cool:10})
+    const zhou=[count('idle5a'),early,count('search5'),beforeJump,count('jump5')]
+    const zhouLengths=['idle5a','search5','jump5'].map(id=>bank.duration(id))
     const normal=Math.random
     let pan,first,queued
     try{
@@ -292,7 +298,7 @@ try{
     }finally{Math.random=normal}
     await new Promise(ok=>setTimeout(ok,bank.duration('attack4')*1000+350))
     const levels=profiles(),legacy=readMix({feet:-3})
-    return {bite,pan,first,queued,done:count('hit4')+count('hit4b'),early,search:count('search5'),
+    return {bite,pan,first,queued,done:count('hit4')+count('hit4b'),zhou,zhouLengths,
       gift:['giftBell','rattle','zhouHum','surprise','laugh','laugh2','laugh3'].map(count),
       channels:['impact','thud','crack','pain1','down0','hit5b'].map(group),
       opposite:['ghost','survivor'].map(side=>channelGain(levels,side,'voice')>channelGain(levels,side,'victim')),
@@ -300,12 +306,40 @@ try{
   })
   assert.equal(checks.pan,1)
   assert.deepEqual(checks.bite,[1,0,0,0])
-  assert.deepEqual([checks.early,checks.search],[0,1])
+  assert.deepEqual(checks.zhou,[1,1,1,0,1])
+  checks.zhouLengths.forEach((n,i)=>assert.ok(Math.abs(n-[10.71,2.8,1.23][i])<.01))
+  console.log('Zhou idle, immediate search without retrigger, and independent gift jump OK',checks.zhouLengths)
   assert.deepEqual([checks.first,checks.queued,checks.done],[1,1,2])
   assert.deepEqual(checks.gift,[1,1,1,2,1,1,1])
   assert.deepEqual(checks.opposite,[true,false])
   assert.deepEqual(checks.legacy,[-3,-3])
   assert.deepEqual(checks.channels,['impact','impact','impact','victim','victim','voice'])
+  const panLines=await page.evaluate(()=>{
+    const {combat,group}=window.testAPI,b=window.bank
+    const base={hero:8,ghost:true,pack:-1,searchTime:0,recover:0,progress:0}
+    const act=(from,to,players=[])=>combat(b,{...base,...from},{...base,...to},0,1,1,true,players)
+    const changed=fn=>{
+      const before=b.stats().plays
+      fn()
+      return Object.entries(b.stats().plays).filter(([id,n])=>n>(before[id]||0)).map(([id])=>id)
+    }
+    const packed=()=>changed(()=>act({pack:3,progress:.99},{},[{id:3,life:'bag'}]))
+    const breach=()=>changed(()=>act({},{channel:'破坏房门',progress:.01}))
+    const ids=['hit8c','breach8','breach8b','packed8b']
+    b.stopIdle()
+    const hits=[1,2,3].map(take=>changed(()=>b.voice(8,'hit',0,1,take)))
+    return {cancel:changed(()=>act({pack:3},{})),packed:[packed(),packed()],breach:[breach(),breach()],hits,
+      voice:ids.map(group),durations:['attack8b','search7','tie','down2'].map(id=>b.duration(id)),
+      atonement:b.has('penanceStart')}
+  })
+  assert.deepEqual(panLines.cancel,[])
+  assert.deepEqual(panLines.packed.flat().sort(),['packed8','packed8b'])
+  assert.deepEqual(panLines.breach.flat().sort(),['breach8','breach8b'])
+  assert.ok(panLines.hits.flat().includes('hit8c'))
+  assert.deepEqual(panLines.voice,Array(4).fill('voice'))
+  panLines.durations.forEach((n,i)=>assert.ok(Math.abs(n-[1.133,1.878,.47,1.91][i])<.01))
+  assert.ok(panLines.atonement)
+  console.log('Pan hit / breach / completed pack rotation, cancellation, voice routing and clip lengths OK')
   assert.deepEqual(errors,[])
   console.log('Three floor families, no immediate repeats, chase loop and combat, cadence, directional prayer, preview and export OK')
 }finally{await browser.close()}

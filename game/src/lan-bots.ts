@@ -1,0 +1,289 @@
+import type {Input,Loot,Player,State} from './lan-rules'
+import {cutSeconds,printSeconds,step} from './lan-powers'
+import {clear,cutters,free,gap,inSight,lever,presses,shrines,sleds,tree,type Point} from './lan-map'
+import {distance,type Box} from './factory'
+import {westEdge} from './plant'
+
+// Only the host owns these paths. No route or perception state goes into snapshots.
+type Task='roam'|'fetch'|'deliver'|'rescue'|'heal'|'work'|'board'|'pray'|'flee'
+type Goal={task:Task,at:Point,box?:Box}
+const width=(100-westEdge)*2+1, size=width*125
+const cell=(x:number,z:number)=>Math.round((x-westEdge)*2)+width*Math.round((z+31)*2)
+const xOf=(i:number)=>westEdge+i%width*.5
+const zOf=(i:number)=>Math.floor(i/width)*.5-31
+const offsets=[1,-1,width,-width]
+const sector=(p:Point)=>Math.floor((p.x-westEdge)/10)*8+Math.floor((p.z+31)/8)
+const grids=new WeakMap<State,WalkGrid>()
+const brains=new WeakMap<Player,Brain>()
+
+function reached(p:Point,g:Goal,margin=0){
+  if(g.task==='flee')return false
+  if(g.task==='roam')return gap(p,g.at)<.23
+  const d=g.box?distance(p.x,p.z,g.box):gap(p,g.at)
+  return d<(g.task==='rescue'||g.task==='heal'?1.65:1.3)-margin&&clear(p,g.at,g.box)
+}
+class WalkGrid{
+  visited=new Float32Array(Math.ceil(width/20)*8)
+  open=new Uint8Array(size)
+  prev=new Int32Array(size)
+  queue=new Int32Array(size)
+  exits=new Int32Array(8)
+  values=new Float32Array(8)
+  escapeOrder=offsets.slice()
+  revision=-1
+  sync(s:State){
+    let revision=+s.launched
+    for(const door of s.doors)revision=revision*2+Number(door>0&&door<4)
+    if(this.revision===revision)return
+    this.revision=revision
+    for(let i=0;i<size;i++)this.open[i]=+free(xOf(i),zOf(i),false,s.launched,.33)
+  }
+  // Breadth-first search to a reachable interaction position, never the centre
+  // of a solid machine. Reuse the same scratch storage across all survivors.
+  route(s:State,p:Player,g:Goal,path:number[],avoid:boolean){
+    const {open,prev,queue}=this
+    prev.fill(-1)
+    if(avoid)for(const a of s.players){
+      if(a===p||a.locker>=0||a.ride||a.life==='dead'||a.life==='aboard')continue
+      const i=cell(a.x,a.z)
+      for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++)prev[i+j*width+k]=-2
+    }
+    let start=-1,best=Infinity
+    const origin=cell(p.x,p.z)
+    for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){
+      const i=origin+j*width+k
+      const d=(xOf(i)-p.x)**2+(zOf(i)-p.z)**2
+      if(open[i]&&d<best&&prev[i]===-1){start=i;best=d}
+    }
+    if(start<0)return false
+    let n=1,end=-1,score=-Infinity,depth=0,nextLayer=1
+    const flee=g.task==='flee'
+    const clearance=flee?Math.min(1.8,gap(p,g.at)):0
+    const directions=flee?this.escapeOrder:offsets
+    if(flee){
+      this.values.fill(-Infinity)
+      // For equal-length paths, put the steps away from the threat first.
+      const dx=p.x-g.at.x,dz=p.z-g.at.z
+      const x=dx<0?-1:1,z=dz<0?-width:width
+      directions[0]=Math.abs(dx)>Math.abs(dz)?x:z
+      directions[1]=directions[0]===x?z:x
+      directions[2]=-directions[1];directions[3]=-directions[0]
+    }
+    queue[0]=prev[start]=start
+    const q={x:0,z:0}
+    for(let j=0;j<n;j++){
+      const i=queue[j]
+      q.x=xOf(i);q.z=zOf(i)
+      if(flee){
+        // Search up to 13 m of walkable path. Prefer distance and corners
+        // that break sight, but don't take a shortcut through the hunter.
+        if(j===nextLayer){depth++;nextLayer=n}
+        const d=gap(q,g.at)
+        if(i!==start&&d<clearance)continue
+        if(depth>=2){
+          // Keep one candidate per direction. Only these need a sight test.
+          const dx=q.x-p.x,dz=q.z-p.z,ax=Math.abs(dx),az=Math.abs(dz)
+          const dir=ax<az*.414?(dz<0?0:1):az<ax*.414?(dx<0?2:3):4+(dx<0?2:0)+(dz<0?1:0)
+          const value=d+.25*Math.hypot(dx,dz)
+          if(value>this.values[dir]){this.values[dir]=value;this.exits[dir]=i}
+        }
+        if(depth>=26)continue
+      }else if(Math.abs(q.x-g.at.x)<4&&Math.abs(q.z-g.at.z)<4&&reached(q,g,.16)){
+        end=i;break
+      }
+      for(const delta of directions){
+        const k=i+delta
+        if(open[k]&&prev[k]===-1){prev[k]=i;queue[n++]=k}
+      }
+    }
+    if(flee){
+      const eye={...g.at,yaw:0}
+      const target={x:0,z:0,crouch:false}
+      for(let j=0;j<this.values.length;j++){
+        if(this.values[j]+2<=score)continue
+        const i=this.exits[j]
+        target.x=xOf(i);target.z=zOf(i)
+        eye.yaw=Math.atan2(target.x-eye.x,eye.z-target.z)
+        const safe=this.values[j]+(inSight(eye,target,s.launched)?0:2)
+        if(safe>score){score=safe;end=i}
+      }
+    }
+    if(end<0)return false
+    for(let k=end;k!==start;k=prev[k])path.push(k)
+    if(best>.04||!path.length)path.push(start)
+    return true
+  }
+}
+
+function visible(p:Player,b:Point,ignore?:Box){
+  const d=gap(p,b)
+  return d<=15&&(b.x-p.x)*Math.sin(p.yaw)-(b.z-p.z)*Math.cos(p.yaw)>=.45*d&&clear(p,b,ignore)
+}
+function claimed(team:Player[],p:Player,at:Point){
+  return team.some(a=>a!==p&&a.life==='free'&&brains.get(a)?.goal?.at===at)
+}
+function pick(s:State,p:Player,team:Player[],brain:Brain):Goal|undefined{
+  const goal=brain.goal
+  const possible=(a:Point)=>brain.blocked!==a||s.time>=brain.retry
+  // Bagged teammates are the one distress signal visible across the map.
+  if(!p.penance){
+    const bag=team.find(a=>a.life==='bag'&&possible(a)&&!claimed(team,p,a))
+    if(bag)return {task:'rescue',at:bag}
+  }
+  const powered=s.wire>=60||s.tree>=40
+  const printed=s.print.filter(v=>v>=printSeconds).length
+  const cut=s.cut.filter(v=>v>=cutSeconds).length
+  if(s.launched&&cut>=team.length&&printed>=team.length&&!p.grace&&!p.penance){
+    const seat=sleds.filter(possible).sort((a,b)=>gap(a,p)-gap(b,p))[0]
+    if(seat)return {task:'board',at:seat,box:seat}
+  }
+  if(p.penance){
+    const altar=shrines.find(a=>possible(a)&&(goal?.at===a||visible(p,a)))
+    if(altar)return {task:'pray',at:altar}
+    return
+  }
+  if(p.has&3&&possible(tree))return {task:'deliver',at:tree,box:tree}
+  if(p.has&16&&possible(lever))return {task:'deliver',at:lever,box:lever}
+  if(p.med&&!p.grace){
+    const ally=team.find(a=>a!==p&&!a.wrap&&!a.ride&&a.locker<0&&!a.grace&&
+      (a.life==='down'||a.life==='free'&&a.hp===1)&&possible(a)&&!claimed(team,p,a)&&
+      !team.some(m=>m.heal&&m.patient===a.id)&&(goal?.at===a&&gap(p,a)<15&&clear(p,a)||visible(p,a)))
+    if(ally)return {task:'heal',at:ally}
+  }
+  if(goal?.task==='work'&&p.working&&p.progress<1)return goal
+  let closest:Loot|undefined
+  for(const item of s.loot){
+    if(item.taken||item.kind>4||!possible(item)||claimed(team,p,item))continue
+    if(goal?.at===item)return goal
+    if(visible(p,item)&&(!closest||gap(item,p)<gap(closest,p)))closest=item
+  }
+  if(closest)return {task:'fetch',at:closest}
+  // Visiting a station is allowed only after seeing it, or delivering its part.
+  let station:Box|undefined
+  function consider(b:Box,single=false){
+    if(!possible(b)||goal?.at!==b&&!visible(p,b,b))return
+    if(single&&(claimed(team,p,b)||team.some(a=>a!==p&&a.working&&distance(a.x,a.z,b)<1.45)))return
+    if(!station||gap(p,b)<gap(p,station))station=b
+  }
+  if(!powered&&(s.installed&3)===3)consider(tree)
+  if(!s.launched&&(powered||(s.installed&16)))consider(lever)
+  const busy=(label:string)=>team.filter(a=>a!==p&&a.action===label&&a.job>=0).length
+  if((s.installed&12)===12&&printed+busy('打印礼签')<team.length)for(const b of presses)consider(b,true)
+  if(cut+busy('剪票根')<Math.min(printed,team.length))for(const b of cutters)consider(b,true)
+  if(station)return {task:'work',at:station,box:station}
+}
+
+class Brain{
+  goal?:Goal
+  path:number[]=[]
+  revision=-1
+  scan=0
+  retry=0
+  blocked?:Point
+  x=0;z=0;stalled=0
+  tx=0;tz=0
+  threat={x:0,z:0}
+  look=0;glance=0;fleeUntil=0
+  sense(s:State,p:Player,ghost:Player){
+    if(s.time<this.look)return
+    this.look=s.time+.1
+    const fleeing=this.fleeUntil>s.time
+    const rear=fleeing&&s.time>=this.glance
+    if(rear)this.glance=s.time+.65
+    const d=gap(p,ghost)
+    const seen=d<=15&&ghost.still<10&&(inSight(p,ghost,s.launched)||
+      (rear&&inSight({x:p.x,z:p.z,yaw:p.yaw+Math.PI},ghost,s.launched)))
+    if(seen||p.hurt>.5){
+      if(!fleeing)this.glance=s.time+.65
+      this.threat.x=ghost.x;this.threat.z=ghost.z
+      this.fleeUntil=s.time+2.5
+      if(!fleeing||Math.hypot(this.tx-ghost.x,this.tz-ghost.z)>1.5)this.scan=0
+    }
+  }
+  plan(s:State,p:Player,team:Player[],grid:WalkGrid){
+    this.scan=s.time+.2
+    grid.visited[sector(p)]=s.time
+    const wanted:Goal|undefined=this.fleeUntil>s.time?{task:'flee',at:this.threat}:pick(s,p,team,this)
+    let g=wanted??(this.goal?.task==='roam'?this.goal:undefined)
+    if(g&&this.goal?.at===g.at&&g.task===this.goal.task&&this.revision===grid.revision&&
+      (this.path.length||reached(p,g))&&this.stalled<.55&&Math.hypot(this.tx-g.at.x,this.tz-g.at.z)<1)return
+    this.path.length=0
+    this.revision=grid.revision
+    this.goal=undefined
+    if(!g){
+      // Spread out across less visited aisles without consulting hidden objects.
+      let best=Infinity
+      for(let n=0;n<96;n++){
+        const i=Math.floor(Math.random()*size)
+        if(!grid.open[i])continue
+        const at={x:xOf(i),z:zOf(i)}
+        const d=gap(p,at)
+        if(d<5)continue
+        const score=grid.visited[sector(at)]+d*.38+Math.random()*8
+        if(score<best){best=score;g={task:'roam',at}}
+      }
+      if(g)grid.visited[sector(g.at)]=s.time
+    }
+    if(!g)return
+    if(!reached(p,g)&&!grid.route(s,p,g,this.path,this.stalled>=.55)){
+      this.blocked=g.at;this.retry=s.time+2
+    }else{
+      this.goal=g;this.tx=g.at.x;this.tz=g.at.z
+    }
+    this.stalled=0;this.x=p.x;this.z=p.z
+  }
+}
+
+export function prepareRoutes(s:State){
+  let grid=grids.get(s)
+  if(!grid){grid=new WalkGrid();grids.set(s,grid)}
+  grid.sync(s)
+  return grid
+}
+
+export function survivorInput(s:State,p:Player,team:Player[],u:Input,ghost:Player){
+  let b=brains.get(p)
+  if(!b){b=new Brain();brains.set(p,b)}
+  u.f=u.r=0;u.run=u.tap=u.use=u.med=u.check=false;u.yaw=p.yaw
+  if(p.life!=='free'||p.stuck||p.ride||p.locker>=0){b.goal=undefined;b.scan=b.fleeUntil=0;return}
+  b.sense(s,p,ghost)
+  if(p.heal&&b.fleeUntil<=s.time)return
+  if(s.time>=b.scan)b.plan(s,p,team,prepareRoutes(s))
+  const g=b.goal
+  if(!g){
+    // A packed doorway may temporarily leave no grid route. Still break
+    // the interaction and try to move away while waiting for a new path.
+    if(b.fleeUntil>s.time){
+      u.yaw=Math.atan2(p.x-b.threat.x,b.threat.z-p.z)
+      u.f=1;u.run=true
+    }
+    return
+  }
+  if(reached(p,g)){
+    b.stalled=0
+    u.yaw=Math.atan2(g.at.x-p.x,p.z-g.at.z)
+    switch(g.task){
+      case 'roam':b.goal=undefined;b.scan=0;break
+      case 'rescue':u.use=true;break
+      case 'heal':u.med=true;break
+      case 'work':case 'pray':
+        u.tap=!p.autoUse
+        u.check=p.qte>0&&1-p.qte/2>=(p.passed?p.second:p.zone)+.09
+        break
+      default:u.tap=true;b.scan=0
+    }
+    return
+  }
+  while(b.path.length){
+    const i=b.path[b.path.length-1],dx=xOf(i)-p.x,dz=zOf(i)-p.z
+    if(Math.hypot(dx,dz)<.12){b.path.pop();continue}
+    u.yaw=Math.atan2(dx,-dz)
+    u.f=1;u.run=g.task==='flee'||g.task==='rescue'||g.task==='deliver'||g.task==='heal'
+    if(Math.hypot(p.x-b.x,p.z-b.z)>.26){b.x=p.x;b.z=p.z;b.stalled=0}
+    else b.stalled+=step
+    break
+  }
+  if(g.task==='flee'&&!b.path.length)b.scan=0
+}
+
+export const fetchTarget=(p:Player)=>brains.get(p)?.goal?.at

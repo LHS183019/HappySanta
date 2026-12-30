@@ -99,7 +99,11 @@ export const hall=[open(-13,0),open(0,10),open(13,-5),
   open(68,-5),open(80,10),open(93,2)]
 export const rooms=[open(4,-19),open(-13,21),open(37,-19),open(41,18.5),open(75,-19),open(92,13)]
 export const ornamentSites=[open(-16,-8),open(-8,14),open(8,2),open(25,-8),open(35,13),open(48,-6)]
-export const ticketSites=[open(31,3),open(40,-13),open(51,12),open(65,-10),open(74,9),open(87,-6),open(97,9)]
+export const ticketSites=[
+  [open(-14,5),open(-5,-12),open(6,12),open(14,-3)],
+  [open(31,3),open(40,-13),open(51,12)],
+  [open(65,-10),open(74,9),open(87,-6),open(97,9)]
+]
 export const supplies=racks.map(row=>row.map(([x,z,q])=>{
   const a=q*Math.PI/2
   for(const offset of [.67,.38,1.1,1.52]){

@@ -61,6 +61,7 @@ cut('unlatch','开柜子',0,.85)
 cut('relatch','关柜子',.58,1.77)
 cut('pursuit','巡逻铃声',.34,10.9)
 cut('warning','巡逻铃声2',2.72,.29)
+cut('penanceStart','有一些坏事发生了',0,.879)
 cut('liftGate','地图大闸开',.04,7.5)
 cut('punch','剪票根',1.49,.95)
 cut('stamp','压印机',.035,1.4)
@@ -121,11 +122,14 @@ for key,stem,a,b in [
     ('close6','老许/老许开柜',4.54,4.98),
     ('smashXu','老许/老许砸板',1.08,1.91),('smashXub','老许/老许砸板2',.88,1.63),
     ('reveal7','老王/老王解除隐身',.53,1.67),('reveal7b','老王/老王解除隐身2',.38,2.84),
-    ('search7','老王/老王开柜',.36,2.238),('search8','老潘/老潘开柜',.04,3.4),
+    ('search8','老潘/老潘开柜',.04,3.4),
     ('hit7','老王/老王命中1',0,2.19),('hit7b','老王/老王命中2',.7,4.34),
     ('hit8','老潘/老潘命中',.58,4.31),('hit8b','老潘/老潘命中2',.08,1.35),
+    ('hit8c','老潘/老潘命中3',1.13,3.98),
+    ('breach8','老潘/老潘砸门1',.45,3.23),('breach8b','老潘/老潘砸门2',.70,5.63),
+    ('packed8b','老潘/老潘扎袋子2',.64,3.53),
     ('packed8','老潘/老潘扎袋子',.94,6.81),
-    ('attack8','老潘/老潘挥刀1',.88,1.7),('attack8b','老潘/老潘挥刀2',.31,2.31),
+    ('attack8','老潘/老潘挥刀1',.88,1.7),('attack8b','老潘/老潘挥刀2',.397,1.53),
     ('idle7a','老王/老王默认语音1',.41,5.28),('idle7b','老王/老王默认语音2',.4,27.85),
     ('idle7c','老王/老王默认语音3',.42,2.88),
     ('idle8a','老潘/老潘默认语音1',.2,4.94),('idle8b','老潘/老潘默认语音2',.69,9.02),
@@ -133,6 +137,9 @@ for key,stem,a,b in [
     ('breach7','老王/老王砸门1',.38,4.93),('breach7b','老王/老王砸门2',.77,5.68),
     ('breach7c','老王/老王砸门3',.42,3.11)]:
     extract(key,'语音包/'+stem+'.m4a',a,b-a)
+# The second phrase is much quieter on the phone take. Lift only the tail.
+extract('search7','语音包/老王/老王开柜.m4a',.36,1.878,
+        "volume='1+1.55*clip((t-0.50)/0.48,0,1)':eval=frame")
 for i,(a,b) in enumerate([(.5,2.31),(.44,2.18),(.55,1.78),(.5,1.74),(.35,2.12),(.34,1.26)]):
     extract('attack7'+['','b','c','d','e','f'][i],f'语音包/老王/老王挥刀{i+1}.m4a',a,b-a)
 
@@ -141,8 +148,9 @@ for key,stem,a,b in [
     ('attack3','Jane挥刀1',.87,1.64),('attack4','青蒸挥刀1',.38,1.52),('attack5','老周挥刀1',.61,1.42),
     ('attackShared','三人共用挥刀1',.51,1.46),('hitShared','三人共用命中',.63,1.59),
     ('hit5','老周命中',.49,1.55),('search4','青蒸开柜',1.84,4.15),
+    ('search5','老周开柜',.30,3.10),
     ('idle3a','Jane默认语音',1.09,4.95),('idle3b','Jane老周共用默认语音1',1.11,11.36),
-    ('idle4a','青蒸默认语音1',1.73,12.3),('idle5a','老周默认语音',1.11,11.36)]:
+    ('idle4a','青蒸默认语音1',1.73,12.3),('idle5a','老周默认语音',1.55,12.26)]:
     extract(key,sisters+'多人模式/'+stem+'.m4a',a,b-a)
 for key,stem,a,b in [
     ('noticeJane','Jane发现玩家',1.48,4.13),
@@ -162,13 +170,17 @@ for speed,times in enumerate([
     for label,a,b in zip(['three','two','one','freeze'],times[1::2],times[2::2]):
         extract(label+str(speed),sisters+'单人模式/木头人倒数（'+times[0]+'）.m4a',a,b-a)
 for key,stem,a,b in [('mergeVoice','合成周静怡1',.92,3.22),('mergeOther','合成周静怡2',1.18,4.08),
-                    ('lament','天要亡我大宋',1.36,7.43),('lastStand','战至最后一刻',1.6,8.68)]:
+                    ('lament','天要亡我大宋',1.36,7.43),('lastStand','战至最后一刻',1.6,8.68),
+                    ('regret','终究是做错了',0,1.82),('releaseFrogs','我去把小奶蛙都放回家',.09,4.36),
+                    ('schoolLunch','是啊今天吃什么',1.25,5.19)]:
     extract(key,sisters+'剧情台词/'+stem+'.m4a',a,b-a)
 # Identical takes share one cut via mixer.recordings (including Jane 1/3).
 extract('laugh2',sisters+'单人模式/Jane笑声2.m4a',.56,3.38)
-# Keep the separate cries aligned to the three salvos, not to the phone's pauses.
+# Use one take per projectile. Compress the first three to fit 370 ms apart.
+for i,(a,b) in enumerate([(1.105,1.49),(1.49,1.89),(1.89,2.315),(2.315,2.806)],1):
+    extract(f'groundBolt{i}',sisters+'单人模式/一阶段远程飞弹.m4a',a,round(b-a,3),
+            f'atrim=duration={round(b-a,3)},atempo=1.18' if i<4 else 'anull')
 for key,stem,a,b in [
-    ('groundVolley','一阶段远程飞弹',1.09,2.89),
     ('groundArea','一阶段远程AoE',.54,1.39),
     ('skyBolt1','二阶段远程飞弹',2.29,2.82),
     ('skyBolt2','二阶段远程飞弹',3.10,3.66),
@@ -185,6 +197,6 @@ for key, name in [('persuadeXu','老许'),('persuadeWang','老王'),('persuade',
 multi='多人模式专用/'
 extract('bandage',multi+'包扎伤口.wav',.1,3)
 extract('wrap',multi+'装入麻袋*.wav',0,2.37)
-extract('tie',multi+'绑起麻袋*.mp3',5.53,1.95)
+extract('tie',multi+'绑起麻袋*.mp3',7.08,.47)
 extract('decorate',multi+'装饰圣诞树_LOOP.wav',.72,16.25)
 manifest.write_text(json.dumps(entries,ensure_ascii=False,indent=2,sort_keys=True)+'\n',encoding='utf8')

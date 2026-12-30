@@ -1,6 +1,12 @@
 // Cinematic time, independent of the recording length. The camera, acting and
 // subtitles all sample this timeline, including when a player replaces a take.
 export const speeches=['persuade','persuadeWang','persuadeXu'] as const
+export const closingLines=[...speeches,'regret','releaseFrogs','schoolLunch'] as const
+// Jingyi's reply has two takes under one caption. The last exchange is at school.
+const cues=[[1.5,5.1],[5.1,8.7],[8.7,12.3],[12.3,13.75],[13.75,16.6],[19,22.6]] as const
+export function closingVoice(t:number){
+  return cues.findIndex(([start,end])=>t+1e-8>=start&&t+1e-8<end)
+}
 // Indices in the character wardrobe. Stage each speaker in shot order.
 export const castOrder=[2,1,0] as const
 export const appeals=[
@@ -35,6 +41,8 @@ export function appeal(t:number){
   return appeals[line]
 }
 export function closingStep(t:number,dt:number,duration:number){
-  if(speaker(t)<0)return t<1.5?Math.min(dt,1.5-t):dt
-  return dt*shotSpan/Math.max(shotSpan,duration+tail)
+  const cue=cues[closingVoice(t)]
+  if(!cue)return t<1.5?Math.min(dt,1.5-t):t<19?Math.min(dt,19-t):dt
+  const span=cue[1]-cue[0]
+  return Math.min(cue[1]-t,dt*span/Math.max(span,duration+tail))
 }

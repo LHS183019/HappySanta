@@ -92,10 +92,10 @@
   },
   "attack8b.mp3": {
     "filter": "anull",
-    "length": 2.0,
+    "length": 1.133,
     "sha256": "25b3ed0047dc619fbb3f8a5c5daa1b19fbe5f213a4d452f5e73f1372c662f92c",
     "source": "语音包/老潘/老潘挥刀2.m4a",
-    "start": 0.31
+    "start": 0.397
   },
   "attackShared.mp3": {
     "filter": "anull",
@@ -159,6 +159,20 @@
     "sha256": "3762d715787ad809bdecd6621f82db7aeafeb44c4be74a19df7308dd204a32ba",
     "source": "语音包/老王/老王砸门3.m4a",
     "start": 0.42
+  },
+  "breach8.mp3": {
+    "filter": "anull",
+    "length": 2.78,
+    "sha256": "b4314ebd65a66c2de50469572979e26c52867dde2616cb6c18b37414c7a73827",
+    "source": "语音包/老潘/老潘砸门1.m4a",
+    "start": 0.45
+  },
+  "breach8b.mp3": {
+    "filter": "anull",
+    "length": 4.93,
+    "sha256": "b21f4d20e843f2d3337c3112676645631571b98cac5cbf257cae417a52111b2d",
+    "source": "语音包/老潘/老潘砸门2.m4a",
+    "start": 0.7
   },
   "breath.mp3": {
     "filter": "anull",
@@ -349,12 +363,33 @@
     "source": "语音包/Jane青蒸老周/单人模式/一阶段远程AoE.m4a",
     "start": 0.54
   },
-  "groundVolley.mp3": {
-    "filter": "anull",
-    "length": 1.8,
+  "groundBolt1.mp3": {
+    "filter": "atrim=duration=0.385,atempo=1.18",
+    "length": 0.385,
     "sha256": "5e975de63a593a64da241ed8529149d3934f7c6a867d566c272a7f0ac526e93f",
     "source": "语音包/Jane青蒸老周/单人模式/一阶段远程飞弹.m4a",
-    "start": 1.09
+    "start": 1.105
+  },
+  "groundBolt2.mp3": {
+    "filter": "atrim=duration=0.4,atempo=1.18",
+    "length": 0.4,
+    "sha256": "5e975de63a593a64da241ed8529149d3934f7c6a867d566c272a7f0ac526e93f",
+    "source": "语音包/Jane青蒸老周/单人模式/一阶段远程飞弹.m4a",
+    "start": 1.49
+  },
+  "groundBolt3.mp3": {
+    "filter": "atrim=duration=0.425,atempo=1.18",
+    "length": 0.425,
+    "sha256": "5e975de63a593a64da241ed8529149d3934f7c6a867d566c272a7f0ac526e93f",
+    "source": "语音包/Jane青蒸老周/单人模式/一阶段远程飞弹.m4a",
+    "start": 1.89
+  },
+  "groundBolt4.mp3": {
+    "filter": "anull",
+    "length": 0.491,
+    "sha256": "5e975de63a593a64da241ed8529149d3934f7c6a867d566c272a7f0ac526e93f",
+    "source": "语音包/Jane青蒸老周/单人模式/一阶段远程飞弹.m4a",
+    "start": 2.315
   },
   "hard1.wav": {
     "filter": "",
@@ -433,6 +468,13 @@
     "source": "语音包/老潘/老潘命中2.m4a",
     "start": 0.08
   },
+  "hit8c.mp3": {
+    "filter": "anull",
+    "length": 2.85,
+    "sha256": "aad96502021d87b2f27c24b2be044277ae64ce7f653fff310a44bdf211ac2949",
+    "source": "语音包/老潘/老潘命中3.m4a",
+    "start": 1.13
+  },
   "hitShared.mp3": {
     "filter": "anull",
     "length": 0.9600000000000001,
@@ -470,10 +512,10 @@
   },
   "idle5a.mp3": {
     "filter": "anull",
-    "length": 10.25,
-    "sha256": "530fa406614dcb3059c9204f1624518604624b21ac97cd9f637f0781f01f18a1",
+    "length": 10.709999999999999,
+    "sha256": "1c5370c4f878394cc5e2c857d7ada0d1f9bf44389c84093126f281c43242ad9f",
     "source": "语音包/Jane青蒸老周/多人模式/老周默认语音.m4a",
-    "start": 1.11
+    "start": 1.55
   },
   "idle6a.mp3": {
     "filter": "anull",
@@ -685,6 +727,13 @@
     "source": "语音包/老潘/老潘扎袋子.m4a",
     "start": 0.94
   },
+  "packed8b.mp3": {
+    "filter": "anull",
+    "length": 2.8899999999999997,
+    "sha256": "b202e0751bd148b68b3ef464c158bcad305d41be11eb024e8c6f133cb7c4a0af",
+    "source": "语音包/老潘/老潘扎袋子2.m4a",
+    "start": 0.64
+  },
   "pain0.mp3": {
     "filter": "anull",
     "length": 1.13,
@@ -705,6 +754,13 @@
     "sha256": "e2eaf570c5df9dffa87d62fd6af0862961a5647684a26eeda47d05cbb83a4636",
     "source": "语音包/奶蛙受击.mp3",
     "start": 0.04
+  },
+  "penanceStart.wav": {
+    "filter": "",
+    "length": 0.879,
+    "sha256": "58a16863d12e2bbab51c1da3b2d7a8912d4c4f0435909f273a8e07c3bf097120",
+    "source": "有一些坏事发生了.wav",
+    "start": 0
   },
   "persuade.mp3": {
     "filter": "anull",
@@ -769,12 +825,26 @@
     "source": "老周箱子抖动(需要裁剪).ogg",
     "start": 0.14
   },
+  "regret.mp3": {
+    "filter": "anull",
+    "length": 1.82,
+    "sha256": "fedb06044f5e8b49a56cd9327ed35fc038502c572310c5962664426d12c36dfb",
+    "source": "语音包/Jane青蒸老周/剧情台词/终究是做错了.m4a",
+    "start": 0
+  },
   "relatch.wav": {
     "filter": "",
     "length": 1.77,
     "sha256": "462808e1fd80c981b0f5226176ec9e544357d1d539795fb2970f93f8bd545f39",
     "source": "关柜子.wav",
     "start": 0.58
+  },
+  "releaseFrogs.mp3": {
+    "filter": "anull",
+    "length": 4.2700000000000005,
+    "sha256": "49ec9a8eb6d850f108fdb16c1381df5f7faac4dc4af0dbfe70a967a89536fcd3",
+    "source": "语音包/Jane青蒸老周/剧情台词/我去把小奶蛙都放回家.m4a",
+    "start": 0.09
   },
   "reveal7.mp3": {
     "filter": "anull",
@@ -790,12 +860,26 @@
     "source": "语音包/老王/老王解除隐身2.m4a",
     "start": 0.38
   },
+  "schoolLunch.mp3": {
+    "filter": "anull",
+    "length": 3.9400000000000004,
+    "sha256": "2139ad913cef243654810c2195814501bc78507b0a26b3892ab36ccd60a8d1aa",
+    "source": "语音包/Jane青蒸老周/剧情台词/是啊今天吃什么.m4a",
+    "start": 1.25
+  },
   "search4.mp3": {
     "filter": "anull",
     "length": 2.3100000000000005,
     "sha256": "a8547e3d978db05d624f01bf72eac31ca32726eddbdd6fd0614290d94ae2f0b1",
     "source": "语音包/Jane青蒸老周/多人模式/青蒸开柜.m4a",
     "start": 1.84
+  },
+  "search5.mp3": {
+    "filter": "anull",
+    "length": 2.8000000000000003,
+    "sha256": "a3247d22809dc3228972c39a5adcc2de5badc3aa2979e2c652ab2d14101477d2",
+    "source": "语音包/Jane青蒸老周/多人模式/老周开柜.m4a",
+    "start": 0.3
   },
   "search6.mp3": {
     "filter": "anull",
@@ -805,8 +889,8 @@
     "start": 1.43
   },
   "search7.mp3": {
-    "filter": "anull",
-    "length": 1.8780000000000001,
+    "filter": "volume='1+1.55*clip((t-0.50)/0.48,0,1)':eval=frame",
+    "length": 1.878,
     "sha256": "2c471255028b0f82f68406fcb67697fadb3eddacafe7e9f63f671481beaefae9",
     "source": "语音包/老王/老王开柜.m4a",
     "start": 0.36
@@ -988,10 +1072,10 @@
   },
   "tie.mp3": {
     "filter": "anull",
-    "length": 1.95,
+    "length": 0.47,
     "sha256": "63cfbc7c2853c1ee22358fe60fb5ef92d6c9ea720212c5f76fa27404a95555f7",
     "source": "多人模式专用/绑起麻袋（需要剪辑）.mp3",
-    "start": 5.53
+    "start": 7.08
   },
   "two0.mp3": {
     "filter": "anull",

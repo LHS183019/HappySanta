@@ -3,6 +3,7 @@ import {distance} from './factory'
 import type {Player,State,Input} from './lan-rules'
 
 export const step=.025
+export const printSeconds=10,cutSeconds=18
 export const countdown=(value:number)=>value<=step+1e-8?0:value-step
 export const powers=[
   ['筋肉之力','受击加速额外持续 1 秒。致命一击后还能行动 10 秒，随后倒地。'],
@@ -67,7 +68,7 @@ export function shrine(p:Player){
 export function devotion(p:Player,u:Input){
   if(p.life!=='free')return false
   const near=!p.ride&&p.locker<0&&shrine(p)>=0
-  const praying=near&&!u.f&&!u.r&&p.autoUse&&!p.moving&&!p.heal&&!p.stuck
+  const praying=near&&(!p.bot||p.penance)&&!u.f&&!u.r&&p.autoUse&&!p.moving&&!p.heal&&!p.stuck
   if(p.penance){
     if(praying){
       p.prayed=Math.min(15,p.prayed+step)
@@ -124,9 +125,9 @@ export function sabotage(s:State,g:Player){
   if(near(tree)&&s.tree>0&&s.tree<40)return 0
   if(near(lever)&&s.wire>0&&s.wire<60&&!s.launched)return 1
   const i=presses.findIndex(near)
-  if(i>=0&&s.print.some((v,j)=>v>0&&v<10&&s.pressAt[j]===i))return i+2
+  if(i>=0&&s.print.some((v,j)=>v>0&&v<printSeconds&&s.pressAt[j]===i))return i+2
   const j=cutters.findIndex(near)
-  return j>=0&&s.cut.some((v,k)=>v>0&&v<10&&s.cutAt[k]===j)?j+4:-1
+  return j>=0&&s.cut.some((v,k)=>v>0&&v<cutSeconds&&s.cutAt[k]===j)?j+4:-1
 }
 function damageWork(s:State,id:number){
   if(id===0)s.tree=Math.max(0,s.tree-15)
@@ -135,7 +136,7 @@ function damageWork(s:State,id:number){
     const jobs=id>=4?s.cut:s.print,at=id>=4?s.cutAt:s.pressAt
     let left=15
     for(let i=0;i<jobs.length&&left>0;i++){
-      if(at[i]!==id-(id>=4?4:2)||jobs[i]>=10)continue
+      if(at[i]!==id-(id>=4?4:2)||jobs[i]>=(id>=4?cutSeconds:printSeconds))continue
       const lost=Math.min(left,jobs[i])
       jobs[i]-=lost;left-=lost
     }

@@ -13,6 +13,7 @@ const voiceSlots={
   yourTurn:['青蒸 · 轮到你了',.84],myTurn:['青蒸 · 轮到我了',.84],myTurnb:['青蒸 · 轮到我了 2',.84],
   laugh2:['Jane · 笑声 2',.92],laugh3:['Jane · 笑声 3',.92],
   persuadeXu:['老许 · 说服',.9],persuadeWang:['老王 · 说服',.9],persuade:['老潘 · 说服',.9],
+  regret:['周静怡 · 终究是做错了',.9],releaseFrogs:['周静怡 · 放小奶蛙回家',.9],schoolLunch:['周静怡 · 今天吃什么',.9],
   hit4b:['青蒸 · 命中 2',.85],hit5b:['老周 · 命中 2',.85],
   snicker:['青蒸 · 靠近偷笑',.75],zhouHum:['老周 · 礼盒哼歌',.5],
   mergeOther:['三姐妹 · 合体（叠声）',.76],lament:['周静怡 · 天要亡我大宋',.95],lastStand:['周静怡 · 战至最后一刻',.95],
@@ -20,7 +21,8 @@ const voiceSlots={
   surprise:['老周 · 跳出',.9],caughtZhou:['老周 · 抓到',1],mergeVoice:['三姐妹 · 合体',1],
   battle1:['周静怡 · 登场',1],battle2:['周静怡 · 转阶段',1],battle3:['周静怡 · 归校',1],
   battleDash:['周静怡 · 冲刺',.86],battleSlash:['周静怡 · 挥刀',.86],battleSpin:['周静怡 · 旋舞',.86],
-  groundVolley:['周静怡 · 一阶段飞弹',.78],groundArea:['周静怡 · 一阶段范围攻击',.77],
+  groundBolt1:['周静怡 · 飞弹 1',.73],groundBolt2:['周静怡 · 飞弹 2',.73],
+  groundBolt3:['周静怡 · 飞弹 3',.75],groundBolt4:['周静怡 · 飞弹 4',.78],groundArea:['周静怡 · 一阶段范围攻击',.77],
   skyBolt1:['周静怡 · 凌空飞弹 1',.69],skyBolt2:['周静怡 · 凌空飞弹 2',.7],skyBolt3:['周静怡 · 凌空飞弹 3',.76],
   skyRain1:['周静怡 · 剑雨 1',.78],skyRain2:['周静怡 · 剑雨 2',.78],skyLand:['周静怡 · 坠击落地',.76],
   intro3:['Jane · 登场',.85],  attack3:['Jane · 挥击',.85],  search3:['Jane · 搜柜',.85],
@@ -42,7 +44,8 @@ const voiceSlots={
   attack7e:['老王 · 挥击 5',.85],attack7f:['老王 · 挥击 6',.85],
   hit7:['老王 · 命中',.85],hit7b:['老王 · 命中 2',.85],breach7b:['老王 · 破门 2',.85],breach7c:['老王 · 破门 3',.85],
   reveal7:['老王 · 解除隐身',.85],reveal7b:['老王 · 解除隐身 2',.85],
-  attack8b:['老潘 · 挥击 2',.85],hit8:['老潘 · 命中',.85],hit8b:['老潘 · 命中 2',.85],packed8:['老潘 · 扎袋',.85],
+  attack8b:['老潘 · 六脉神剑',.85],hit8:['老潘 · 命中',.85],hit8b:['老潘 · 命中 2',.85],hit8c:['老潘 · 命中 3',.85],
+  breach8b:['老潘 · 破门 2',.85],packed8:['老潘 · 扎袋',.85],packed8b:['老潘 · 扎袋 2',.85],
   attack6b:['老许 · 挥击 2',.85],frogCry:['奶蛙 · 蛙啸',.83],
   pain0:['奶格玛 · 受击',.82],down0:['奶格玛 · 倒地',.9],
   pain1:['牛来 · 受击',.82],down1:['牛来 · 倒地',.84],
@@ -78,6 +81,7 @@ const slots = {
   eggHit1:['奶弹命中 · 1',.33],eggHit2:['奶弹命中 · 2',.55],
   dodge1:['玩家闪避 · 1',.55],dodge2:['玩家闪避 · 2',.64],
   warning:['校准预警',.48],swingDoor:['打开房门',.55],latchDoor:['关上房门',.55],
+  penanceStart:['虔诚耗尽 · 开始赎罪',.41],
   calibrate:['校准命中',.55],checkDone:['校准通过',.46],perfectCheck:['完美校准',.43],
   longSword:['长剑 · 收招',.42],blunt:['钝器 · 挥动',.5],longBlunt:['钝器 · 旋转',.45],thud:['钝器 · 命中',.58],
   whip1:['长鞭 · 挥动',.55],whip2:['长鞭 · 回甩',.48],crack:['长鞭 · 命中',.57],
@@ -88,7 +92,7 @@ const keys=Object.keys(slots) as Slot[]
 const recordings:Partial<Record<Slot,string>>={
   laugh:'hit5',laugh3:'idle3a',hit4b:'caughtQingb',hit5b:'caughtZhou',
   battleDash:'attack5',battleSlash:'attackShared',battleSpin:'attack4',
-  hit3:'caughtJaneb',frenzy3:'caughtJanec',search3:'noticeJane',hit4:'snicker',idle4b:'myTurnb',search5:'surprise',jump5:'surprise',
+  hit3:'caughtJaneb',frenzy3:'caughtJanec',search3:'noticeJane',hit4:'snicker',idle4b:'myTurnb',jump5:'surprise',
   gate:'liftGate',cut:'punch',press:'stamp',lever:'switch',paper:'listOpen',name:'pickupA',address:'pickupB',tree:'success',star:'pickupB',walk:'hard1',light:'lightOn',door:'push',hinge:'unlatch',leave:'relatch',boot:'boots1',heel:'heels1',fold:'listOpen',repair:'adjust',miss:'errorClick',checkDone:'pickupB',perfectCheck:'success'}
 const clipURL=(id:Slot)=>{
   const base='../audio/'+(recordings[id]??id)
@@ -217,10 +221,11 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false,songs?:Record<
   function start(menu=false){
     const ctx=audio.ctx
     if(!ctx||!audio.master)return
+    const resuming=suspended
     suspended=false
     audio.effects(!menu)
     if(bus){
-      if(menu){
+      if(menu||resuming){
         silencePrayer()
         bus.gain.setTargetAtTime(slots.score[1],ctx.currentTime,.45)
         filter?.frequency.setTargetAtTime(3100,ctx.currentTime,.36)
@@ -528,7 +533,7 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false,songs?:Record<
   }
   function hush(){
     silencePrayer();suspended=true
-    if(bus&&audio.ctx)bus.gain.setTargetAtTime(musicPlayer?.theme==='schoolScore'?.12:.025,audio.ctx.currentTime,.36)
+    if(bus&&audio.ctx)bus.gain.setTargetAtTime(musicPlayer?.theme==='schoolScore' ? .12 : .025,audio.ctx.currentTime,.36)
   }
   // The audition channel is deliberately independent of the in-game mute bus.
   const dialog=document.createElement('dialog');dialog.id='audio-edit'
@@ -660,9 +665,9 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false,songs?:Record<
   const voices=keys.filter(k=>k in voiceSlots||k in counts||['laugh','hum','three','two','one','freeze','giggle','roar'].includes(k))
   const groups=[
     'score chaseScore giftBell rattle lid walk hard2 hard3 wood1 wood2 wood3 soft1 soft2 soft3 boot boots2 boots3 heel heels2 heels3 drag hinge leave door shut gate paper fold light lightOff sputter star tree name address press lever cut boat'.split(' '),
-    'score lid walk hard2 hard3 wood1 wood2 wood3 soft1 soft2 soft3 boot boots2 boots3 heel heels2 heels3 drag hinge leave swingDoor latchDoor gate paper star tree name address press cut boat warning calibrate checkDone perfectCheck miss pursuit slash impact longSword blunt longBlunt thud whip1 whip2 crack wrap tie bandage decorate pray repair'.split(' '),
+    'score lid walk hard2 hard3 wood1 wood2 wood3 soft1 soft2 soft3 boot boots2 boots3 heel heels2 heels3 drag hinge leave swingDoor latchDoor gate paper star tree name address press cut boat warning calibrate checkDone perfectCheck miss pursuit slash impact longSword blunt longBlunt thud whip1 whip2 crack wrap tie bandage decorate pray penanceStart repair'.split(' '),
     ['score','chaseScore','firstScore','skyScore','schoolScore','blade','thud','crack','egg','eggHit1','eggHit2','dodge1','dodge2','slam','slash','longSword','impact','battleDash','battleSlash','battleSpin',
-      'groundVolley','groundArea','skyBolt1','skyBolt2','skyBolt3','skyRain1','skyRain2','skyLand','persuadeXu','persuadeWang','persuade','down1','down2'],voices
+      'groundBolt1','groundBolt2','groundBolt3','groundBolt4','groundArea','skyBolt1','skyBolt2','skyBolt3','skyRain1','skyRain2','skyLand','persuadeXu','persuadeWang','persuade','regret','releaseFrogs','schoolLunch','down1','down2'],voices
   ] as Slot[][]
   let tab=multiplayer?1:0
   const tabs=['单人模式','多人模式','终战','角色语音'].map((name,i)=>{

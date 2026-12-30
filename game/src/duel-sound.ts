@@ -23,8 +23,9 @@ export function duelSound(mix:Play,enemy:Duel['enemy'],event:Event,index=0,phase
   }else if(event==='hurt'){
     mix.play('impact',0,1.1)
   }else if(event==='charge'){
-    if(enemy==='volley'&&!phaseTwo)mix.play('groundVolley')
     if(enemy==='rain')mix.variation('skyRain',['skyRain1','skyRain2'])
+  }else if(event==='bolt'&&!phaseTwo){
+    mix.play((['groundBolt1','groundBolt2','groundBolt3','groundBolt4'] as const)[index])
   }else if(event==='bolt'&&phaseTwo){
     const pan=[-.26,.24,0][index]
     mix.play((['skyBolt1','skyBolt2','skyBolt3'] as const)[index],pan)

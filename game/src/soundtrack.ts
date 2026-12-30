@@ -38,7 +38,10 @@ export function soundtrack(ctx:AudioContext,bus:GainNode,ambient:GainNode,
   }
   function select(next:Theme,amount=1,reload=false){
     if(theme===next&&!reload){
-      if(level!==amount&&current)fade(current.gain,musicSlots[current.id][1]*amount,.65)
+      if(level!==amount){
+        if(current)fade(current.gain,musicSlots[current.id][1]*amount,.65)
+        else if(next==='score')fade(ambient,amount,.65)
+      }
       level=amount
       return
     }
@@ -49,7 +52,7 @@ export function soundtrack(ctx:AudioContext,bus:GainNode,ambient:GainNode,
       fade(old.gain,0,.72)
       window.setTimeout(old.stop,850)
     }
-    fade(ambient,next==='score'?1:0,.85)
+    fade(ambient,next==='score'?amount:0,.85)
     if(!isSong(next))return
     const track=current=stream(next,next==='chaseScore'?chasePosition:0)
     fade(track.gain,musicSlots[next][1]*amount,.85)
@@ -57,7 +60,8 @@ export function soundtrack(ctx:AudioContext,bus:GainNode,ambient:GainNode,
       if(current===track)started(next)
     }).catch(()=>{
       if(current!==track)return
-      track.stop();current=undefined;theme='score';fade(ambient,1,.4)
+      // Keep the requested theme latched: a bad file must not retry every tick.
+      track.stop();current=undefined;fade(ambient,1,.4)
       console.warn('配乐未能播放，恢复环境配乐',next)
     })
   }

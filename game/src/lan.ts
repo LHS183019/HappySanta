@@ -8,7 +8,7 @@ import {merge} from './lan-delta'
 import './lan.css'
 import {stage} from './lan-art'
 import {boxes,tree,lever,sleds,presses,cutters,cableZ,ventZ} from './lan-map'
-import {initial,idle,living,powered,access,done,labels,roster,type Player,type State} from './lan-rules'
+import {initial,idle,living,powered,access,done,cutDone,labels,roster,type Player,type State} from './lan-rules'
 
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const screenRoot=$('screen'),canvas=$<HTMLCanvasElement>('stage')
@@ -249,11 +249,11 @@ function matchHUD(p:Player,s:State){
   const goal=access(s)?'登车 '+team.filter(a=>a.life==='aboard').length+' / '+need:
     powered(s)?s.launched?'雪橇已到站':'前往三区拉闸':'点亮树或接电'
   const task=(i:number,name:string,n:string,ready:boolean)=>'<span class="'+(ready?'lit':'')+'">'+icons[i]+name+' '+(ready?'✓':n)+'</span>'
-  const printed=done(s.print),cut=done(s.cut)
+  const printed=done(s.print),cut=cutDone(s)
   // Skip assembling SVG and escaped names while only positions change.
   const prior=shown
   if(!prior||prior.installed!==s.installed||prior.launched!==s.launched||(prior.tree>=40)!==(s.tree>=40)||
-    (prior.wire>=60)!==(s.wire>=60)||done(prior.print)!==printed||done(prior.cut)!==cut||
+    (prior.wire>=60)!==(s.wire>=60)||done(prior.print)!==printed||cutDone(prior)!==cut||
     prior.players.length!==s.players.length||s.players.some((a,i)=>{
       const b=prior.players[i]
       return a.id!==b.id||a.life!==b.life||a.hp!==b.hp||a.has!==b.has||Math.ceil(a.ttl)!==Math.ceil(b.ttl)
@@ -398,7 +398,7 @@ function sound(old:Player,p:Player,prior:State){
     if(a.ghost)mix.trackIdle(a===p?0:panFrom(p,a),voiceGain)
     if(before&&gain){
       const side=a===p?0:panFrom(p,origin)
-      if(a.ghost)combat(mix,before,a,side,gain,voiceGain,state.players.some(s=>danger(s,a)>0))
+      if(a.ghost)combat(mix,before,a,side,gain,voiceGain,state.players.some(s=>danger(s,a)>0),state.players)
       else if(a.life==='down'&&before.life!=='down')mix.voice(a.hero,'down',side,gain)
       else if(a.hurt>before.hurt||a.hp<before.hp&&a.life==='free')mix.voice(a.hero,'pain',side,gain)
       if(a.working&&a.action!=='装饰圣诞树'&&!a.stall&&(!before.working||now>=(toolsAt.get(a.id)??0))){
@@ -419,6 +419,7 @@ function sound(old:Player,p:Player,prior:State){
   }
   if(old.locker!==p.locker)mix.play(p.locker>=0?'hinge':'leave')
   if(p.stuck>old.stuck)mix.play('freeze')
+  if(!old.penance&&p.penance>0)mix.play('penanceStart')
   if(p.feedback!==old.feedback)mix.play(p.result<0?'miss':p.result===1?'calibrate':p.result===3?'perfectCheck':'checkDone')
   if(p.working&&old.untilCheck>.45&&p.untilCheck<=.45)mix.play('warning')
   if(g?.hero===7&&g.still>=10&&(prior.players.find(a=>a.id===g.id)?.still??10)<10)mix.play('hushWang')
@@ -430,7 +431,7 @@ function sound(old:Player,p:Player,prior:State){
   if(p.life==='aboard'&&old.life!=='aboard')mix.play('boat')
   const wrap=p.wrap|| (p.pack>=0?p.progress:0),before=old.wrap||(old.pack>=0?old.progress:0)
   if(wrap>=.38&&before<.38)mix.play('wrap')
-  if(wrap>=.77&&before<.77)mix.play('tie')
+  if(wrap>=.79&&before<.79)mix.play('tie')
   if(p.alarm&~old.alarm||p.active>old.active||p.warpLeft>old.warpLeft)mix.play('lid')
   if(p.flourish>old.flourish)mix.play('tree')
   if(p.channel!==old.channel&&p.hero===5)mix.play('lid')

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {Duel,waves,waveStep,lastStandAt,sealAt,fusionStart,domainTime} from '../src/duel.ts'
 import {duelSound} from '../src/duel-sound.ts'
-import {speeches,speaker,appeal,appeals,castOrder,closingStep} from '../src/closing.ts'
+import {closingLines,closingVoice,appeal,appeals,castOrder,closingStep} from '../src/closing.ts'
 for(const fps of [24,60,120]){
-  const lengths=[10.601,6.506,5.567],shots=[],seen=new Map()
+  const lengths=[10.601,6.506,5.567,1.82,4.27,3.94],shots=[],seen=new Map()
   const dt=1/fps
   for(const retry of [false,true]){
     const plays=[]
@@ -31,30 +31,51 @@ for(const fps of [24,60,120]){
   assert.ok(Math.abs(d.time-start-(domainTime-lastStandAt))<dt+1e-7)
   let time=0
   for(let frame=0;time<23;frame++){
-    const i=speaker(time)
+    const i=closingVoice(time)
     if(i>=0){
-      if(!shots[i])shots.push({key:speeches[i],start:frame/fps})
+      if(!shots[i])shots.push({key:closingLines[i],start:frame/fps})
       shots[i].end=(frame+1)/fps
       const line=appeal(time)
-      if(!seen.has(line))seen.set(line,frame/fps-shots[i].start)
+      if(line&&!seen.has(line))seen.set(line,frame/fps-shots[i].start)
     }else assert.equal(appeal(time),'')
     time+=closingStep(time,1/fps,lengths[i])
   }
-  assert.deepEqual(shots.map(s=>s.key),['persuade','persuadeWang','persuadeXu'])
+  assert.ok(time>=23)
+  assert.deepEqual(shots.map(s=>s.key),['persuade','persuadeWang','persuadeXu','regret','releaseFrogs','schoolLunch'])
   assert.deepEqual(castOrder,[2,1,0])
   assert.deepEqual([...seen.keys()],appeals)
   const cuts=[0,4,6.95,0,2.34,0,1.24,3.60]
   ;[...seen.values()].forEach((t,i)=>assert.ok(Math.abs(t-cuts[i])<2*dt))
   shots.forEach(({start,end},i)=>assert.ok(end-start>=lengths[i]))
 }
-console.log('Immediate lift, three uncut appeals and eight caption cues at 24/60/120 fps OK')
+console.log('Immediate lift, six uncut closing lines and eight appeal captions at 24/60/120 fps OK')
 function setup(){
   const sounds=[]
   const mix={play:(id,pan,volume,rate)=>sounds.push({id,pan,volume,rate,t:d.time}),
     variation:key=>mix.play(key)}
-  const d=new Duel((event,row)=>duelSound(mix,d.enemy,event,row),true)
+  const d=new Duel((event,row)=>duelSound(mix,d.enemy,event,row,d.phase),true)
   return {d,sounds}
 }
+for(const fps of [24,60,120]){
+  for(const phase of [false,true]){
+    const {d,sounds}=setup()
+    Object.assign(d,{phase,state:'windup',enemy:'volley',wait:.1,duration:.1})
+    const shots=[]
+    for(let i=0;i<1.47*fps;i++){
+      const last=d.blades.at(-1)
+      d.tick(1/fps,0,0)
+      if(d.blades.length&&d.blades.at(-1)!==last)shots.push(d.time)
+    }
+    const voices=sounds.filter(s=>/^(sky|ground)Bolt/.test(s.id))
+    assert.deepEqual(voices.map(s=>s.id),Array.from({length:phase?3:4},(_,i)=>(phase?'sky':'ground')+'Bolt'+(i+1)))
+    assert.deepEqual(voices.map(s=>s.t),shots)
+  }
+  const {d,sounds}=setup()
+  d.enterDomain()
+  for(let i=0;i<22*fps;i++)d.tick(1/fps,1,0)
+  assert.deepEqual(sounds.map(s=>s.id).filter(id=>id==='skyRain'||id==='skyLand'),['skyRain','skyRain','skyLand'])
+}
+console.log('Each projectile launch, both sword rains and landing at 24/60/120 fps OK')
 for(const fps of [24,60,120]){
   const {d,sounds}=setup()
   Object.assign(d,{energy:100,phase:true,state:'recover',wait:3})

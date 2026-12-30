@@ -151,7 +151,25 @@ export type Lines=Record<string,string>
 export const original:Lines={factory:'你没能离开工厂',duel:'你倒在了周静怡的剑下',manor:'你成了第四个纸人',
   retry:'重来一次',home:'返回标题',...Object.fromEntries([...scenes,...captions].map(s=>[s[2],s[4]])),
   freeze:'没玩过木头人吗？',follow:'没玩过木头人吗？',chase:'她曾是女子组长跑冠军',locker:'她不是瞎子',
-  gift:'喜欢这个圣诞礼物吗？',duel1:'周大将军风韵犹存、宝刀未老',duel2:'提示：善用闪避'}
+  gift:'喜欢这个圣诞礼物吗？',duel1:'周大将军风韵犹存、宝刀未老',duel2:'提示：善用闪避',
+  "sub.wake.5":"[ 1 ]  消耗能力饮料（获得短暂加速）",
+  "sub.wake.6":"[ C ] 蹲下（更难被发现）",
+  "sub.wake.9":"轻触饮料罐可消耗能力饮料获得加速",
+  "sub.sisters.6":"木头人",
+  "sub.stock.0":"装入电池，手电重新亮了",
+  "sub.stock.3":"能力饮料用完了...",
+  "sub.stock.5":"没有电池了...",
+  "sub.stock.7":"电量耗尽...",
+  "sub.school.5":"周静怡　终究是做错了...我去把小奶娃都放回家吧",
+  "sub.school.7":"周静怡　是啊，今天吃什么？",
+  "sub.factoryNote.0":"谁留下的纸条...?",
+  "sub.factoryNote.1":"有什么打开了...",
+  "sub.factoryNote.2":"这是...三胞胎?",
+  "sub.factoryNote.3":"写满了地址",
+  "sub.factoryNote.4":"工人留下的吗",
+  "sub.factoryNote.5":"雪橇已放行",
+  "sub.factoryNote.6":"存根已剪，可以登上雪橇了"
+}
 export const limit=(id:string)=>id==='retry'||id==='home'?8:['factory','manor','duel'].includes(id)?20:96
 const format='HappySanta.failures.1'
 export function encode(lines:Lines){return JSON.stringify({format,lines},null,2)}

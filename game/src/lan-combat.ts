@@ -1,4 +1,4 @@
-import {hitTime,searchDuration,strikeStart,type Player} from './lan-rules'
+import {hitTime,strikeStart,type Player} from './lan-rules'
 import type {mixer} from './mixer'
 
 type SoundBank=Pick<ReturnType<typeof mixer>,'play'|'voice'|'stopIdle'|'has'>
@@ -9,7 +9,7 @@ export function voiceLevel(g:Player,distance:number,self:boolean){
   return Math.max(0,1-distance/(g.hero===7?6:12))
 }
 
-export function combat(mix:SoundBank,old:Player,g:Player,pan:number,level:number,voiceGain:number,nearby:boolean){
+export function combat(mix:SoundBank,old:Player,g:Player,pan:number,level:number,voiceGain:number,nearby:boolean,players:Player[]=[]){
   const say=(cue:Parameters<SoundBank['voice']>[1],take=0)=>mix.voice(g.hero,cue,pan,voiceGain,take)
   const reachHit=g.hero===4&&g.bites>old.bites
   const bite=g.hero===4&&(g.active||old.active||reachHit)
@@ -20,7 +20,9 @@ export function combat(mix:SoundBank,old:Player,g:Player,pan:number,level:number
   if(g.mutter&&old.mutter!==g.mutter)say('idle',g.mutter)
   if(g.hero===7&&old.still>=10&&g.still<10&&nearby)say('reveal')
   if(g.hero===5&&old.warpLeft&&!g.warpLeft&&g.cool>old.cool)say('jump')
-  if(g.hero===8&&old.pack>=0&&g.pack<0&&g.progress>=1)say('packed')
+  // A network update can skip the one simulation tick showing 100% progress.
+  if(g.hero===8&&old.pack>=0&&g.pack<0&&
+    (g.progress>=1-1e-8||players.some(p=>p.id===old.pack&&p.life==='bag')))say('packed')
   const sword=g.hero===6,whip=g.hero===7
   const swing=sword?'slash':whip?'whip1':'blunt',impact=sword?'impact':whip?'crack':'thud'
   const t=g.recover?(g.hit?hitTime:2)-g.recover:0
@@ -34,7 +36,7 @@ export function combat(mix:SoundBank,old:Player,g:Player,pan:number,level:number
   if(reachHit)say('hit')
   if(g.hit&&last<1.07&&t>=1.07)say(g.hero===3&&g.active?'frenzy':'hit')
   if(g.hit&&last<3.06&&t>=3.06)mix.play(sword?'longSword':whip?'whip2':'longBlunt',pan,level*.83)
-  if(g.hero===5?old.searchTime>searchDuration-1.35&&g.searchTime<=searchDuration-1.35:!old.searchTime&&g.searchTime)say('search')
+  if(!old.searchTime&&g.searchTime)say('search')
   if(g.searchTime&&g.searchTime<=2.19&&old.searchTime>2.19)mix.play('hinge',pan,level)
   if(old.searchTime>.68&&g.searchTime<=.68){
     mix.play('leave',pan,level)

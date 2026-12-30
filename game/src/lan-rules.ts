@@ -1,7 +1,8 @@
-import {align,step,countdown,powerFields,ghostClock,trail,stopReach,channel,devotion,medical,patient,shrine} from './lan-powers'
+import {align,step,countdown,powerFields,ghostClock,trail,stopReach,channel,devotion,medical,patient,shrine,printSeconds,cutSeconds} from './lan-powers'
 export {step}
 export const searchDuration=2.85,searchHit=1.9
 import {blocked} from './hunt'
+import {survivorInput,fetchTarget,prepareRoutes} from './lan-bots'
 import {distance,type Box} from './factory'
 import {lockers,lockerFront,hall,rooms,free,clear,inVent,docks,gap,presses,tree,lever,sleds,thresholds,syncDoors,cutters,
   supplies,ornamentSites,ticketSites,type Point} from './lan-map'
@@ -27,9 +28,10 @@ export function initial(){
 }
 export type State=ReturnType<typeof initial>
 export const living=(s:State)=>s.players.filter(p=>!p.ghost&&p.life!=='dead')
-export const done=(jobs:number[])=>jobs.filter(n=>n>=10).length
+export const done=(jobs:number[],seconds=printSeconds)=>jobs.filter(n=>n>=seconds).length
+export const cutDone=(s:State)=>done(s.cut,cutSeconds)
 export const powered=(s:State)=>s.tree>=40||s.wire>=60
-export const access=(s:State)=>s.launched&&done(s.cut)>=living(s).length&&done(s.print)>=living(s).length
+export const access=(s:State)=>s.launched&&cutDone(s)>=living(s).length&&done(s.print)>=living(s).length
 export type Input={warpKey:number,f:number,r:number,yaw:number,run:boolean,use:boolean,tap:boolean,swing:boolean,c:boolean,med:boolean,drink:boolean,skill:boolean,hold:boolean,check:boolean}
 export const idle=(yaw=0):Input=>({warpKey:0,f:0,r:0,yaw,run:false,use:false,tap:false,swing:false,c:false,med:false,drink:false,skill:false,hold:false,check:false})
 
@@ -92,6 +94,7 @@ export function prepare(s:State){
   s.doors=thresholds.map(()=>-1)
   for(const i of shuffle(thresholds.map((_,i)=>i)).slice(0,6))s.doors[i]=0
   syncDoors(s.doors)
+  if(s.players.some(p=>p.bot&&!p.ghost))prepareRoutes(s)
   const starts=shuffle(hall)
   const team=living(s)
   for(const p of team){
@@ -105,7 +108,13 @@ export function prepare(s:State){
   Object.assign(s.players.find(p=>p.ghost)!,origin,{yaw:facing(origin)})
   const add=(v:Point,kind:number)=>s.loot.push({...v,kind,taken:false})
   shuffle(ornamentSites).slice(0,2).forEach((v,i)=>add(v,i))
-  shuffle(ticketSites).slice(0,3).forEach((v,i)=>add(v,i+2))
+  // Keep the battery in zones 2/3. Spread each pair across two zones,
+  // covering all three zones without placing two items on the same spot.
+  const areas=ticketSites.map(shuffle)
+  const battery=shuffle(ticketSites[1].concat(ticketSites[2]))[0]
+  const [both,names,addresses]=shuffle(areas.map(row=>row.filter(v=>v!==battery)))
+  add(names[0],2);add(addresses[0],3);add(battery,4)
+  add(both[0],2);add(both[1],3)
   const stock=shuffle([5,6,7,5,6,5,6,7,5,6])
   for(const [i,row] of shuffle(supplies).entries())for(const v of shuffle(row).slice(0,i?3:4))add(v,stock.pop()!)
   s.print=team.map(()=>0);s.cut=team.map(()=>0)
@@ -195,19 +204,20 @@ function processJobs(s:State,workers:Station[],jobs:number[],limit:number,verb:s
   if(!workers.length)return
   // Reserve partial tickets for returning workers before allocating free
   // tickets to newcomers. An interrupted ticket can move between machines.
-  const queue=jobs.map((n,i)=>({n,i})).filter(t=>t.n<10).sort((a,b)=>b.n-a.n)
+  const seconds=jobs===s.print?printSeconds:cutSeconds
+  const queue=jobs.map((n,i)=>({n,i})).filter(t=>t.n<seconds).sort((a,b)=>b.n-a.n)
   let used=0
-  let slots=limit-done(jobs)
+  let slots=limit-done(jobs,seconds)
   for(const {p,i,previous} of workers.sort((a,b)=>Number(b.previous>=0)-Number(a.previous>=0))){
     if(used&(1<<i)){p.hint='机器占用中';continue}
-    if(slots<=0){p.hint=verb==='剪票根'&&done(jobs)<living(s).length?'等待打印礼签':'已全部完成';continue}
+    if(slots<=0){p.hint=verb==='剪票根'&&cutDone(s)<living(s).length?'等待打印礼签':'已全部完成';continue}
     used|=1<<i;slots--
     const index=queue.findIndex(t=>t.i===previous)
     const j=queue.splice(Math.max(0,index),1)[0].i
     if(jobs===s.print)s.pressAt[j]=i;else s.cutAt[j]=i
-    jobs[j]=Math.min(10,Math.round((jobs[j]+work(p,(jobs===s.print?presses:cutters)[i]))*1e9)/1e9)
-    p.job=jobs[j]===10?-1:j
-    mark(p,verb,jobs[j]/10)
+    jobs[j]=Math.min(seconds,Math.round((jobs[j]+work(p,(jobs===s.print?presses:cutters)[i]))*1e9)/1e9)
+    p.job=jobs[j]===seconds?-1:j
+    mark(p,verb,jobs[j]/seconds)
   }
 }
 function work(p:Player,b:Point){
@@ -240,7 +250,8 @@ function check(s:State,p:Player,u:Input){
   else if(p.action==='闸门接电')s.wire=change(s.wire,60)
   else if(p.job>=0){
     const jobs=p.action==='打印礼签'?s.print:s.cut
-    if(jobs[p.job]<10)jobs[p.job]=change(jobs[p.job],10)
+    const seconds=jobs===s.print?printSeconds:cutSeconds
+    if(jobs[p.job]<seconds)jobs[p.job]=change(jobs[p.job],seconds)
   }
   p.qte=0;p.untilCheck=4+Math.random()*3
 }
@@ -295,10 +306,13 @@ export function tick(s:State,inputs:Map<number,Input>){
   const team=living(s),ghost=s.players.find(p=>p.ghost)!
   const use=(p:Player)=>inputs.get(p.id)??idle(p.yaw)
   for(const p of s.players){
-    p.hint='';p.working=false
-    if(p.bot&&(!inputs.has(p.id)||Math.random()<step*.65)){
+    if(p.bot&&!p.ghost){
+      if(!inputs.has(p.id))inputs.set(p.id,idle(p.yaw))
+      survivorInput(s,p,team,inputs.get(p.id)!,ghost)
+    }else if(p.bot&&(!inputs.has(p.id)||Math.random()<step*.65)){
       inputs.set(p.id,{...idle(Math.random()*6.28),f:1,run:Math.random()<.4,c:Math.random()<.18})
     }
+    p.hint='';p.working=false
     const u=use(p),old={x:p.x,z:p.z}
     if(p.ghost)ghostClock(s,p,u)
     if(u.med&&!p.ghost&&!patient(s,p,u.run))u.med=false
@@ -331,7 +345,7 @@ export function tick(s:State,inputs:Map<number,Input>){
   const cabinet=(p:Player)=>lockers.findIndex((b,i)=>Math.abs(b.x-p.x)<.98&&(p.z-b.z)*lockerFront[i]>.54&&distance(p.x,p.z,b)<1.14&&clear(p,b,b))
   for(const p of team){
     const u=use(p)
-    if(!u.tap||doorIndex(s,p)>=0||p.life!=='free'||p.stuck||p.heal||p.ride)continue
+    if(p.bot||!u.tap||doorIndex(s,p)>=0||p.life!=='free'||p.stuck||p.heal||p.ride)continue
     if(p.locker>=0){
       if(!p.exitCD&&ghost.search!==p.locker){p.locker=-1;u.tap=false}
     }else if(!p.grace&&!p.penance){
@@ -363,7 +377,7 @@ export function tick(s:State,inputs:Map<number,Input>){
       p.hint=p.exitCD?'柜内 · '+p.exitCD.toFixed(1)+'s':'柜内 · E 离开'
       continue
     }
-    if(!p.ghost&&doorStep(s,p,u))continue
+    if(!p.ghost&&!p.bot&&doorStep(s,p,u))continue
     const locker=cabinet(p)
     if(p.ghost){
       if(channel(s,p,u))continue
@@ -416,7 +430,7 @@ export function tick(s:State,inputs:Map<number,Input>){
       }
       continue
     }
-    if(ghost.hero===8&&shrine(p)>=0){
+    if(ghost.hero===8&&(!p.bot||p.penance)&&shrine(p)>=0){
       p.hint=p.penance?'E 赎罪':'E 祈祷'
       if(p.autoUse&&!u.f&&!u.r&&!p.moving){
         mark(p,p.penance?'赎罪':'祈祷',p.penance?p.prayed/15:p.faith/120)
@@ -428,20 +442,20 @@ export function tick(s:State,inputs:Map<number,Input>){
     if(bag){
       const label='营救 '+bag.name+' #'+bag.id
       if(saved?.has(bag.id)){p.hint='队友正在营救';continue}
-      offer('长按 E 营救 '+bag.name)
+      offer('长按 E 营救 '+bag.name+'（3 秒）')
       if(u.use&&!u.f&&!u.r){
         (saved??=new Set()).add(bag.id)
-        mark(p,label,(prev===label?prevProgress:0)+step/6)
+        mark(p,label,(prev===label?prevProgress:0)+step/3)
         if(p.progress>=1-1e-8){bag.life='free';bag.hp=1;bag.ttl=0}
       }
       continue
     }
-    if(!p.grace&&locker>=0&&ghost.search!==locker&&!team.some(a=>a.locker===locker)){
+    if(!p.bot&&!p.grace&&locker>=0&&ghost.search!==locker&&!team.some(a=>a.locker===locker)){
       p.hint='E 躲进柜子'
       continue
     }
     const dock=docks.findIndex(a=>gap(p,a)<1.45&&clear(p,a))
-    if(!p.grace&&dock>=0){
+    if(!p.bot&&!p.grace&&dock>=0){
       if(s.cableCD){p.hint='吊带冷却 '+Math.ceil(s.cableCD)+'s';continue}
       if(offer('E 乘吊带 · '+(dock?'退信处':'备件库'))&&u.tap){
         p.from=dock;p.ride=5;s.cableCD=20;p.crouch=false;Object.assign(p,docks[dock])
@@ -450,6 +464,7 @@ export function tick(s:State,inputs:Map<number,Input>){
     }
     let loot:Loot|undefined,nearest=1.6
     for(const item of s.loot){
+      if(p.bot&&item!==fetchTarget(p))continue
       if(item.taken||item.kind===7&&p.tool||Math.abs(p.x-item.x)>=nearest||Math.abs(p.z-item.z)>=nearest)continue
       const d=gap(item,p)
       if(d<nearest&&clear(p,item)){nearest=d;loot=item}
@@ -461,7 +476,11 @@ export function tick(s:State,inputs:Map<number,Input>){
         else if(loot.kind===6)p.drinks++
         else if(loot.kind===7)p.tool=loot.remaining??20
         else{
-          if(loot.kind===2||loot.kind===3)s.installed|=1<<loot.kind
+          if(loot.kind===2||loot.kind===3){
+            s.installed|=1<<loot.kind
+            // Replace records so the previous network snapshot stays immutable.
+            for(const [i,other] of s.loot.entries())if(other.kind===loot.kind&&!other.taken)s.loot[i]={...other,taken:true}
+          }
           else p.has|=1<<loot.kind
         }
       }
@@ -475,7 +494,8 @@ export function tick(s:State,inputs:Map<number,Input>){
       }else if((s.installed&3)!==3)p.hint='需要挂饰球和星灯'
       else if(s.tree<40&&workAt('装饰圣诞树'))decor.push(p)
     }else if(close(p,lever)){
-      if(powered(s)&&!s.launched){
+      if(p.bot&&p.has&16&&offer('E 安装大电箱')){p.has&=~16;s.installed|=16}
+      else if(powered(s)&&!s.launched){
         if(offer('E 拉下放行闸')){
           s.launched=true
           for(const sled of sleds)for(const a of s.players)if(distance(a.x,a.z,sled)<.31)a.z=sled.z+(a.z<sled.z?-1.3:1.3)
