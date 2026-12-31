@@ -1,6 +1,6 @@
 <div align="center">
 
-![圣诞夜班 · 铃声一响，别回头](docs/art/cover.jpg)
+![圣诞夜班 · 铃声一响，别回头](docs/art/cover.png)
 
 # 🎄无敌恐怖圣诞杀手🎅
 
@@ -20,7 +20,7 @@
 
 <div align="center">
 
-![实机画面](wiki/images/hunt.jpg)
+![实机画面](wiki/images/lobby.jpg)
 
 [完整联机手册](game/LAN.md)　|　[技能和道具速查](wiki/Match.md)
 
