@@ -9,17 +9,19 @@ export const powers=[
   ['筋肉之力','受击加速额外持续 1 秒。致命一击后还能行动 10 秒，随后倒地。'],
   ['吃苦耐劳','装饰、接电、压印和剪票速度提高 25%，可与维修箱叠加。'],
   ['留得青山在','开局携带急救包。倒地时按 2 消耗一包自救。'],
-  ['狂热圣诞','Q · 移速与攻击恢复速度提高 50%，持续 12 秒，冷却 50 秒。'],
-  ['我在看着你噢~','Q · 探头疾行 25 秒，命中定身 5 秒并收回。再次按 Q 收回，冷却 45 秒。'],
+  ['狂热圣诞','Q · 移速与攻击恢复速度提高 50%，持续 12 秒，冷却 60 秒。'],
+  ['我在看着你噢~','Q · 探头疾行 25 秒，咬中造成半刀伤害，定身 5 秒并收回。再次按 Q 收回，冷却 45 秒。'],
   ['惊喜！','单击 Q 放置或回收礼盒。6 米感应，长按 1 / 2 两秒传送，冷却 8 秒。'],
   ['破坏主义者 · 一寸长一寸强','靠近未完成的树、闸、压印机或剪票机单击 Q ，破坏 15 秒工时。冷却 30 秒，攻击距离 +30%。'],
-  ['看不见我 · 嘘…','静止 10 秒渐隐。接近警戒范围减半，蹲下时警戒范围再减半至 4 米。'],
-  ['祝福 · 轻盈的身躯','移速 +15%。幸存者须在烛台祈祷，虔诚耗尽后须在 60 秒内完成赎罪。']
+  ['看不见我 · 嘘…','静止 10 秒隐身，解除完全隐身后 3 秒移速 +50%。警戒半径 8 米，蹲下和隐身各减半，可叠加。'],
+  ['祝福 · 轻盈的身躯','移速 +15%。幸存者须在烛台祈祷，虔诚耗尽后须在 60 秒内完成赎罪。'],
+  ['奶蛋炸弹','按 Q 向视野中 20 米内的追捕者投掷奶蛋。落点 2.5 米内无遮挡的追捕者会眩晕 5 秒。每局两颗。']
 ]
 export const threatRange=16
+export const warningRadius=(g:Player)=>g.hero===7?8/(g.crouch?2:1)/(g.still>=10?2:1):threatRange
 export function danger(p:Player,g?:Player){
   if(!g||p.ghost||p.life!=='free'||p.ride)return 0
-  return Math.max(0,1-gap(p,g)/(g.hero===7?threatRange/(g.crouch?4:2):threatRange))
+  return Math.max(0,1-gap(p,g)/warningRadius(g))
 }
 export function powerFields(){
   return {cool:0,active:0,stuck:0,grace:0,still:0,reveal:0,veil:0,faith:120,penance:0,prayed:0,
@@ -34,7 +36,7 @@ export function ghostClock(s:State,g:Player,u:Input){
   if(g.active){
     g.active=countdown(g.active)
     if(g.hero===4&&(!g.active||u.skill)){stopReach(g);s.neck=[]}
-    else if(!g.active)g.cool=50
+    else if(!g.active)g.cool=60
   }
   if(g.hero===5){
     g.alarm=0
@@ -42,7 +44,7 @@ export function ghostClock(s:State,g:Player,u:Input){
       if(b&&s.players.some(p=>!p.ghost&&p.life==='free'&&p.locker<0&&gap(p,b)<=6))g.alarm|=1<<i
     })
   }
-  if(g.pack>=0||g.recover||g.searchTime||g.cool||g.active||g.warpLeft||g.channel)return
+  if(g.stuck||g.pack>=0||g.recover||g.searchTime||g.cool||g.active||g.warpLeft||g.channel)return
   if(u.skill&&g.hero===3)g.active=12
   if(u.skill&&g.hero===4){
     g.homeX=g.x;g.homeZ=g.z;g.homeYaw=u.yaw;g.homeDuck=g.crouch;g.active=25
@@ -86,17 +88,22 @@ export function devotion(p:Player,u:Input){
 export const groundKit=(s:State,p:Player)=>p.hero===2&&p.life==='down'?
   s.loot.find(a=>!a.taken&&a.kind===5&&gap(p,a)<1&&clear(a,p)):undefined
 export function patient(s:State,p:Player,selfOnly=false){
-  if(p.wrap||!p.med&&!groundKit(s,p)||p.locker>=0||p.ride||p.grace||p.stuck||p.penance)return
+  if(p.wrap||p.execution||!p.med&&!groundKit(s,p)||p.locker>=0||p.ride||p.grace||p.stuck||p.penance)return
   if(p.life==='down')return p.hero===2?p:undefined
   if(p.life!=='free')return
   if(!selfOnly){
-    const ally=s.players.filter(a=>a!==p&&!a.wrap&&!a.ghost&&a.locker<0&&!a.ride&&!a.grace&&
-      (a.life==='down'||a.life==='free'&&a.hp===1)&&gap(p,a)<=2&&clear(p,a)&&
-      (a.x-p.x)*Math.sin(p.yaw)-(a.z-p.z)*Math.cos(p.yaw)>=.45*gap(p,a))
-      .sort((a,b)=>gap(p,a)-gap(p,b))[0]
+    let ally:Player|undefined,best=Infinity
+    for(const a of s.players){
+      if(a===p||a.wrap||a.execution||a.ghost||a.locker>=0||a.ride||a.grace||
+        !(a.life==='down'||a.life==='free'&&a.hp<2))continue
+      const d=gap(p,a)
+      if(d<=2&&d<best&&(a.x-p.x)*Math.sin(p.yaw)-(a.z-p.z)*Math.cos(p.yaw)>=.45*d&&clear(p,a)){
+        ally=a;best=d
+      }
+    }
     if(ally)return ally
   }
-  return p.hp===1?p:undefined
+  return p.hp<2?p:undefined
 }
 export function medical(s:State,p:Player,u:Input){
   if(u.f||u.r||p.wrap){p.heal=0;p.patient=-1;return false}
@@ -106,8 +113,8 @@ export function medical(s:State,p:Player,u:Input){
   }
   if(!p.heal)return false
   const a=s.players.find(a=>a.id===p.patient)
-  if(!a||a.wrap||p.stuck||p.penance||p.life!=='free'&&!(a===p&&p.life==='down'&&p.hero===2)||
-    a.grace||a.locker>=0||a.ride||!(a.life==='free'&&a.hp===1||a.life==='down')||gap(a,p)>2||!clear(a,p)){
+  if(!a||a.wrap||a.execution||p.stuck||p.penance||p.life!=='free'&&!(a===p&&p.life==='down'&&p.hero===2)||
+    a.grace||a.locker>=0||a.ride||!(a.life==='free'&&a.hp<2||a.life==='down')||gap(a,p)>2||!clear(a,p)){
     p.heal=0;return false
   }
   if(!(p.heal=countdown(p.heal))){
@@ -116,7 +123,7 @@ export function medical(s:State,p:Player,u:Input){
       if(!kit)return false
       s.loot[s.loot.indexOf(kit)]={...kit,taken:true}
     }else p.med--
-    a.hp++;a.life='free';a.flourish=.86;a.wrap=0
+    a.hp=Math.min(2,a.hp+1);a.life='free';a.flourish=.86;a.wrap=0
   }
   return true
 }

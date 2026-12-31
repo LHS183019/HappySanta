@@ -63,7 +63,7 @@ export function frog(){
     [.55,.16,.157,.021],[.609,.15,.147,.022],[.665,.133,.124,.007],
     [.708,.099,.098],[.729,.057,.057],[.736,0,0]
   ],true,32)
-  const legs:T.Group[]=[]
+  const legs:T.Group[]=[],flippers:T.Group[]=[]
   const grin=node(root),calm=node(root)
   arc(calm,0x623919,.0047,[-.063,.55,.164],[0,.544,.181],[.063,.55,.164])
   oval(grin,0x391718,0,.532,.168,.074,.068,.028)
@@ -72,13 +72,15 @@ export function frog(){
   for(const s of [-1,1]){
     eye(calm,s,.09,.627,.13,.041)
     arc(grin,black,.009,[s*.058,.62,.156],[s*.09,.642,.137],[s*.12,.623,.102])
-    sculpt(root,0xf8c750,[
+    const arm=node(root,s*.26,.31,-.05);flippers.push(arm)
+    const skin=node(arm,-s*.26,-.31,.05)
+    sculpt(skin,0xf8c750,[
       [-.219,0,0,.074,s*.365],[-.156,.046,.052,.06,s*.38],[-.026,.066,.079,.015,s*.399],
       [.101,.076,.091,-.02,s*.38],[.221,.084,.093,-.047,s*.333],[.332,.075,.084,-.061,s*.261],
       [.406,0,0,-.063,s*.201]
     ],false,14)
-    oval(root,hoof,s*.365,-.219,.08,.047,.064,.048).rotation.z=-s*.19
-    oval(root,hoof,s*.329,-.225,.107,.019,.031,.018)
+    oval(skin,hoof,s*.365,-.219,.08,.047,.064,.048).rotation.z=-s*.19
+    oval(skin,hoof,s*.329,-.225,.107,.019,.031,.018)
     const leg=node(root);legs.push(leg)
     sculpt(leg,0xeab046,[
       [-.692,.026,.041,.008,.215*s],[-.64,.039,.045,-.009,.212*s],
@@ -93,7 +95,7 @@ export function frog(){
     grin.rotation.z=.048*Math.sin(amount*30)
   }
   laugh(0)
-  return {root,laugh,legs}
+  return {root,laugh,legs,flippers,grin,calm}
 }
 
 // Both rigs face +Z, so the character's left is local +X.
@@ -120,6 +122,37 @@ function elfCap(parent:T.Object3D,sigma:boolean){
   trim.geometry.computeVertexNormals()
   sculpt(cap,snow,[[-.056,.249,.255],[-.045,.282,.283],[-.022,.289,.287],[.002,.282,.282],[.012,.265,.265]])
   oval(cap,snow,.213,.524,-.15,.07,.074,.07)
+}
+
+export function milkEgg(){
+  const root=new T.Group(),body=node(root)
+  // A continuous golden shell, broad and slightly flattened at the base.
+  sculpt(body,0xffd46b,[
+    [0,0,0],[.012,.18,.18],[.046,.273,.273],[.106,.35,.35],[.185,.413,.413],
+    [.28,.46,.46],[.39,.486,.486],[.48,.49,.49],[.59,.48,.48],
+    [.70,.451,.451],[.81,.405,.405],[.91,.344,.344],[.986,.278,.278],
+    [1.044,.203,.203],[1.081,.117,.117],[1.096,0,0]
+  ],false,36)
+  const cap=node(body,0,.33,-.028)
+  cap.scale.set(1.03,.82,1.06)
+  elfCap(cap,false)
+  // Set both eyes tangent to the taper of the shell.
+  const limbs=[-1,1].map(s=>{
+    const eye=node(body,.15*s,.875,.333)
+    eye.rotation.order='YXZ';eye.rotation.set(-.52,s*.42,0)
+    oval(eye,0x608939,0,0,0,.059,.067,.019)
+    oval(eye,0x171919,0,0,.015,.029,.035,.009)
+    oval(eye,0xfff9d9,-.012,.022,.022,.006,.006,.003)
+    const hand=node(body,s*.48,.6,.126),color=s>0?holly:scarlet
+    oval(hand,snow,0,.036,0,.093,.055,.095)
+    oval(hand,gold,0,.003,0,.092,.029,.094)
+    oval(hand,color,0,-.075,.022,.099,.122,.112)
+    oval(hand,color,-s*.077,-.056,.095,.046,.068,.05).rotation.x=.52
+    return {s,hand}
+  })
+  oval(body,0xe9af55,0,.793,.411,.10,.017,.013)
+  arc(body,0x92502c,.0037,[-.099,.8,.401],[-.054,.787,.418],[0,.783,.425],[.054,.787,.418],[.099,.8,.401])
+  return {body,limbs}
 }
 
 export type Champion='bull'|'sigma'
@@ -262,5 +295,5 @@ export function champion(kind:Champion){
     }
   }
   pose(0,0,0,0,0,true)
-  return {root,pelvis,body,arms,pose,mouth}
+  return {root,pelvis,body,arms,pose,mouth,folded}
 }

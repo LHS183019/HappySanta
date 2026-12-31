@@ -1,0 +1,104 @@
+.nightHall{position:fixed;inset:0;pointer-events:auto;--edge:max(3.6vw,env(safe-area-inset-left),env(safe-area-inset-right));--base:max(2.6vh,env(safe-area-inset-bottom));--type:clamp(14px,min(1.33vw,2.15vh),24px);font-size:var(--type);background:linear-gradient(#070e14aa,transparent 23%,transparent 48%,#07131590 58%,#071416fa 70%,#051113)}
+.nightHall.waiting{background:linear-gradient(#070e14aa,transparent 24%,transparent 54%,#051417e8 77%,#071417)}
+.nightHall header,.nightHall header div,.nightHall nav,.nightHall nav button,.curtain>div,.castTabs,.skillRow{display:flex;align-items:center}
+.nightHall header button{pointer-events:auto}
+.nightHall header{pointer-events:none;position:absolute;top:max(2.2vh,env(safe-area-inset-top));left:var(--edge);right:var(--edge);justify-content:space-between;z-index:2}
+.nightHall header div,.nightHall nav{gap:.7em}
+.nightHall header h2{font-size:1.64em;margin:0}
+.nightHall header small{margin:0;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.nightHall header button,.nightHall .link,.castTabs button{background:none;border:none;margin:0;color:#f6dfb5;text-shadow:0 1px 3px #061214;padding:.35em .65em;min-height:44px;min-width:44px}
+.nightHall header button{padding:0;justify-content:center}
+.nightHall header button span{font-size:1.55em}
+.nightHall svg{width:1.42em;height:1.42em;min-width:22px;min-height:22px}
+.nightHall button:is(:hover,:focus-visible):enabled,.nightBook button:is(:hover,:focus-visible){color:#fff3da;text-shadow:0 0 10px #ffbd65;background-color:#8b432b66}
+.nightHall button:active:enabled,.nightBook button:active{transform:translateY(1px)}
+.nightHall button:focus-visible,.nightBook button:focus-visible{outline:2px solid #ffdb91;outline-offset:2px}
+#cast{list-style:none;margin:0;border:none}
+#cast li{position:absolute;border:0;display:flex;justify-content:center;transform:translateX(-50%);min-height:0;line-height:1.2}
+#cast .hunter{transform:translate(-50%,-50%);min-width:9em}
+#cast button{border:none;max-width:100%;background:none;margin:0;display:flex;gap:.33em;align-items:center;justify-content:center;font-size:1.04em;min-height:44px;padding:.15em .55em;text-shadow:0 2px 3px #000,0 0 6px #050c0e;letter-spacing:0}
+#cast .hunter button{padding-inline:1.1em}
+#cast button b{font-weight:400;color:#ffeeda;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cast button span{white-space:nowrap;color:#f6c885;font-size:.78em}
+#cast .hunter span{color:#ffad92}
+#cast .local b,#cast .local span{color:#ffda8e;font-weight:700}
+#cast button strong{white-space:nowrap;flex-shrink:0;font:700 1.08em Georgia;color:#cbad7e;letter-spacing:.02em}
+#cast button span:empty{display:none}
+#cast button{min-width:44px}
+#cast .hunter button{background:linear-gradient(90deg,transparent,#130e13bf 26% 74%,transparent)}
+#cast .checked button strong{color:#90f6ce}
+#cast button:hover b,#cast button:focus-visible b{color:white;text-decoration:underline;text-underline-offset:.32em}
+.nightHall footer{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--base);width:min(92vw,54em);text-align:center}
+.nightHall :is(.primary,.readyAgain){min-height:44px;white-space:nowrap;font:1.13em KaiTi,serif;letter-spacing:.18em;padding:.75em 1.8em}
+.curtain{height:21%;display:grid;align-content:center;justify-items:center;gap:1.35vh}
+.curtain p,.choose small{margin:0;color:#d4ba96;font-size:.84em;letter-spacing:.13em}
+.curtain>div{justify-content:center;gap:2em}
+.nightHall .choose{top:65%;display:flex;flex-direction:column;justify-content:center;gap:1.8vh}
+.castTabs{justify-content:center;gap:1.25em;border-bottom:1px solid #d4a65554}
+.castTabs button{position:relative;letter-spacing:.1em;font:1.26em KaiTi,serif;min-width:3.8em;opacity:.77;white-space:nowrap}
+.castTabs button[aria-pressed=true]{color:#ffdb91;opacity:1;text-shadow:0 0 12px #f7af6b70;box-shadow:inset 0 -2px #f8c36d}
+.castTabs button[aria-pressed=true]::after{content:"";position:absolute;bottom:-4px;left:50%;height:7px;width:7px;transform:rotate(45deg);background:#ffd792}
+.castTabs button:disabled{cursor:default}
+.skillRow{gap:2.6em;justify-content:space-between;text-align:left;min-height:4.4em}
+.skillRow>button,.skillRow>.confirmed{flex:none;min-width:max-content;text-align:center}
+.skillRow>.readyAgain{color:#ffe2ad;background:#152828;border-color:#ba9360}
+.castCopy{min-width:0;white-space:pre-line;line-height:1.64;overflow:auto;max-height:13vh;overflow-wrap:anywhere;scrollbar-width:thin}
+.castCopy b{margin-right:.85em;color:#efc585}
+.confirmed{color:#b1ead6;white-space:nowrap}
+.hallOptions{display:grid;gap:.65em;margin-top:1.5em;grid-template-columns:1fr 1fr}
+.hallOptions button,.nightBook button{min-height:44px;min-width:44px;margin:0}
+.nightBook .hallOptions .mini{font-size:1em;padding:.5em}
+.nightBook .gestures{margin:.85em auto}
+.nightBook h3{overflow-wrap:anywhere}
+.nightBook{width:min(92vw,34em);max-height:84dvh;padding:2em;border:1px solid #b2935a;color:#ffedd0;background:linear-gradient(140deg,#183a39,#091c21);box-shadow:0 1em 6em #000b;line-height:1.7;font:inherit}
+.nightBook::backdrop{background:#010a0cbb}
+.nightBook h3{color:var(--gold);margin:.9em 0 .25em}
+.nightBook p{margin:.4em 0}
+.bookClose{position:absolute;right:1em;top:.8em;padding:.1em .6em;font-size:1.24em}
+.nightBook form{margin:.5em 0;padding:0;max-height:43vh;overflow:auto;width:100%}
+.nightBook textarea{width:99%;background:#0a181b;color:#fff2d1;min-height:6em;padding:.5em;font:inherit}
+.nightBook footer,.gestures{display:flex;gap:.5em;flex-wrap:wrap}
+.gestures{display:grid;grid-template-columns:repeat(3,1fr)}
+.gestures button{font-size:1.55em;padding:.3em}
+.giftStack{position:absolute;bottom:calc(100% + var(--gift-height));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;max-width:100%;pointer-events:none;z-index:5}
+.hunter .giftStack{bottom:auto;top:95%;left:calc(50% + min(9vh,12vw))}
+.postmark{display:flex;align-items:center;justify-content:center;gap:.35em;max-width:100%;text-shadow:0 1px 4px #090604;animation:delivery 2.6s both}
+.postmark span{font:clamp(25px,min(4.25vw,5.3125vh),60px)/1.18 "Segoe UI Emoji","Apple Color Emoji",sans-serif}
+.postmark small{margin:0;font-size:clamp(11px,.8em,16px);letter-spacing:.035em;color:#fff1d6ce;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes delivery{0%{opacity:0;transform:translateY(18%) scale(.74)}12%,78%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-35%)}}
+@media(max-width:680px),(max-aspect-ratio:1/1){
+  .nightHall{--edge:max(2vw,env(safe-area-inset-left),env(safe-area-inset-right));--type:14px}
+  .nightHall header{top:max(1vh,env(safe-area-inset-top))}
+  .nightHall header h2{font-size:1.25em;letter-spacing:.01em}
+  .nightHall header div,.nightHall nav{gap:.14em}
+  .nightHall header small{position:absolute;left:46px;top:37px}
+  #cast button{padding:0 .1em;gap:.16em;font-size:13px}
+  #cast .hunter{min-width:12em}
+  .nightHall .choose{top:60%;gap:1.5vh}
+  .skillRow{flex-direction:column;gap:1.6vh;justify-content:center;text-align:center}
+  .castCopy{line-height:1.55;max-height:13vh}
+  .castTabs{gap:0}
+  .castTabs button{min-width:44px;font-size:1.05em;padding:.45em .28em;flex:1;letter-spacing:0}
+  .nightHall :is(.primary,.readyAgain){font-size:1.1em}
+  .nightBook{padding:1.25em}
+  .nightBook h2{font-size:1.75em}
+  .curtain>div{gap:.7em}
+}
+@media(max-height:480px){
+  .nightHall header{top:env(safe-area-inset-top,0)}
+  #cast .hunter{min-width:9em;max-width:27vw}
+  #cast .runner:not(.checked) strong{display:none}
+  #cast .runner b{letter-spacing:0}
+  .nightHall header h2{font-size:1.15em}
+  .nightHall .choose{top:62%;gap:.5vh;bottom:env(safe-area-inset-bottom,0)}
+  .skillRow{flex-direction:row;gap:1em;text-align:left;min-height:0}
+  .castCopy{line-height:1.4;max-height:16vh}
+  .castTabs{gap:.3em}
+  .castTabs button{font-size:1.08em;padding:.2em .52em}
+  .nightHall :is(.primary,.readyAgain){padding:.45em 1.12em}
+  .nightHall .curtain{height:20%;gap:0}
+  #cast button{font-size:13px;padding:.1em}
+  .choose small{display:none}
+}
+@media(prefers-reduced-motion:reduce){.nightHall button{transition:none}.postmark{animation:none}}
+

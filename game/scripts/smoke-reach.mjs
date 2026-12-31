@@ -78,7 +78,7 @@ try{
   const config=JSON.parse(readFileSync('src/HappySanta-grade.json','utf8'))
   config.effects.warp=25
   const chooser=page.waitForEvent('filechooser')
-  await op('grade')
+  await page.keyboard.press('Shift+F3');await op('grade')
   await (await chooser).setFiles({name:'custom.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(config))})
   const warp=value=>page.waitForFunction(v=>JSON.parse(localStorage.getItem('hs-grade-v3'))?.effects.warp===v,value)
   await warp(25)

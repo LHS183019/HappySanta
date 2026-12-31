@@ -9,6 +9,22 @@ try{
   const arena =hall.find(a=>[1,2,3].every(i=>free(a.x,a.z-i,false,true)&&clear(a,{x:a.x,z:a.z-i})))
   assert.ok(arena)
   const at=(p,b,d=0)=>Object.assign(p,{x:b.x,z:b.z-d})
+  {
+    const {g,p,a,run}=room(5)
+    Object.assign(p,hall.at(-1))
+    a.f=1;a.swing=true;run(18);close(gap(g,arena),18*5.65/40)
+    run(1);close(gap(g,arena),18.3*5.65/40)
+  }
+  {
+    const {g,p,q,a,b,run}=room(6,2)
+    Object.assign(p,{hp:0,life:'down',bagged:true,med:1})
+    a.tap=true;run(1);assert.equal(g.action,'处决')
+    b.med=true;a.swing=true;a.f=1;run(142)
+    assert.ok(p.execution>.98&&!p.heal&&!g.recover&&!g.moving)
+    run(1);assert.equal(p.life,'dead');assert.ok(!p.deadBag)
+    Object.assign(q,{life:'bag',ttl:.025});run(1);assert.ok(q.deadBag)
+    console.log('3.6s execution, input lock, corpse and expired sack OK')
+  }
   function room(h,role=1){
     const s=initial(),g=member(1,'鬼',true),p=member(2,'幸存者',false),q=member(3,'伙伴',false)
     g.hero=h;p.hero=role;q.hero=2;s.players=[g,p,q];prepare(s);s.phase='play'
@@ -16,6 +32,67 @@ try{
     const a=idle(),b=idle(),c=idle(),inputs=new Map([[1,a],[2,b],[3,c]])
     const run=n=>{for(let i=0;i<n;i++)tick(s,inputs)}
     return {s,g,p,q,a,b,c,run}
+  }
+  {
+    const {g,p,b,run}=room(3,9)
+    at(p,arena);at(g,p,.78);b.pitch=.70;b.skill=true;run(17)
+    assert.equal(p.eggUsed,1);close(g.stuck,5)
+  }
+  {
+    // Pick a real, unobstructed 20 m line in the factory, and strafe during flight.
+    const lane=hall.find(t=>[17.5,20,20.01].every(dx=>free(t.x+dx,t.z,false,false)&&clear(t,{x:t.x+dx,z:t.z})))
+    assert.ok(lane)
+    for(const offset of [2.50,2.51]){
+      const {g,p,b,run}=room(5,9)
+      at(p,lane);Object.assign(g,{x:lane.x+20.01,z:lane.z})
+      b.yaw=Math.PI/2;b.skill=true;run(1);assert.equal(p.eggUsed,0)
+      g.x=lane.x+20;b.skill=true;run(1);assert.equal(p.eggUsed,1)
+      b.skill=true;run(1);assert.equal(p.eggUsed,1)
+      g.x-=offset;run(15)
+      close(g.stuck,offset===2.5?5:0)
+    }
+    console.log('20 m range, 2.5 m blast, overlap protection and near-field view OK')
+  }
+  {
+    const {g,p,a,b,run}=room(3,9)
+    const lane=hall.find(t=>free(t.x,t.z-10,false,false)&&clear(t,{x:t.x,z:t.z-10}))
+    assert.ok(lane)
+    at(p,lane);at(g,p,20.01);b.skill=true;run(1);assert.ok(!p.eggUsed)
+    at(g,p,10);b.yaw=Math.PI;b.skill=true;run(1);assert.ok(!p.eggUsed)
+    b.yaw=0;b.pitch=.82;b.skill=true;run(1);assert.ok(!p.eggUsed)
+    b.pitch=0;b.skill=true;run(1);assert.ok(p.eggUsed)
+    run(15);close(g.stuck,0);a.swing=true;run(1);close(g.stuck,5)
+    const origin={...g}
+    a.f=1;a.yaw=1;a.swing=a.skill=a.tap=true;run(199)
+    assert.ok(!g.recover&&!g.active&&!g.moving&&!g.channel)
+    close(g.yaw,origin.yaw);close(gap(g,origin),0);close(g.stuck,.025)
+    run(1);close(g.stuck,0);a.f=0;b.skill=true;run(17);close(g.stuck,5);assert.equal(p.eggUsed,2)
+    run(200);b.skill=true;run(20);close(g.stuck,0);close(p.eggTime,0)
+  }
+  {
+    const {s,g,p,b,run}=room(8,9)
+    const i=thresholds.findIndex(t=>t.d<t.w&&free(t.x,t.z+1,false,false)&&free(t.x,t.z-1,false,false))
+    const t=thresholds[i];at(p,t,-1);at(g,t,1);s.doors[i]=0;b.tap=true;run(1);assert.equal(s.doors[i],1)
+    b.skill=true;run(1);assert.ok(!p.eggUsed)
+    b.tap=true;run(1);b.skill=true;run(2);assert.ok(p.eggUsed)
+    b.tap=true;run(18);assert.equal(s.doors[i],1);close(g.stuck,0)
+  }
+  {
+    const {g,p,b,run}=room(7,9)
+    b.yaw=Math.PI;g.still=10;b.skill=true;run(1);assert.ok(!p.eggUsed)
+    g.still=0;b.skill=true;run(1);assert.ok(p.eggUsed)
+    at(g,arena,3);run(20);close(g.stuck,0)
+  }
+  {
+    const {g,p,q,a,b,run}=room(6,9)
+    at(q,g,1);Object.assign(q,{hp:0,life:'down',bagged:true})
+    at(p,g,3);a.tap=true;run(2);assert.ok(q.execution>0)
+    b.yaw=Math.PI;b.skill=true;run(17)
+    close(g.stuck,5);close(q.execution,0);assert.equal(g.pack,-1);assert.equal(q.life,'down')
+    const bot=room(3,9)
+    bot.p.bot=true;bot.p.yaw=Math.PI
+    bot.run(1);assert.ok(bot.p.eggUsed)
+    console.log('Milk egg: view, cover, dodge, two uses, 5s stun, execution interrupt OK')
   }
   {
     const {g,s,a,run}=room(6)
@@ -120,13 +197,13 @@ try{
     const {g,a,run}=room(3)
     a.skill=true;a.run=true;a.f=1;run(1);close(gap(g,arena),5.65*1.5/40)
     a.f=0;a.swing=true;run(1);run(80);assert.ok(g.recover>0);run(27);assert.equal(g.recover,0)
-    run(372);close(g.cool,50);run(2000);close(g.cool,0)
-    console.log('Jane speed, accelerated hit recovery, 12s frenzy and 50s cooldown OK')
+    run(372);close(g.cool,60);run(2400);close(g.cool,0)
+    console.log('Jane speed, accelerated hit recovery, 12s frenzy and 60s cooldown OK')
   }
   {
     const {g,p,a,b,run,s}=room(4)
     a.skill=true;a.f=1;run(1);close(gap(g,arena),5.65*2.5/40);assert.ok(s.neck.length)
-    a.f=0;a.swing=true;run(19);close(gap(g,arena),0);close(p.stuck,5);assert.equal(g.bites,1);assert.equal(g.recover,0);close(g.cool,45)
+    a.f=0;a.swing=true;run(19);close(gap(g,arena),0);close(p.stuck,5);close(p.hp,1.5);assert.equal(g.bites,1);assert.equal(g.recover,0);close(g.cool,45)
     b.f=1;const pos={...p};run(199);close(gap(p,pos),0);run(1);assert.ok(p.moving)
     run(1600);a.skill=true;run(1001);close(g.cool,45);close(g.active,0)
     console.log('Qing reach, hit return, immobilization and timeout OK')
@@ -155,9 +232,9 @@ try{
   {
     const {g,p,a,run}=room(7)
     run(400);close(g.still,10);at(p,g,9);close(danger(p,g),0)
-    at(p,g,4);close(danger(p,g),.5);a.c=true;run(1);close(danger(p,g),0);at(p,g,2);close(danger(p,g),.5)
-    a.f=1;run(1);close(g.still,0);close(g.reveal,3);a.f=0;run(60);close(g.reveal,1.5);run(60);close(g.reveal,0);at(p,g,4);g.hero=5;close(danger(p,g),1-gap(p,g)/16)
-    console.log('Wang fade, movement reveal and 4m crouched warning OK')
+    at(p,g,2);close(danger(p,g),.5);a.c=true;run(1);close(danger(p,g),0);at(p,g,1);close(danger(p,g),.5);at(p,g,4)
+    a.f=1;run(1);close(g.still,0);close(gap(g,arena),3.85*1.5/40);close(g.reveal,3);a.f=0;run(60);close(g.reveal,1.5);run(60);close(g.reveal,0);at(p,g,4);g.hero=5;close(danger(p,g),1-gap(p,g)/16)
+    console.log('Wang fade, movement reveal and 8/4/2m warning and reveal boost OK')
   }
   {
     const {g,p,a,b,run,s}=room(8)

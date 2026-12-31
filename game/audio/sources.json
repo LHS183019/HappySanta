@@ -97,6 +97,13 @@
     "source": "语音包/老潘/老潘挥刀2.m4a",
     "start": 0.397
   },
+  "attack8c.mp3": {
+    "filter": "anull",
+    "length": 2.2,
+    "sha256": "23d11bf371b24ac4b15658223f7f37ac70b536d85250ee69cca3cfc98b5fd51a",
+    "source": "语音包/老潘/老潘挥刀3.m4a",
+    "start": 0.32
+  },
   "attackShared.mp3": {
     "filter": "anull",
     "length": 0.95,
@@ -139,6 +146,20 @@
     "source": "鬼脚步声/老王老许老周青蒸脚步声/FEETMisc_STEP-Boots on Concrete Dungeon_HY_PC-003.wav",
     "start": 0
   },
+  "breach6.mp3": {
+    "filter": "anull",
+    "length": 4.6899999999999995,
+    "sha256": "86005189e5c4f29d06465a5b0b455e20862fff6aa8e96eec0d90ec60a884ff1c",
+    "source": "语音包/老许/老许砸门1.m4a",
+    "start": 0.53
+  },
+  "breach6b.mp3": {
+    "filter": "anull",
+    "length": 4.42,
+    "sha256": "a14d876dbe1fddd8bb73f7f66778f3d7c3117293e7b31fd1bed896741b47b229",
+    "source": "语音包/老许/老许砸门2.m4a",
+    "start": 0.55
+  },
   "breach7.mp3": {
     "filter": "anull",
     "length": 4.55,
@@ -173,6 +194,13 @@
     "sha256": "b21f4d20e843f2d3337c3112676645631571b98cac5cbf257cae417a52111b2d",
     "source": "语音包/老潘/老潘砸门2.m4a",
     "start": 0.7
+  },
+  "breach8c.mp3": {
+    "filter": "anull",
+    "length": 7.18,
+    "sha256": "7023eb33fd2d32eaf749b90882f156d0b20458824637fe087c5f4a1d9976eb9e",
+    "source": "语音包/老潘/老潘砸板3.m4a",
+    "start": 0.57
   },
   "breath.mp3": {
     "filter": "anull",
@@ -258,6 +286,20 @@
     "source": "多人模式专用/装饰圣诞树_LOOP.wav",
     "start": 0.72
   },
+  "device6.mp3": {
+    "filter": "anull",
+    "length": 3.6499999999999995,
+    "sha256": "c2d6c73780ef27e00af7f20cc835a381d875ce384b7533d6599c8d62e1fd424d",
+    "source": "语音包/老许/老许砸设备1.m4a",
+    "start": 0.45
+  },
+  "device6b.mp3": {
+    "filter": "anull",
+    "length": 3.9000000000000004,
+    "sha256": "67ac0dc9d98115b1c19ec8048b52c8af445762caa9e6f1bb8b97f0574521629e",
+    "source": "语音包/老许/老许砸设备2.m4a",
+    "start": 0.76
+  },
   "dodge1.mp3": {
     "filter": "anull",
     "length": 0.325,
@@ -320,6 +362,27 @@
     "sha256": "90d5a4051534f4162d538f07a5fea92e2c1ca2424441a59ab8abc8a2a99a0c74",
     "source": "开关非滑动门的声音.wav",
     "start": 0
+  },
+  "execute6.mp3": {
+    "filter": "anull",
+    "length": 3.08,
+    "sha256": "1596537c2f79c51f5bf6fd64b02ef18c11004bfade6d53cf7a30a5039dcb0cc9",
+    "source": "语音包/老许/老许处决.m4a",
+    "start": 0.57
+  },
+  "execute7.mp3": {
+    "filter": "anull",
+    "length": 5.46,
+    "sha256": "ecf98b0d97e8fb1bf6b013ca82414373daf6564ce06a15ea8a4d5ef4996ae056",
+    "source": "语音包/老王/老王处决.m4a",
+    "start": 0
+  },
+  "execute8.mp3": {
+    "filter": "anull",
+    "length": 4.0600000000000005,
+    "sha256": "0c224f62f07ebbdace54049d3948af48c771048a72735af7b089a66d34ac5412",
+    "source": "语音包/老潘/老潘处决.m4a",
+    "start": 0.6
   },
   "freeze0.mp3": {
     "filter": "anull",
@@ -439,6 +502,27 @@
     "sha256": "372ef852764343544d4822d980999768c688b3e1a261db72362566d9eb0c0642",
     "source": "语音包/Jane青蒸老周/多人模式/老周命中.m4a",
     "start": 0.49
+  },
+  "hit6.mp3": {
+    "filter": "anull",
+    "length": 1.6400000000000001,
+    "sha256": "f51611d7f365eefcec91e1df9f9d42a7b6d87b62be43c7423908682305b0133f",
+    "source": "语音包/老许/老许命中1.m4a",
+    "start": 0.61
+  },
+  "hit6b.mp3": {
+    "filter": "anull",
+    "length": 1.6700000000000002,
+    "sha256": "8d4538ceb7b089726d7aa55334ab30bafa1cf19bff16d188ad7b7179848e6e42",
+    "source": "语音包/老许/老许命中2.m4a",
+    "start": 0.2
+  },
+  "hit6c.mp3": {
+    "filter": "anull",
+    "length": 1.6800000000000002,
+    "sha256": "8925368f233c3d5796028558fb920a7f257cf035e93468f80fef330f35d925e3",
+    "source": "语音包/老许/老许命中3.m4a",
+    "start": 0.17
   },
   "hit7.mp3": {
     "filter": "anull",
@@ -586,6 +670,13 @@
     "sha256": "5e92a8629bdb4a7b3d20fdfaecea0abca4ba9538ffd400d66aea6b7612e05f83",
     "source": "战斗相关/锐器击中.wav",
     "start": 0
+  },
+  "intro8.mp3": {
+    "filter": "anull",
+    "length": 3.99,
+    "sha256": "e42eef68028fc15eb143c100c099c7b4eab89a56648ff131f430d5e9925c84b0",
+    "source": "语音包/老潘/老潘登场.m4a",
+    "start": 0.49
   },
   "lament.mp3": {
     "filter": "anull",
@@ -1006,6 +1097,55 @@
     "sha256": "e0f25c83bfaf43f18d2c5ff580aa15f94b8dae6e825987396754b62fa537f3f3",
     "source": "压印机.wav",
     "start": 0.035
+  },
+  "stun6.mp3": {
+    "filter": "anull",
+    "length": 0.77,
+    "sha256": "a092a224604f18a8f0a3fe3137dab9b3219c087ccddbe2b71870a1660a71731e",
+    "source": "语音包/老许/老许被蛋砸.m4a",
+    "start": 1.56
+  },
+  "stun7.mp3": {
+    "filter": "anull",
+    "length": 4.07,
+    "sha256": "fc259040b8e1fa74883ac6ef037e2cee78c88964974aef8850bab604d9cd286c",
+    "source": "语音包/老王/老王被蛋砸1.m4a",
+    "start": 0
+  },
+  "stun7b.mp3": {
+    "filter": "anull",
+    "length": 4.16,
+    "sha256": "53ab32e362fdb40b4db12cc253077b886558a72c851df01e4ea9b3060bbb8049",
+    "source": "语音包/老王/老王被蛋砸2.m4a",
+    "start": 0
+  },
+  "stun7c.mp3": {
+    "filter": "anull",
+    "length": 3.9799999999999995,
+    "sha256": "a0459c1d2d730fb25d89bc2a37ac6de87826a7a99839a7dc31f3ee1794c2fee1",
+    "source": "语音包/老王/老王被蛋砸3.m4a",
+    "start": 0.12
+  },
+  "stun7d.mp3": {
+    "filter": "anull",
+    "length": 3.58,
+    "sha256": "67ac86552631ae173faf5a2fa4c27f01c55b21b083b01587ea3b359ad6963a55",
+    "source": "语音包/老王/老王被蛋砸4.m4a",
+    "start": 0.33
+  },
+  "stun8.mp3": {
+    "filter": "anull",
+    "length": 2.56,
+    "sha256": "b51392c8c2e667b20f7b2939ee6f65977bb79644463a0d88454930b95dbc6a65",
+    "source": "语音包/老潘/老潘被蛋砸.m4a",
+    "start": 0.65
+  },
+  "stunShared.mp3": {
+    "filter": "anull",
+    "length": 0.98,
+    "sha256": "2b379c7bdf9f1b44dac78fa01cacd068bcd296f5de6c05a1709c43b2d4ae0bcb",
+    "source": "语音包/Jane青蒸老周/多人模式/三人共用被蛋砸.m4a",
+    "start": 0.55
   },
   "success.wav": {
     "filter": "",

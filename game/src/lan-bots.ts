@@ -1,11 +1,11 @@
 import type {Input,Loot,Player,State} from './lan-rules'
-import {cutSeconds,printSeconds,step} from './lan-powers'
-import {clear,cutters,free,gap,inSight,lever,presses,shrines,sleds,tree,type Point} from './lan-map'
+import {sabotage,cutSeconds,printSeconds,step} from './lan-powers'
+import {thresholds,lockers,lockerFront,hall,clear,cutters,free,gap,inSight,lever,presses,shrines,sleds,tree,type Point} from './lan-map'
 import {distance,type Box} from './factory'
 import {westEdge} from './plant'
 
 // Only the host owns these paths. No route or perception state goes into snapshots.
-type Task='roam'|'fetch'|'deliver'|'rescue'|'heal'|'work'|'board'|'pray'|'flee'
+type Task='roam'|'fetch'|'deliver'|'rescue'|'heal'|'work'|'board'|'pray'|'flee'|'hunt'
 type Goal={task:Task,at:Point,box?:Box}
 const width=(100-westEdge)*2+1, size=width*125
 const cell=(x:number,z:number)=>Math.round((x-westEdge)*2)+width*Math.round((z+31)*2)
@@ -18,6 +18,7 @@ const brains=new WeakMap<Player,Brain>()
 
 function reached(p:Point,g:Goal,margin=0){
   if(g.task==='flee')return false
+  if(g.task==='hunt')return gap(p,g.at)<.65&&clear(p,g.at)
   if(g.task==='roam')return gap(p,g.at)<.23
   const d=g.box?distance(p.x,p.z,g.box):gap(p,g.at)
   return d<(g.task==='rescue'||g.task==='heal'?1.65:1.3)-margin&&clear(p,g.at,g.box)
@@ -145,8 +146,8 @@ function pick(s:State,p:Player,team:Player[],brain:Brain):Goal|undefined{
   if(p.has&3&&possible(tree))return {task:'deliver',at:tree,box:tree}
   if(p.has&16&&possible(lever))return {task:'deliver',at:lever,box:lever}
   if(p.med&&!p.grace){
-    const ally=team.find(a=>a!==p&&!a.wrap&&!a.ride&&a.locker<0&&!a.grace&&
-      (a.life==='down'||a.life==='free'&&a.hp===1)&&possible(a)&&!claimed(team,p,a)&&
+    const ally=team.find(a=>a!==p&&!a.wrap&&!a.execution&&!a.ride&&a.locker<0&&!a.grace&&
+      (a.life==='down'||a.life==='free'&&a.hp<2)&&possible(a)&&!claimed(team,p,a)&&
       !team.some(m=>m.heal&&m.patient===a.id)&&(goal?.at===a&&gap(p,a)<15&&clear(p,a)||visible(p,a)))
     if(ally)return {task:'heal',at:ally}
   }
@@ -234,6 +235,10 @@ class Brain{
   }
 }
 
+export function releaseRoutes(s:State){
+  grids.delete(s)
+  for(const p of s.players){brains.delete(p);hunters.delete(p)}
+}
 export function prepareRoutes(s:State){
   let grid=grids.get(s)
   if(!grid){grid=new WalkGrid();grids.set(s,grid)}
@@ -247,6 +252,12 @@ export function survivorInput(s:State,p:Player,team:Player[],u:Input,ghost:Playe
   u.f=u.r=0;u.run=u.tap=u.use=u.med=u.check=false;u.yaw=p.yaw
   if(p.life!=='free'||p.stuck||p.ride||p.locker>=0){b.goal=undefined;b.scan=b.fleeUntil=0;return}
   b.sense(s,p,ghost)
+  if(p.hero===9&&p.eggUsed<2&&!p.eggTime&&!p.heal&&!p.penance&&!ghost.stuck&&ghost.still<10&&
+    gap(p,ghost)<=6&&inSight(p,ghost,s.launched)){
+    u.yaw=Math.atan2(ghost.x-p.x,p.z-ghost.z)
+    u.skill=true;u.f=-1;u.run=true
+    return
+  }
   if(p.heal&&b.fleeUntil<=s.time)return
   if(s.time>=b.scan)b.plan(s,p,team,prepareRoutes(s))
   const g=b.goal
@@ -284,6 +295,127 @@ export function survivorInput(s:State,p:Player,team:Player[],u:Input,ghost:Playe
     break
   }
   if(g.task==='flee'&&!b.path.length)b.scan=0
+}
+
+class Hunter {
+  path:number[]=[]
+  aim:Point={x:0,z:0}
+  last={x:0,z:0}
+  lastSeen=-1;until=0;search=-1;scan=0;giftAt=8
+  stalled=0;revision=-1
+  patrol=0
+  nextSense=0
+  target?:Player
+  sense(s:State,g:Player,team:Player[]){
+    let best=Infinity,target:Player|undefined
+    for(const p of team){
+      if(p.life!=='free'&&p.life!=='down'||p.ride)continue
+      const d=gap(g,p)
+      if(p.locker>=0){
+        // Only investigate a locker after witnessing the disappearance.
+        if(this.lastSeen===p.id&&this.until>s.time+3.65&&gap(this.last,lockers[p.locker])<2.2)
+          this.search=p.locker
+        continue
+      }
+      if(d>20)continue
+      const sees=inSight(g,p,s.launched)
+      const hears=d<(p.working||p.action==='祈祷'||p.action==='赎罪'?8:p.moving?(p.run?10:p.crouch?1.2:4):1.6)
+      if(!sees&&!hears)continue
+      const score=d+(p.life==='down'&&d>2.8?3:0)-(p.id===this.lastSeen?1.8:0)
+      if(score<best){best=score;target=p}
+    }
+    if(target){
+      this.last.x=target.x;this.last.z=target.z
+      this.lastSeen=target.id;this.until=s.time+4;this.search=-1
+    }
+    return target
+  }
+  update(s:State,g:Player,team:Player[],u:Input){
+    u.f=u.r=0;u.yaw=g.yaw;u.tap=u.skill=u.swing=u.use=false;u.warpKey=0
+    if(g.channel||g.pack>=0||g.searchTime){this.path.length=0;this.search=-1;this.until=0;this.scan=0;return}
+    if(g.warpLeft){u.warpKey=g.warp+1;return}
+    if(s.time>=this.nextSense||this.target&&(!team.includes(this.target)||this.target.life!=='free'||this.target.locker>=0||this.target.ride)){
+      this.target=this.sense(s,g,team)
+      this.nextSense=s.time+.09
+    }
+    const target=this.target
+    const tracking=s.time<this.until
+    if(!tracking)this.search=-1
+    if(target&&clear(g,target)){
+      const d=gap(g,target)
+      u.yaw=Math.atan2(target.x-g.x,g.z-target.z)
+      if(target.life==='down'&&d<1.69){
+        if(g.active&&g.hero===4)u.skill=true
+        else u.tap=!g.recover
+        return
+      }
+      if(target.life==='free'){
+        if(!g.cool&&!g.active&&!g.recover&&d>3&&d<12&&(g.hero===3||g.hero===4))u.skill=true
+        if(d<(g.hero===6?2.69:2.06)&&!g.recover)u.swing=true
+      }
+      if(d<1.08)return
+      if(g.moving){u.f=1;this.scan=0;this.path.length=0;return}
+    }
+    if(!tracking&&!g.recover){
+      if(g.hero===4&&g.active)u.skill=true
+      if(g.hero===6&&!g.cool&&sabotage(s,g)>=0)u.skill=true
+      if(g.hero===5&&!g.cool){
+        if(g.alarm){u.warpKey=g.alarm&1?1:2;return}
+        if(s.time>=this.giftAt&&s.gifts.includes(null)&&!s.gifts.some(b=>b&&gap(g,b)<8)){
+          u.skill=true;this.giftAt=s.time+14
+        }
+      }
+    }
+    if(this.search>=0){
+      const b=lockers[this.search],side=lockerFront[this.search]
+      this.last.x=b.x;this.last.z=b.z+side*1.14
+      if(gap(g,this.last)<.42){u.yaw=side>0?0:Math.PI;u.tap=true;return}
+    }
+    if(s.time>=this.scan||tracking&&gap(this.aim,this.last)>1.25){
+      this.scan=s.time+.32
+      const grid=prepareRoutes(s)
+      if(!this.path.length||this.stalled>.4||this.revision!==grid.revision||tracking&&gap(this.aim,this.last)>.55){
+        this.path.length=0
+        this.revision=grid.revision
+        const stops=s.launched?[...sleds,...cutters,...presses]:[tree,...presses,lever,...cutters]
+        const patrol=stops[this.patrol++%stops.length]
+        const point=tracking?{...this.last}:Math.random()<.34?hall[Math.floor(Math.random()*hall.length)]:patrol
+        this.aim=point
+        const goal:Goal=tracking?{task:'hunt',at:point}:{task:'work',at:point,box:point===patrol?patrol:undefined}
+        if(!grid.route(s,g,goal,this.path,this.stalled>.4)&&tracking){
+          // A closed doorway can cut off the last known location.
+          let nearest=Infinity,door:Box|undefined
+          thresholds.forEach((b,i)=>{
+            if(s.doors[i]<=0||s.doors[i]>=4)return
+            const cost=gap(b,g)+gap(b,point)
+            if(cost<nearest){nearest=cost;door=b}
+          })
+          if(door)grid.route(s,g,{task:'work',at:door,box:door},this.path,false)
+        }
+        this.stalled=0
+      }
+    }
+    for(let i=0;i<thresholds.length;i++){
+      const b=thresholds[i]
+      if(s.doors[i]>0&&s.doors[i]<4&&gap(b,g)<1.65&&clear(g,b,b)&&(!target||!clear(g,target))){
+        u.yaw=Math.atan2(b.x-g.x,g.z-b.z);u.tap=true;return
+      }
+    }
+    while(this.path.length){
+      const i=this.path[this.path.length-1],dx=xOf(i)-g.x,dz=zOf(i)-g.z
+      if(Math.hypot(dx,dz)<.12){this.path.pop();continue}
+      u.yaw=Math.atan2(dx,-dz);u.f=1
+      this.stalled=g.moving?0:this.stalled+step
+      return
+    }
+    if(!target)u.yaw+=step*3.4
+  }
+}
+const hunters=new WeakMap<Player,Hunter>()
+export function hunterInput(s:State,p:Player,team:Player[],u:Input){
+  let b=hunters.get(p)
+  if(!b){b=new Hunter();hunters.set(p,b)}
+  b.update(s,p,team,u)
 }
 
 export const fetchTarget=(p:Player)=>brains.get(p)?.goal?.at

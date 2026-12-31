@@ -36,9 +36,21 @@ try{
       world.build(s)
       world.draw(s,self?g:p,id,self?Math.PI:0,id===8&&!self?.49:.18,3,.5)
     }
+    window.eggView=(id,self,eggTime,stuck)=>{
+      const s=initial(),p=member(1,'奶蛋',false),g=member(2,'追捕者',true)
+      Object.assign(p,{hero:9,x:0,z:10,eggTime,eggUsed:1,eggX:0,eggZ:10,eggY:1.32,eggToX:0,eggToY:1.5,eggToZ:7.8})
+      Object.assign(g,{hero:id,x:0,z:7.8,yaw:Math.PI,stuck})
+      s.players=[p,g];s.phase='play'
+      world.build(s)
+      world.draw(s,self?g:p,id,self?Math.PI:0,.15,3,.5)
+    }
     window.renderSkill(7)
   })
   await page.waitForTimeout(1100)
+  for(const args of [[3,false,.58,0],[3,true,0,0],[3,true,0,3],[3,false,0,3],[6,false,.26,4.81],[8,false,0,3]]){
+    await page.evaluate(a=>window.eggView(...a),args)
+    await page.screenshot({path:'dist/egg-'+args.join('-')+'.png'})
+  }
   for(const arg of [[7],[7,false,6],[7,false,10],[7],[3],[4],[5],[6],[8],[8,true],[5,true],[6,true],[7,true],[3,true],[4,true],[4,true,0,2.5,true],[4,true,0,1.1,true],[4,true,0,.1,true],[4,true,0,1],[4,true,0,.5]]){
     await page.evaluate(a=>window.renderSkill(...a),arg)
     await page.screenshot({path:'dist/skill-'+arg.join('-')+'.png'})

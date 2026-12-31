@@ -1,7 +1,8 @@
 // The interval is selected at playback time so an attack also delays the next
 // footfall when the previous one was taken walking or in Jane's frenzy.
-export function stepInterval(a:{ghost:boolean,crouch:boolean,run:boolean,recover:number}){
-  if(a.crouch||(a.ghost&&a.recover>0))return .72
+import {strikeStart} from './lan-rules'
+export function stepInterval(a:{ghost:boolean,crouch:boolean,run:boolean,recover:number,hit?:boolean}){
+  if(a.crouch||(a.ghost&&a.recover>0&&(a.hit||2-a.recover>=strikeStart-1e-8)))return .72
   return a.run?.31:a.ghost?.37:.5
 }
 
@@ -14,7 +15,7 @@ export const gainFor=(db:number)=>10**(db/20)
 export const sides=['ghost','survivor'] as const
 export type Side=typeof sides[number]
 export function profiles(){
-  return {ghost:{...defaults},survivor:{...defaults}}
+  return {ghost:{...defaults,feet:-2,victim:-3},survivor:{...defaults,voice:-2}}
 }
 export type Profiles=ReturnType<typeof profiles>
 export function readMix(value:any){
@@ -32,7 +33,7 @@ export function channelGain(levels:Profiles,side:Side,k:Channel){
 const target={feet:-26,voice:-23,victim:-23,impact:-20,action:-20}
 export function group(id:string){
   if(/^(boot|boots[23]|heel|heels[23])$/.test(id))return 'feet'
-  if(/^(?:(?:attack|breach|idle|search|intro|close|hit|reveal|packed|jump|frenzy)[3-8][a-f]?|hushWang|smashXub?|attackShared|hitShared)$/.test(id))return 'voice'
+  if(/^(?:(?:execute|stun|device|attack|breach|idle|search|intro|close|hit|reveal|packed|jump|frenzy)[3-8][a-f]?|hushWang|smashXub?|stunShared|attackShared|hitShared)$/.test(id))return 'voice'
   if(/^(pain[0-2]?|down[0-2])$/.test(id))return 'victim'
   if(/^(impact|thud|crack)$/.test(id))return 'impact'
   if(/^(slash|longSword|blunt|longBlunt|whip[12]|hinge|leave|swingDoor|latchDoor)$/.test(id))return 'action'

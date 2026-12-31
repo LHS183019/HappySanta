@@ -6,7 +6,7 @@ import {yarn} from './paper'
 const joint=new T.SphereGeometry(.5,10,7)
 let fabric:T.Texture|undefined
 export function fingers(parent:T.Group,id:number,side:number){
-  const knit=id<3
+  const knit=id<3||id===9
   const material=new T.MeshLambertMaterial({
     color:knit?(side<0?0x336260:0x95333a):[0xe8ad83,0xc99177,0xd49e7b,0xbf835e,0xe1ac86,0xe9b791][id-3],
     map:knit?(fabric??=yarn()):null

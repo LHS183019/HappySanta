@@ -44,11 +44,24 @@ export const cutters=[[86,-19.8],[76,13.7]].map(([x,z])=>({kind:'scenery',x,z,w:
 boxes.push(presses[1],...cutters)
 export const lockers=boxes.filter(b=>b.kind==='locker')
 export const solids=boxes.filter(b=>b.kind!=='gate'&&b.kind!=='opened')
-export const clear=(a:Point,b:Point,ignore?:Point)=>!shut.some(s=>s!==ignore&&blocked(a,b,s,0))&&!solids.some(s=>s!==ignore&&s.kind!=='sled'&&blocked(a,b,s,0))
+// Reuse collision buckets for short sight and interaction rays. Longer
+// diagonals are cheaper to scan directly than to enumerate their whole AABB.
+export function lineClear(a:Point,b:Point,ignore:Point|undefined,high:boolean,launched:boolean){
+  for(const box of shut)if(box!==ignore&&blocked(a,b,box,0))return false
+  const left=cell(Math.min(a.x,b.x)),right=cell(Math.max(a.x,b.x))
+  const top=cell(Math.min(a.z,b.z)),bottom=cell(Math.max(a.z,b.z))
+  if((right-left+1)*(bottom-top+1)>16){
+    for(const box of solids)if(box!==ignore&&(launched||box.kind!=='sled')&&(!high||!lowCover(box))&&blocked(a,b,box,0))return false
+  }else for(let x=left;x<=right;x++)for(let z=top;z<=bottom;z++){
+    const list=buckets.get(x*256+z)
+    if(list)for(const box of list)if(box!==ignore&&(launched||box.kind!=='sled')&&(!high||!lowCover(box))&&blocked(a,b,box,0))return false
+  }
+  return true
+}
+export const clear=(a:Point,b:Point,ignore?:Point)=>lineClear(a,b,ignore,false,false)
 export function inSight(g:Point&{yaw:number},p:Point&{crouch:boolean},launched:boolean){
   const dot=(p.x-g.x)*Math.sin(g.yaw)-(p.z-g.z)*Math.cos(g.yaw)
-  return dot>gap(p,g)*.45&&!shut.some(s=>blocked(g,p,s,0))&&
-    !solids.some(s=>(s.kind!=='sled'||launched)&&(p.crouch||!lowCover(s))&&blocked(g,p,s,0))
+  return dot>gap(p,g)*.45&&lineClear(g,p,undefined,!p.crouch,launched)
 }
 // Static broad phase. Include the largest query radius on all four cell
 // edges; keep the original circle-vs-box test and dynamic sled condition.

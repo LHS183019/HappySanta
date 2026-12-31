@@ -7,6 +7,7 @@ import './search.css'
 import {inspection} from './evidence'
 import {keepsakes} from './keepsakes'
 import {finalBattle} from './finale'
+import {sensitivity,mouseControl} from './mouse'
 import chaseScore from '../../SFX/追逐战BGM_需要降低一下音量.mp3?inline'
 import firstScore from '../../SFX/一阶段终战BGM.mp3?inline'
 import skyScore from '../../SFX/二阶段终战BGM.mp3?inline'
@@ -42,7 +43,12 @@ const canvas=el('game-canvas') as HTMLCanvasElement
 const night=location.hash==='#manor'||(location.hash!=='#factory'&&document.body.dataset.start==='manor')
 const layoutKey='hs-installed-v1'
 const fileInput=el('layout-file') as HTMLInputElement
-el('map-controls').hidden=night
+mouseControl(el('sensitivity'))
+let advanced=false
+function showEditors(){
+  for(const id of ['edit-failures','load-style','default-style','map-controls'])el(id).hidden=!advanced||(night&&id==='map-controls')
+}
+showEditors()
 if(!night)applyFactory()
 if(!night)try{
   const saved=localStorage.getItem(layoutKey)
@@ -726,6 +732,9 @@ if(!night){
   el('jump').appendChild(endingButton)
 }
 window.addEventListener('keydown',e=>{
+  if(!mix.dialog.open&&!e.repeat&&e.shiftKey&&e.code==='F3'){
+    e.preventDefault();advanced=!advanced;showEditors();return
+  }
   if(!mix.dialog.open&&!e.repeat&&e.shiftKey&&e.code==='F2'){
     e.preventDefault()
     if(sub==='jump'){page();return}
@@ -800,7 +809,7 @@ function look(dx:number,dy:number,k:number){
 }
 document.addEventListener('mousemove',e=>{
   if(inspecting&&document.pointerLockElement===canvas&&(e.buttons&1))reader.rotate(e.movementX,e.movementY)
-  if(mode==='active'&&document.pointerLockElement===canvas)look(e.movementX,e.movementY,.0024)
+  if(mode==='active'&&document.pointerLockElement===canvas)look(e.movementX,e.movementY,.0024*sensitivity)
 })
 canvas.onpointerdown=e=>{
   if(mode!=='active')return
@@ -818,7 +827,7 @@ canvas.onpointerdown=e=>{
 }
 canvas.onpointermove=e=>{
   if(e.pointerId===lookId&&!document.pointerLockElement){
-    look(e.clientX-lastX,e.clientY-lastY,.005)
+    look(e.clientX-lastX,e.clientY-lastY,.005*sensitivity)
     lastX=e.clientX;lastY=e.clientY
   }
 }

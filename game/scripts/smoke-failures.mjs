@@ -33,7 +33,7 @@ try{
   const data=await page.evaluate(()=>window.saved)
   assert.equal(JSON.parse(data).lines.retry,'再来')
   await page.goto(pathToFileURL('../index.html').href)
-  const open=async()=>{await page.click('#preferences');await page.click('#edit-failures')}
+  const open=async()=>{await page.click('#preferences');if(!await page.isVisible('#edit-failures'))await page.keyboard.press('Shift+F3');await page.click('#edit-failures')}
   await open()
   const input=page.locator('#failure-dialog input[type=file]')
   const upload=s=>input.setInputFiles({name:'custom.json',mimeType:'application/json',buffer:Buffer.from(s)})

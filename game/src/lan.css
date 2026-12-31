@@ -64,7 +64,9 @@ li,.bottom{flex-wrap:wrap}
 .check i b+b{left:var(--second)}
 .check i.passed b:first-child{background:#81dac2}
 .check i strong{left:var(--perfect);width:4.6%;background:#fb6415}
-.check em{position:absolute;top:-.25em;height:1.22em;width:.18em;background:white;box-shadow:0 0 4px black}
+.check em{position:absolute;inset:0;pointer-events:none;will-change:transform}
+.check em::before,.check .tap{content:"";position:absolute;top:-.25em;height:1.22em;width:.18em;background:white;box-shadow:0 0 4px black}
+.check .tap{opacity:0;background:#adefe3;width:.32em;top:-.44em;height:1.6em}
 
 .trait{background:linear-gradient(95deg,#1e1211ed,#2212149e);border-left:2px solid #d09a5c;padding:.58em 1em;font-size:.94em}
 .trait{margin:0 0 1.2em}

@@ -1,7 +1,9 @@
 import * as T from 'three'
 import {createWorld} from './world'
 import {plantInteriors} from './plant-art'
-import {champion,frog} from './champions'
+import {eggStart,eggRelease,eggImpact} from './lan-egg'
+import {batchCostume} from './lan-costume'
+import {champion,frog,milkEgg} from './champions'
 import {model,grip} from './uniform'
 import {fingers} from './lan-fingers'
 import {prop} from './keepsakes'
@@ -13,7 +15,7 @@ import {starLamp,letter} from './parcels'
 import {shutters} from './shutters'
 import {wearyPaint} from './printworks'
 import {thresholds,free,lockerFront,boxes,cableZ,ventZ,docks,shrines,tree,lever,sleds,cutters,lockers,gap} from './lan-map'
-import {hitTime,strikeStart,strikeEnd,searchDuration,labels,member,type Player,type State} from './lan-rules'
+import {executionTime,hitTime,strikeStart,strikeEnd,searchDuration,labels,member,roster,hunterRole,botSurvivor,type Player,type State} from './lan-rules'
 
 const cube=new T.BoxGeometry(),round=new T.SphereGeometry(.5,12,10)
 const mats=new Map<number,T.Material>()
@@ -155,7 +157,7 @@ function aura(root:T.Group){
   return (p:Player,t:number)=>{
     group.visible=!!(p.stuck||p.grace||p.active||p.channel||p.heal||p.flourish||p.hero===1&&p.working||p.action==='祈祷'||p.action==='赎罪')
     if(!group.visible)return
-    const color=p.stuck||p.hero===4?0:p.grace||p.hero===3?1:p.heal||p.flourish&&!p.ghost?2:3
+    const color=p.ghost&&p.stuck?3:p.stuck||p.hero===4?0:p.grace||p.hero===3?1:p.heal||p.flourish&&!p.ghost?2:3
     bands.forEach((m,i)=>{
       m.visible=!!p.stuck||!!p.grace
       m.position.y=.24+i*.33+.075*Math.sin(5*t+i)
@@ -171,7 +173,14 @@ function aura(root:T.Group){
   }
 }
 const smooth=T.MathUtils.smoothstep
+const lifting=(f:number)=>smooth(f,.285,.515)*(1-smooth(f,.775,.94))
+const gripping=(f:number)=>smooth(f,.15,.285)*(1-smooth(f,.77,.88))
+const crouching=(f:number)=>smooth(f,.08,.24)*(1-smooth(f,.315,.51))
 function swingPose(p:Player){
+  if(p.action==='处决'){
+    const f=p.progress,drive=smooth(f,.64,.705)
+    return {swing:drive*(1-smooth(f,.79,.985)),lift:smooth(f,.48,.615)*(1-drive),phase:f*executionTime,flick:0,spin:0,arc:0,wipe:0}
+  }
   if(p.channel==='破坏房门'){
     const k=blow(p.progress)
     return {swing:k.impact,flick:0,spin:0,arc:0,wipe:0,lift:k.lift,phase:p.progress}
@@ -258,8 +267,8 @@ function equip(hand:T.Object3D,id:number){
 function viewpoint(id:number,side:number){
   const hand=new T.Group()
   const pose=fingers(hand,id,side)
-  const weapon=side>0&&id>=3?heldWeapon(hand,id):undefined
-  const [color,trim]=id<3?(side<0?[0x3a2730,0x23474a]:[0x811c29,0x75202a]):
+  const weapon=side>0&&hunterRole(id)?heldWeapon(hand,id):undefined
+  const [color,trim]=!hunterRole(id)?(side<0?[0x3a2730,0x23474a]:[0x811c29,0x75202a]):
     [[0x941621,0xffefd0],[0x632424,0xb0633a],[0x7c1620,0x1a6241],
     [0x131827,0x6fdac8],[0xefe9d9,0x1a2334],[0xffe6bb,0x8c4925]][id-3]
   const sleeve=new T.Group();hand.add(sleeve)
@@ -278,6 +287,39 @@ function heldWeapon(hand:T.Group,id:number){
   return weapon
 }
 
+function eggFlight(scene:T.Scene){
+  const root=new T.Group(),burst=new T.Group()
+  scene.add(root);root.add(burst)
+  const shell=piece(root,0xfff2cb,0,0,0,.19,.25,.19,round)
+  piece(shell,0xffad22,0,0,0,1.04,.36,1.04,round)
+  const fragments=Array.from({length:18},(_,i)=>{
+    const angle=i*2.4,rad=.56+.42*Math.sin(i*8)
+    const shard=piece(burst,i%2?gold:0xfff0c8,0,0,0,.05,.1,.047,round)
+    return {shard,x:Math.cos(angle)*rad,z:Math.sin(angle)*rad,y:Math.cos(i*7)}
+  })
+  return {root,draw(p:Player){
+    root.visible=p.eggTime>0&&p.eggTime<=eggRelease
+    if(!root.visible)return
+    shell.visible=p.eggTime>eggImpact;burst.visible=!shell.visible
+    const k=Math.min(1,(eggRelease-p.eggTime)/(eggRelease-eggImpact))
+    root.position.set(p.eggX+(p.eggToX-p.eggX)*k,p.eggY+(p.eggToY-p.eggY)*k+.21*Math.sin(k*Math.PI),p.eggZ+(p.eggToZ-p.eggZ)*k)
+    shell.rotation.x=k*9
+    if(burst.visible){
+      const f=1-p.eggTime/eggImpact
+      for(const {shard,x,z,y} of fragments){
+        shard.position.set(2.5*f*x,f*(y*1.5+1-2.4*f),2.5*f*z)
+        shard.rotation.set(y+6*f,0,x*4)
+        shard.scale.set(.086*(1-f),.17*(1-f),.08*(1-f))
+      }
+    }
+  }}
+}
+function tossWeight(p:Player){
+  return smooth(p.eggTime,.5,.7)*(1-smooth(p.eggTime,eggRelease,eggStart))
+}
+function daze(p:Player){
+  return p.ghost?smooth(p.stuck,0,.28)*(1-smooth(p.stuck,4.76,5)):0
+}
 function actor(id:number){
   const root=new T.Group(),figure=new T.Group(),bag=new T.Group(),carrier=new T.Group()
   root.add(figure,bag,carrier)
@@ -299,13 +341,36 @@ function actor(id:number){
   let animate:(t:number,walk:number,p:Player)=>void
   const effect=aura(root)
   let duck=0
-  if(id===2){
+  if(id===9){
+    const {body,limbs}=milkEgg()
+    batchCostume(body,limbs.map(a=>a.hand))
+    figure.add(body.parent!)
+    animate=(t,walk,p)=>{
+      const toss=tossWeight(p),flail=lifting(p.execution)
+      const pray=p.action==='祈祷'||p.action==='赎罪'
+      body.scale.y=1-.31*duck
+      body.position.y=.019*Math.sin(t*3)+.088*Math.abs(walk)
+      body.rotation.set(duck*.23+.12*toss,walk*.24,.055*Math.sin(t*3)+walk*.12-.13*toss)
+      for(const {s,hand} of limbs){
+        const work=p.working||p.heal||p.action.startsWith('营救')
+        const reach=s<0?toss:0
+        hand.position.set(s*(pray?.092:work?.28:.51-.34*reach),
+          .61+.034*Math.sin(t*4+s)+.43*reach+flail*(.38+.22*s*Math.cos(t*15))+(pray?.12:0),
+          pray?.49:work?.5+.09*s*Math.sin(t*10):.14-.24*walk*s+.45*reach)
+        hand.rotation.set(pray?-2.9:work?-1.5:-.48-1.65*reach-flail,.15*s,s*(.24+flail*.8))
+      }
+    }
+  }else if(id===2){
     const f=frog()
+    batchCostume(f.root,[f.grin,f.calm,...f.legs,...f.flippers])
     figure.add(f.root);f.root.position.y=.75
     animate=(t,walk,p)=>{
       f.legs.forEach((leg,i)=>{
         leg.rotation.x=(i?1:-1)*walk*.67-.69*duck
         leg.rotation.z=(i?1:-1)*duck*.31
+        const k=lifting(p.execution),beat=Math.sin(t*17+i*Math.PI)
+        leg.rotation.x+=k*beat
+        f.flippers[i].rotation.set(k*(beat*.83-.7),0,(i?1:-1)*k*(.96+.39*Math.cos(t*15+i)))
       })
       f.laugh(p.flourish)
       f.root.rotation.x=(p.heal?.24+.12*Math.sin(t*7):p.action?.25:.05)+duck*.36
@@ -314,6 +379,7 @@ function actor(id:number){
     }
   }else if(id<2){
     const a=champion(id?'bull':'sigma')
+    batchCostume(a.body,[a.folded,...a.arms.flatMap(arm=>[arm.hip,arm.knee,arm.shoulder,arm.elbow])])
     figure.add(a.root)
     a.root.scale.setScalar(id?.77:.76)
     animate=(t,walk,p)=>{
@@ -328,6 +394,15 @@ function actor(id:number){
         }else if(p.working&&id===1){
           arm.shoulder.rotation.x=-1.18+.48*arm.s*Math.sin(t*10)
           arm.elbow.rotation.x=-.53+.28*arm.s*Math.cos(t*10)
+        }
+        const struggle=lifting(p.execution)
+        if(struggle){
+          const wave=arm.s*Math.sin(t*16)
+          arm.shoulder.rotation.x-=struggle*(1.36+.86*wave)
+          arm.shoulder.rotation.z+=arm.s*struggle*(.84+.38*Math.cos(t*13))
+          arm.elbow.rotation.x-=struggle*(.83-.35*wave)
+          arm.hip.rotation.x+=.86*wave*struggle
+          arm.knee.rotation.x+=struggle*(.56+.49*wave)
         }
         arm.hip.rotation.x-=duck*1.23
         arm.knee.rotation.x+=duck*1.96
@@ -347,16 +422,22 @@ function actor(id:number){
       weapon.prop.rotation.z=restAngle+spin
       const smash=blow(p.progress)
       weapon.flex?.(t,swing,phase)
+      const execute=p.action==='处决',hold=execute?gripping(p.progress):0
       const packing=p.action==='装入麻袋'||!!p.channel&&p.channel!=='破坏房门'||!!p.warpLeft
       const reach=p.channel==='破坏设备'?1+smash.lift-.47*smash.impact:packing?.9+.23*Math.sin(t*7):p.searchTime?smooth(p.progress,.1,.26)*(1-smooth(p.progress,.87,1)):0
       a.root.position.y=-.35*duck
       if(id===5&&p.target===-2&&p.flourish)a.root.position.y+=.16*Math.sin(Math.PI*p.flourish/.65)
-      a.body.rotation.x=duck*.49+(packing?.84:0)+(p.run?.19:0)+.08+Math.abs(walk)*.2+swing*.35
+      a.body.rotation.x=duck*(execute?.97:.49)+(packing?.84:0)+(p.run?.19:0)+.08+Math.abs(walk)*.2+swing*.35
       a.body.rotation.y=swing*.6-wipe*.32+.075*flick+.11*arc
-      a.head.rotation.x=-a.body.rotation.x
+      const stunned=daze(p)
+      a.body.rotation.y+=stunned*.42*Math.sin(t*6)
+      a.body.rotation.z=stunned*.144*Math.sin(t*9)
+      a.body.rotation.x+=stunned*(.16+.09*Math.cos(t*8))
+      a.head.rotation.x=-(1-stunned)*a.body.rotation.x
       for(const {s,hip,knee,shoulder,elbow,wrist} of a.arms){
         hip.rotation.x=-s*walk-1.15*duck
         knee.rotation.x=duck*1.87+Math.max(0,s*Math.cos(t*(p.run?13:8)))*.8*Math.abs(walk)
+        shoulder.rotation.order='XYZ'
         shoulder.rotation.set(-reach*(packing?.68:1.39)+.72*s*walk-(s<0?1.42*swing+wipe:.67*wipe),0,s*(.12+.26*wipe+.22*swing))
         if(s<0){
           shoulder.rotation.x-=1.86*lift+.75*arc+.16*flick
@@ -365,11 +446,25 @@ function actor(id:number){
           if(p.searchTime)shoulder.rotation.x+=reach*1.1
         }
         if(s>0)shoulder.rotation.x+=.82*swing-.27*lift-.65*wipe
-        weapon.prop.visible=p.pack<0||p.progress<.24||p.progress>.89
+        if(s>0&&hold){
+          shoulder.rotation.x+=(-1.44+.48*duck-shoulder.rotation.x)*hold
+          shoulder.rotation.z*=1-hold
+        }
+        weapon.prop.visible=execute||p.pack<0||p.progress<.24||p.progress>.89
         if(id===3&&p.active)shoulder.rotation.x-=.52+.1*Math.cos(t*11)
         elbow.rotation.x=-.34+(id===6&&s<0?.34*swing:0)-.89*wipe-(p.run?.53:0)-reach*.41
         if(id===5&&p.target===-2&&p.flourish)shoulder.rotation.z+=s*1.36*Math.sin(Math.PI*p.flourish/.7)
         wrist.rotation.z=s<0?-.49*wipe+.17*swing+.81*flick:0
+        if(stunned){
+          weapon.prop.visible=false
+          shoulder.rotation.order='YXZ'
+          shoulder.rotation.x+=(-1.36-shoulder.rotation.x)*stunned
+          shoulder.rotation.y=-s*.58*stunned
+          shoulder.rotation.z*=1-stunned
+          elbow.rotation.x+=(-2.0-elbow.rotation.x)*stunned
+          wrist.rotation.z=s*.08*stunned
+          wrist.rotation.x=.55*stunned
+        }else if(id!==6||s>0)wrist.rotation.x=0
       }
       if(id===4){
         a.head.position.copy(rest)
@@ -383,22 +478,28 @@ function actor(id:number){
       a.drape(walk)
     }
   }
-  return {root,update(t:number,p:Player){
+  return {root,figure,update(t:number,p:Player){
+    const dead=p.life==='dead',aboard=p.life==='aboard',executing=p.action==='处决'
+    if(dead)t=0
     effect(p,t)
-    figure.visible=p.life!=='bag'&&p.wrap<.68
+    figure.visible=!p.deadBag&&p.life!=='bag'&&p.wrap<.68
     figure.scale.setScalar(1-.75*smooth(p.wrap,.48,.686))
     bag.visible=!figure.visible||p.wrap>.43
-    const bound=p.life==='bag'?1:smooth(p.wrap,.43,.68)
+    const bound=p.deadBag||p.life==='bag'?1:smooth(p.wrap,.43,.68)
     bag.scale.set(1+.29*(1-bound),.16+.84*bound,1+.38*(1-bound))
-    knot.scale.setScalar(p.life==='bag'?1:smooth(p.wrap,.7,.82))
-    bag.rotation.x=1.25*(1-bound)
+    knot.scale.setScalar(p.deadBag||p.life==='bag'?1:smooth(p.wrap,.7,.82))
+    bag.rotation.x=p.deadBag?-1.52:1.25*(1-bound)
     bag.rotation.y=p.wrap||p.life==='bag'?Math.PI-p.yaw:0
-    bag.position.y=.21*(1-bound)
+    bag.position.y=p.deadBag?.32:.21*(1-bound)
     carrier.visible=p.ride>0
-    shadow.visible=!carrier.visible&&invisibility(p)<.24
-    const down=p.life==='down'
-    duck+=((p.pack>=0||p.hero===5&&p.channel&&p.channel!=='破坏房门'?smooth(p.progress,.05,.3)*(1-smooth(p.progress,.75,1)):(id===4&&p.active?p.homeDuck:p.crouch)||p.ride?1:0)-duck)*.24
-    figure.rotation.x=down?-1.5*(1-smooth(p.wrap,.38,.68)):0;figure.position.y=down?.32*(1-smooth(p.wrap,.38,.68)):p.ride?.3:0
+    shadow.visible=!aboard&&!carrier.visible&&invisibility(p)<.24
+    const down=p.life==='down'||dead
+    const raised=lifting(p.execution)
+    duck+=((executing?crouching(p.progress):aboard?1:down?0:p.pack>=0||p.hero===5&&p.channel&&p.channel!=='破坏房门'?smooth(p.progress,.05,.3)*(1-smooth(p.progress,.75,1)):(id===4&&p.active?p.homeDuck:p.crouch)||p.ride?1:0)-duck)*.24
+    figure.rotation.x=down?-1.5*(1-raised)*(1-smooth(p.wrap,.38,.68)):0
+    figure.rotation.z=raised*(.072*Math.sin(t*14)+.26*smooth(p.execution,.7,.746))
+    figure.position.z=raised*.17
+    figure.position.y=aboard?.63:down?.32*(1-smooth(p.wrap,.38,.68))+.13*raised+.024*raised*Math.cos(t*13):p.ride?.3:0
     animate(t,p.moving&&!(id===4&&p.active)?Math.sin(t*(p.run?13:8))*(p.run?.83:p.crouch?.28:.46):0,p)
   }}
 }
@@ -620,7 +721,7 @@ export function stage(canvas:HTMLCanvasElement){
   const inverse=new T.Quaternion(),aim=new T.Vector3()
   let joined=0
   function gesture(p:Player,t:number,dt:number){
-    const pack=p.pack>=0,pray=p.action==='祈祷'||p.action==='赎罪',breaking=p.channel==='破坏设备'
+    const execute=p.action==='处决',pack=p.pack>=0&&!execute,pray=p.action==='祈祷'||p.action==='赎罪',breaking=p.channel==='破坏设备'
     const present=p.hero===5&&!!p.channel&&p.channel!=='破坏房门',search=!!p.searchTime,f=p.progress
     const sec=searchDuration-p.searchTime
     const placing=p.channel==='放置礼盒'
@@ -657,7 +758,7 @@ export function stage(canvas:HTMLCanvasElement){
       const work=p.working||p.action.startsWith('营救')||p.heal
       const extend=work?.54+.43*Math.sin(beat):0
       const bob=(p.moving?side*Math.sin(t*(p.run?13:8))*(p.run?.026:.011):0)+.004*Math.sin(t*2.7+side)
-      const grip=!!weapon&&(!pack||f<.24||f>.89)
+      const grip=!!weapon&&!p.stuck&&(!pack||f<.24||f>.89)
       let curl=.32+.05*Math.cos(t*2+side)+extend*.34
       hand.position.set(side*(.232-.12*extend),-.204+.093*extend+bob,-.45-.096*extend)
       hand.rotation.set(-.83+.38*extend+.13*Math.sin(beat)*extend,side*(.69+.54*extend),side*(.43-.33*extend),'ZXY')
@@ -694,6 +795,12 @@ export function stage(canvas:HTMLCanvasElement){
         hand.rotation.y+=.83*wipe
         hand.rotation.z+=.72*wipe
         curl+=.42*wipe
+      }
+      if(execute&&!i){
+        const hold=gripping(f),raised=lifting(f)
+        hand.position.lerp(aim.set(-.071+.01*Math.sin(t*13),-.127+.093*raised,-.595),hold)
+        hand.rotation.set(-.83+.54*hold,-.69-.73*hold,-.43+.34*hold,'ZXY')
+        curl=.29+.68*smooth(f,.235,.304)*(1-smooth(f,.769,.819))
       }
       if(!i&&wipe){
         const rub=smooth(phase,1.62,2.42)
@@ -736,6 +843,20 @@ export function stage(canvas:HTMLCanvasElement){
       if(p.stuck)hand.position.x+=.01*Math.sin(35*t)
       if(p.active&&p.hero===3)hand.position.y+=.013*Math.sin(18*t+side)
       if(p.hero===7)hand.position.y-=invisibility(p)*.52
+      if(p.hero===9&&p.eggTime>.5){
+        const toss=tossWeight(p)
+        hand.position.y+=(i?.23:.07)*toss
+        hand.position.z-=(i?.21:.08)*toss
+        hand.position.x-=side*(i?.19:.06)*toss
+        hand.rotation.x+=.87*toss
+        curl*=1-toss
+      }
+      const cover=daze(p)
+      if(cover){
+        hand.position.lerp(aim.set(side*.049+.004*Math.sin(t*11),-.035+.005*Math.cos(t*13+side),-.15),cover)
+        hand.rotation.set(-.14,side*.16,side*.18,'ZXY')
+        curl=.11
+      }
       pose(curl,grip)
       sleeve.rotation.set(-.79,0,side*(.39+.31*joined)+.47*swing+.31*wipe,'ZXY')
       sleeve.quaternion.premultiply(inverse.copy(hand.quaternion).invert())
@@ -755,8 +876,122 @@ export function stage(canvas:HTMLCanvasElement){
     if(!list[index]){list[index]=actor(id);scene.add(list[index].root)}
     return list[index]
   }
+  // An independent, compact set keeps the factory out of the lobby draw list.
+  const lobby=new T.Scene(),lineup=new T.Group()
+  lobby.background=new T.Color(0x102227)
+  lobby.add(lineup,new T.HemisphereLight(0xffe7ce,0x719098,1.45))
+  const key=new T.DirectionalLight(0xffe4c2,2.1)
+  key.position.set(-3,5,4);lobby.add(key)
+  const halo=new T.PointLight(0xffb15c,12,6)
+  halo.position.set(0,2.6,-1.7);lobby.add(halo)
+  const mystery=actor(6),black=new T.MeshBasicMaterial({color:0x100e14})
+  mystery.root.traverse(m=>{if(m instanceof T.Mesh)m.material=black})
+  lobby.add(mystery.root)
+  for(let i=0;i<35;i++)piece(lobby,i%2?0x412723:0x392322,(i-17)*.49,-.072,0,.485,.13,10)
+  piece(lobby,0x073033,0,2,-3.4,20,6,.25)
+  piece(lobby,0x641e22,0,.001,0,5.25,.018,6.4)
+  for(const side of [-1,1]){
+    piece(lobby,gold,side*2.52,.015,0,.018,.014,6.4)
+    for(let k=0;k<14;k++)piece(lobby,k%2?0x500f1a:0x762128,side*(2.45+.27*k),2,-2.9+.1*Math.sin(k),.43,6,.39,round)
+    for(let k=0;k<3;k++){
+      const height=2.3-k*.55
+      const x=side*(3.1+.6*k)
+      for(let j=0;j<3;j++)piece(lobby,j%2?0x16433e:0x0b322f,x,.25+height*(.2+j*.21),-1.65+k*.46,height*(.34-.06*j),height*.57,height*(.34-.06*j),new T.ConeGeometry(1,1,8))
+      piece(lobby,gold,x,height+.18,-1.65+k*.46,.138,.138,.138,round)
+    }
+  }
+  piece(lobby,0x342020,0,.15,-1.29,2.35,.3,1.5)
+  piece(lobby,gold,0,.267,-.53,2.35,.015,.02)
+  for(let i=-23;i<=23;i++){
+    const x=i*.225,y=3.35-.63*Math.sin(Math.abs(x)*1.16)
+    piece(lobby,0x233434,x,y,-2.26,.244,.035,.034).rotation.z=-.69*Math.cos(Math.abs(x)*1.16)*Math.sign(x)
+    piece(lobby,i%4===0?-0xfe6552:i%3===0?mint:gold,x,y-.075,-2.26,.062,.102,.062,round)
+  }
+  const crest=new T.TorusGeometry(1.23,.014,6,64)
+  piece(lobby,gold,0,1.66,-2.96,1,1,1,crest)
+  const lobbyEye=new T.PerspectiveCamera(42,1,.05,30)
+  // Raycast only on clicks, against visible models (including the anonymous silhouette).
+  const castFigures:T.Group[]=[]
+  function pickPlayer(clientX:number,clientY:number){
+    const rect=canvas.getBoundingClientRect()
+    const pointer=new T.Vector2((clientX-rect.left)*2/rect.width-1,1-(clientY-rect.top)*2/rect.height)
+    const ray=new T.Raycaster()
+    ray.setFromCamera(pointer,lobbyEye)
+    let selected:number|undefined
+    const hits:T.Intersection[]=[]
+    for(const figure of castFigures){
+      figure.traverseVisible(object=>{
+        if(!(object instanceof T.Mesh))return
+        hits.length=0
+        ray.intersectObject(object,false,hits)
+        if(hits.length&&hits[0].distance<ray.far){
+          ray.far=hits[0].distance
+          selected=figure.userData.playerId
+        }
+      })
+    }
+    return selected
+  }
+  const tagPoint=new T.Vector3()
+  let cast:HTMLElement|null=null,stageWidth=0,stageHeight=0
+  function showLineup(s:State,me:Player,choice:number,t:number){
+    const n=s.players.length-1
+    const tags=document.getElementById('cast')
+    const place=tags!==cast||stageWidth!==innerWidth||stageHeight!==innerHeight
+    if(place){
+      cast=tags;stageWidth=innerWidth;stageHeight=innerHeight
+      lobbyEye.aspect=camera.aspect
+      const distance=Math.max(innerHeight<480?8.25:6.8,(n>2?6.65:4.9)/camera.aspect)
+      lobbyEye.position.set(0,1.61,distance)
+      lobbyEye.lookAt(0,.32,0);lobbyEye.updateMatrixWorld()
+      lobbyEye.updateProjectionMatrix()
+      const row=s.phase==='select'?(innerHeight<480?.49:innerWidth<=680||camera.aspect<=1?.5:.562):.654
+      const feet=tagPoint.set(0,.02,.31).project(lobbyEye)
+      lobbyEye.projectionMatrix.elements[9]+=row*2-1+feet.y
+      lobbyEye.projectionMatrixInverse.copy(lobbyEye.projectionMatrix).invert()
+    }
+    let index=0,slot=0
+    mystery.root.visible=false
+    castFigures.length=0
+    const counts=actorCounts.fill(0)
+    for(const p of s.players){
+      const hide=p.ghost&&!me.ghost
+      const hero=p===me&&choice>=0?choice:p.hero<0?p.ghost?3:botSurvivor(p.id):p.hero
+      const a=hide?mystery:load(hero,counts[hero]++)
+      a.figure.userData.playerId=p.id
+      castFigures.push(a.figure)
+      if(!hide&&a.root.parent!==lineup)lineup.add(a.root)
+      const x=p.ghost?(n===1?.62:n===3?.58:0):n===1?-.72:(index++-(n-1)/2)*1.22
+      a.root.visible=true
+      a.root.scale.setScalar(p.ghost?(n?1.08:s.phase==='select'?1.12:1.33):.96)
+      a.root.position.set(x,p.ghost?.31:.02,p.ghost?-1.23:.31)
+      if(place&&tags){
+        const tag=tags.children[slot++] as HTMLElement
+        const anchor=tagPoint.set(x,p.ghost?(n?2.58:2.99):.02,a.root.position.z).project(lobbyEye)
+        const center=(1+anchor.x)*.5
+        const y=(1-anchor.y)*.5
+        const pitch=tagPoint.set(x+1.22,.02,.31).project(lobbyEye).x*.5+.5-center
+        const gift=tagPoint.set(x,1.84,a.root.position.z).project(lobbyEye)
+        tag.style.setProperty('--gift-height',(y-(1-gift.y)*.5)*100+'vh')
+        tag.style.left=center*100+'%'
+        tag.style.top=(p.ghost?Math.max(innerWidth<920&&innerHeight>=480?.103:.046,y-.036):y)*100+'%'
+        tag.style.width=(p.ghost?.32:Math.min(.9/n,pitch*.99))*100+'%'
+      }
+      a.root.rotation.y=-x*.13+.09*Math.sin(t*.91+p.id)
+      a.update(t,preview)
+    }
+    renderer.render(lobby,lobbyEye)
+  }
+  function clearRoom(){
+    castFigures.length=0;cast=null;vx=vz=sampleAt=joined=0
+    for(const g of objects)g.removeFromParent()
+    objects.length=0
+    for(const egg of eggs)if(egg)egg.root.visible=false
+  }
   function build(s:State){
-    const count=Array(9).fill(0)
+    castFigures.length=0;cast=null
+    for(const g of [...lineup.children]){scene.add(g);g.scale.setScalar(1);g.position.y=0}
+    const count=Array(roster.length).fill(0)
     for(const p of s.players)load(p.hero,count[p.hero]++)
     for(const g of objects)g.removeFromParent()
     objects.length=0
@@ -789,12 +1024,23 @@ export function stage(canvas:HTMLCanvasElement){
       }
     })
   }
-  const actorCounts=new Uint8Array(9)
+  // Each client extrapolates only its own camera by at most one server tick.
+  // Actual collision, attacks and all other gameplay use authoritative positions.
+  let vx=0,vz=0,sampleAt=0
+  function sample(now:Player,prev:Player,dt:number){
+    vx=vz=0
+    if(!now.moving||dt<=0||dt>.1||gap(now,prev)>dt*12)return
+    vx=(now.x-prev.x)/dt;vz=(now.z-prev.z)/dt;sampleAt=performance.now()
+  }
+  const eggs:ReturnType<typeof eggFlight>[]=[]
+  const actorCounts=new Uint8Array(roster.length)
   let wasMenu=true,primed=false
   function draw(s:State,me:Player|undefined,id:number,yaw:number,pitch:number,t:number,dt:number,spectating=-1,aim?:HTMLElement){
     const menu=!me||['lobby','select'].includes(s.phase)
     for(const list of people.values())for(const a of list)if(a)a.root.visible=false
+    for(const egg of eggs)if(egg)egg.root.visible=false
     let fade=0,penance=0
+    if(menu&&me){showLineup(s,me,id,t);return}
     set.visible=!menu
     hands.visible=false
     if(menu){
@@ -820,28 +1066,40 @@ export function stage(canvas:HTMLCanvasElement){
       animateDoor(ghost)
       const count=actorCounts.fill(0)
       for(const p of s.players){
+        if(p.hero===9&&p.eggTime){
+          const egg=eggs[count[p.hero]]??=eggFlight(scene)
+          egg.draw(p)
+        }
         const a=load(p.hero,count[p.hero]++),g=a.root
         const revealed=p.locker>=0&&ghost?.found&&ghost.search===p.locker
-        g.visible=p!==self&&(p.locker<0||!!revealed)&&p.life!=='dead'&&p.life!=='aboard'
+        g.visible=p!==self&&(p.locker<0||!!revealed)
+        const seat=p.life==='aboard'?sleds[p.seat]:undefined
+        const seatX=seat?seat.x+(p.bench<2?-.45:.46):0,seatZ=seat?seat.z+(p.bench%2?.34:-.34):0
         const anchor=p.hero===4&&p.active&&p!==self
-        const dest=revealed?lockers[p.locker]:anchor?{x:p.homeX,z:p.homeZ}:p
+        const dest=seat?{x:seatX,z:seatZ}:revealed?lockers[p.locker]:anchor?{x:p.homeX,z:p.homeZ}:p
         if(p.hero===7&&g.visible&&gap(p,self)<42)fade=invisibility(p)
         const aligning=p.pack>=0||p.searchTime||p.channel
-        const alpha=wasMenu||revealed||!aligning&&gap(g.position,dest)>2?1:1-Math.exp(-dt*(aligning?13:28))
+        const alpha=seat||wasMenu||revealed||!aligning&&gap(g.position,dest)>2?1:1-Math.exp(-dt*(aligning?13:28))
         g.position.x+=(dest.x-g.position.x)*alpha;g.position.z+=(dest.z-g.position.z)*alpha
-        g.rotation.y=revealed?ghost.yaw:Math.PI-(anchor?p.homeYaw:p.working?p.workYaw:p===me?yaw:p.yaw)
+        g.rotation.y=seat?Math.PI/2:revealed?ghost.yaw:Math.PI-(anchor?p.homeYaw:p.working?p.workYaw:p===me?yaw:p.yaw)
         if(g.visible&&!anchor&&gap(self,p)>48)g.visible=false
         if(g.visible)a.update(t,p)
         if(p!==self)continue
         const x=g.position.x,z=g.position.z
         const action=p.pack>=0||p.channel&&p.hero===5&&p.channel!=='破坏房门'
-        const kneel=action?smooth(p.progress,.075,.31)*(1-smooth(p.progress,.78,1)):0
+        const execute=p.action==='处决'
+        const kneel=execute?crouching(p.progress):action?smooth(p.progress,.075,.31)*(1-smooth(p.progress,.78,1)):0
         const h=p.life==='bag'||p.life==='down'?.51:p.ride?1.37:p.crouch?.92:p.ghost?1.61:1.32
         const rise=p.hero===5&&p.target===-2&&p.flourish?.86*T.MathUtils.smoothstep(p.flourish,.1,.65):0
         const y=wasMenu?h:h-rise+(camera.position.y-h+rise)*Math.exp(-dt*18)
         // keep the eye above the gift rim during arrival
         const eye=Math.max(.44,y)
         camera.position.set(x,eye,z)
+        if(p===me&&p.moving&&!p.ride&&!p.channel&&p.pack<0&&!p.searchTime&&p.life==='free'){
+          const lead=Math.min(.025,Math.max(0,(performance.now()-sampleAt)*.001))
+          const px=p.x+vx*lead,pz=p.z+vz*lead
+          if(free(px,pz,p.crouch,s.launched))camera.position.set(px,eye,pz)
+        }
         if(p.locker>=0){
           // No exterior change when a survivor enters.
           const b=lockers[p.locker]
@@ -856,26 +1114,31 @@ export function stage(canvas:HTMLCanvasElement){
           if(free(x,z2,false,s.launched))camera.position.z=z2
         }
         if(p.life==='aboard'){
-          const sled=sleds[p.seat]
-          camera.position.set(sled.x-.46,1.78,sled.z)
+          camera.position.set(seatX,1.83,seatZ)
           yaw=Math.PI/2;pitch=.11
+        }else if(p.execution){
+          const up=lifting(p.execution)
+          camera.position.y=.48+up*1.22
+          yaw=p.yaw+.046*up*Math.sin(t*15)
+          pitch=-.54+.62*up+.23*smooth(p.execution,.704,.75)*up
         }else if(p.wrap)yaw=p.yaw
         else if(p.searchTime||action||p.channel){
-          const elapsed=p.searchTime?searchDuration-p.searchTime:p.progress*(p.pack>=0?5:2)
+          const elapsed=p.searchTime?searchDuration-p.searchTime:p.progress*(execute?executionTime:p.pack>=0?5:2)
           const follow=smooth(elapsed,0,.38)
           const diff=p.yaw-yaw
           yaw+=Math.atan2(Math.sin(diff),Math.cos(diff))*follow
           camera.position.y+=(1.61-eye-.68*kneel)*follow
           const tying=p.pack>=0?smooth(p.progress,.35,.69)*(1-smooth(p.progress,.82,1)):0
-          const targetPitch=p.searchTime?.32:action?.22+.37*kneel-.64*tying:.29
+          const targetPitch=execute?.79-.67*lifting(p.progress)-.32*kneel:p.searchTime?.32:action?.22+.37*kneel-.64*tying:.29
           pitch+=(targetPitch-pitch)*follow*(1-smooth(p.progress,.88,1))
         }
         const knock=p.channel==='破坏设备'?blow(p.progress):undefined
         const stroke=swingPose(p)
         pitch+=stroke.swing*.083-stroke.lift*.067+(knock?knock.impact*(knock.heavy?.14:.073)-knock.lift*.085:0)
         if(p.working||p.heal||p.action==='祈祷'||p.action==='赎罪')pitch+=.012*Math.sin(t*8)
-        camera.rotation.set(-pitch,-yaw,-.016*stroke.flick+.009*stroke.arc+.034*stroke.swing-.024*stroke.lift+.008*kneel*Math.sin(t*7),'YXZ')
-        fill.position.copy(camera.position);fill.intensity=p.locker>=0?0:p.ghost?1.75:1.38
+        const dizzy=daze(p)
+        camera.rotation.set(-pitch+.047*dizzy*Math.sin(t*8),-yaw+.13*dizzy*Math.sin(t*6),.1*dizzy*Math.sin(t*9)-.016*stroke.flick+.009*stroke.arc+.034*stroke.swing-.024*stroke.lift+.008*kneel*Math.sin(t*7),'YXZ')
+        fill.position.copy(camera.position);fill.intensity=p.locker>=0?0:p.ghost?1.75*(1-.992*dizzy):1.38
         const fov=p.active?p.hero===4?86:76:p.warpLeft?59:64
         if(camera.fov!==fov){
           camera.fov=Math.abs(fov-camera.fov)<.01?fov:camera.fov+(fov-camera.fov)*(1-Math.exp(-dt*9))
@@ -914,5 +1177,5 @@ export function stage(canvas:HTMLCanvasElement){
     if(!menu&&filtered)feed(scene,camera,t,dt,danger(me,s.players.find(p=>p.ghost))*.32,0,0,false,undefined,penance,aim)
     else renderer.render(scene,camera)
   }
-  return {draw,build,toggle,importGrade,look:()=>pixels?'像素':'旧电视'}
+  return {draw,build,clearRoom,sample,pickPlayer,toggle,importGrade,look:()=>pixels?'像素':'旧电视'}
 }

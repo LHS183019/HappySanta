@@ -2,8 +2,10 @@ import {createServer} from 'vite'
 import assert from 'node:assert/strict'
 const vite=await createServer({server:{middlewareMode:true,hmr:false},logLevel:'error'})
 try{
-  const {initial,member,tick,idle,step}=await vite.ssrLoadModule('/src/lan-rules.ts')
+  const {initial,member,tick,idle,step,calibration}=await vite.ssrLoadModule('/src/lan-rules.ts')
   const {lockers,lockerFront,presses,cutters,tree,lever,free,solids,sled,inVent,ventZ,cableZ,supplies}=await vite.ssrLoadModule('/src/lan-map.ts')
+  const {clear,inSight}=await vite.ssrLoadModule('/src/lan-map.ts')
+  const {blocked,lowCover}=await vite.ssrLoadModule('/src/hunt.ts')
   const {distance}=await vite.ssrLoadModule('/src/factory.ts')
   const {onPlant}=await vite.ssrLoadModule('/src/plant.ts')
   for(let i=0;i<12000;i++){
@@ -13,10 +15,14 @@ try{
       (crouch||!inVent({x,z}))&&!(x>44-r&&x<70+r&&Math.abs(z-cableZ)<1.2)&&
       !solids.some(s=>(launched||s.kind!=='sled')&&distance(x,z,s)<r)
     assert.equal(free(x,z,crouch,launched,r),ref)
+    const a={x,z,yaw:i*.25},b={x:x+Math.sin(i)*23,z:z+Math.cos(3*i)*14,crouch}
+    assert.equal(clear(a,b),!solids.some(v=>v.kind!=='sled'&&blocked(a,b,v,0)))
+    const forward=(b.x-x)*Math.sin(a.yaw)-(b.z-z)*Math.cos(a.yaw)>.45*Math.hypot(b.x-x,b.z-z)
+    assert.equal(inSight(a,b,launched),forward&&!solids.some(v=>(launched||v.kind!=='sled')&&(crouch||!lowCover(v))&&blocked(a,b,v,0)))
   }
   for(const {x,z} of supplies.flat())assert.ok(free(x,z,false,true,.37))
   console.log('Collision grid matches full scan at 12000 samples, supplies accessible')
-  const {delta,merge}=await vite.ssrLoadModule('/src/lan-delta.ts')
+  const {baseline,delta,merge}=await vite.ssrLoadModule('/src/lan-delta.ts')
   const s=initial(),g=member(1,'Jane',true),p=member(2,'牛来',false),q=member(3,'奶蛙',false)
   s.phase='play';s.players=[g,p,q];s.print=[0,0];s.cut=[0,0]
   const a=idle(),b=idle(),c=idle()
@@ -50,9 +56,9 @@ try{
   assert.equal(p.med+p.tool+p.has+p.drinks,0)
   run(160)
   a.tap=true;run(1);a.f=1;a.swing=true;run(198);assert.equal(p.life,'down');run(1)
-  assert.equal(p.life,'bag');assert.equal(p.ttl,30)
-  a.f=0;Object.assign(q,{x:p.x+.4,z:p.z});c.use=true;run(90);assert.equal(p.ttl,30)
-  c.use=false;run(2);assert.ok(p.ttl<30)
+  assert.equal(p.life,'bag');assert.equal(p.ttl,60)
+  a.f=0;Object.assign(q,{x:p.x+.4,z:p.z});c.use=true;run(90);assert.equal(p.ttl,60)
+  c.use=false;run(2);assert.ok(p.ttl<60)
   c.use=true;run(119);assert.equal(p.life,'bag');run(1)
   assert.equal(p.life,'free');assert.equal(p.hp,1)
   console.log('Simultaneous cabinet taps, exit CD, forced search, drops, pack and rescue OK')
@@ -62,11 +68,20 @@ try{
   assert.equal(s.tree,1.25);assert.ok(Math.abs(p.workYaw)<1e-6);assert.ok(Math.abs(p.tool-19)<1e-7)
   b.f=1;run(1);b.f=0;run(39);assert.ok(Math.abs(p.tool-19)<1e-7)
   b.tap=true;run(120);assert.ok(p.qte>0)
+  calibration(p,b,p.challenge-1,false,.2)
+  calibration(p,b,p.challenge,true,.2)
+  calibration(p,b,p.challenge,false,Infinity)
+  assert.equal(b.check,false)
   const oldTree=s.tree
   for(const start of [p.zone,p.second]){
     const target=p.perfect>=start&&p.perfect<start+.15?p.perfect+.01:start+.06
     while(p.qte&&1-p.qte/2<target)run(1)
-    b.check=true;run(1);assert.equal(p.stall,0)
+    const stamp=2-p.qte
+    run(4)
+    calibration(p,b,p.challenge,p.passed,stamp)
+    calibration(p,b,p.challenge,p.passed,0)
+    assert.equal(b.checkAt,stamp)
+    run(1);assert.equal(p.stall,0)
   }
   assert.equal(p.feedback,2);assert.equal(p.result,3)
   assert.ok(s.tree>=oldTree+3&&p.bonus&&!p.qte)
@@ -97,5 +112,19 @@ try{
   assert.deepEqual(merge(first,patch),s)
   assert.deepEqual(delta(undefined,s),s)
   s.phase='end';assert.deepEqual(delta(first,s),s)
+  const base=baseline(s)
+  let mirror=structuredClone(s)
+  for(let i=0;i<1000;i++){
+    s.time+=.025;p.x+=.00079;s.doors[0]=i%5
+    if(i%7===0)s.loot[0]={...s.loot[0],taken:!s.loot[0].taken}
+    if(i===80)s.loot.pop()
+    const diff=delta(base,s,true)
+    mirror=merge(mirror,JSON.parse(JSON.stringify(diff)))
+    assert.deepEqual(base,s)
+    assert.deepEqual(mirror.doors,s.doors);assert.deepEqual(mirror.loot,s.loot)
+    assert.ok(Math.abs(mirror.players.find(v=>v.id===p.id).x-p.x)<=.000501)
+    if(i===50)mirror=structuredClone(s)
+  }
+  s.players.reverse();assert.equal(delta(base,s,true),s)
   console.log('ordered updates, resync and phase keyframes OK')
 }finally{await vite.close()}

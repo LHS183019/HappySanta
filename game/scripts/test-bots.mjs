@@ -142,6 +142,21 @@ try{
     assert.ok(running>120,'do not stop when the hunter follows')
   }
   console.log('Pursuit, sight, cover, invisibility, disengagement, work/heal/rescue interrupts OK')
+  for(const hero of [3,4,5,6,7,8]){
+    const {s,p,run}=setup(),g=s.players[0]
+    p.bot=false
+    Object.assign(g,{x:p.x,z:p.z-4,yaw:Math.PI,bot:true,hero})
+    let firstHit=0
+    for(let n=1;n<=900&&p.life!=='bag';n++){
+      run(1)
+      if(!firstHit&&p.hp<2){firstHit=n;assert.equal(p.hp,hero===4?1.5:1)}
+    }
+    assert.ok(firstHit>0&&firstHit<120)
+    assert.equal(p.life,'bag','hunter '+hero+' did not bag target')
+    Object.assign(p,{life:'down',hp:0,ttl:0,bagged:true})
+    run(200);assert.equal(p.life,'dead');assert.ok(!p.deadBag)
+  }
+  console.log('Six hunters pursue, hit, pack and execute OK')
   seed=57
   for(let n=0;n<4;n++){
     const s=initial(),inputs=new Map()

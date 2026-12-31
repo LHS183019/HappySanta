@@ -13,6 +13,11 @@ export function combat(mix:SoundBank,old:Player,g:Player,pan:number,level:number
   const say=(cue:Parameters<SoundBank['voice']>[1],take=0)=>mix.voice(g.hero,cue,pan,voiceGain,take)
   const reachHit=g.hero===4&&g.bites>old.bites
   const bite=g.hero===4&&(g.active||old.active||reachHit)
+  if(g.stuck>old.stuck){
+    mix.stopIdle()
+    say('stun')
+    return
+  }
   if(!old.recover&&g.recover){
     mix.stopIdle()
     if(!bite)say('windup')
@@ -21,7 +26,7 @@ export function combat(mix:SoundBank,old:Player,g:Player,pan:number,level:number
   if(g.hero===7&&old.still>=10&&g.still<10&&nearby)say('reveal')
   if(g.hero===5&&old.warpLeft&&!g.warpLeft&&g.cool>old.cool)say('jump')
   // A network update can skip the one simulation tick showing 100% progress.
-  if(g.hero===8&&old.pack>=0&&g.pack<0&&
+  if(g.hero===8&&old.action!=='处决'&&old.pack>=0&&g.pack<0&&
     (g.progress>=1-1e-8||players.some(p=>p.id===old.pack&&p.life==='bag')))say('packed')
   const sword=g.hero===6,whip=g.hero===7
   const swing=sword?'slash':whip?'whip1':'blunt',impact=sword?'impact':whip?'crack':'thud'
@@ -36,6 +41,19 @@ export function combat(mix:SoundBank,old:Player,g:Player,pan:number,level:number
   if(reachHit)say('hit')
   if(g.hit&&last<1.07&&t>=1.07)say(g.hero===3&&g.active?'frenzy':'hit')
   if(g.hit&&last<3.06&&t>=3.06)mix.play(sword?'longSword':whip?'whip2':'longBlunt',pan,level*.83)
+  if(g.action==='处决'){
+    const prev=old.action==='处决'?old.progress:0
+    const voiced=mix.has(('execute'+g.hero) as `execute${3|4|5|6|7|8}`)
+    if(old.action!=='处决'){
+      mix.stopIdle()
+      if(voiced)say('execute')
+    }
+    if(prev<.64&&g.progress>=.64){
+      mix.play(swing,pan,level)
+      if(!voiced)say('hit')
+    }
+    if(prev<.705&&g.progress>=.705)mix.play(impact,pan,level)
+  }
   if(!old.searchTime&&g.searchTime)say('search')
   if(g.searchTime&&g.searchTime<=2.19&&old.searchTime>2.19)mix.play('hinge',pan,level)
   if(old.searchTime>.68&&g.searchTime<=.68){
@@ -44,11 +62,12 @@ export function combat(mix:SoundBank,old:Player,g:Player,pan:number,level:number
   }
   if(g.channel==='破坏设备'||g.channel==='破坏房门'){
     const door=g.channel==='破坏房门',before=g.channel===old.channel?old.progress:-1
+    const device=!door&&(mix.has('device6')||mix.has('device6b'))
     const voiced=door
       ?mix.has(('breach'+g.hero) as `breach${3|4|5|6|7|8}`)
-      :mix.has('smashXu')||mix.has('smashXub')
+      :device||mix.has('smashXu')||mix.has('smashXub')
     if(before<0){
-      if(voiced)say(door?'breach':'smash')
+      if(voiced)say(door?'breach':device?'device':'smash')
       else mix.stopIdle()
     }
     for(const at of [.243,.513,.9]){

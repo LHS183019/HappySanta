@@ -14,7 +14,7 @@ export function mixPanel(
 ){
   const root=document.createElement('details')
   root.className='mix-panel'
-  root.innerHTML='<summary>联机混音</summary><p>两侧独立保存，0 dB 为该视角的默认音量。试听使用已应用的录音，可边听边调。</p>'
+  root.innerHTML='<summary>联机混音</summary><p>两侧独立保存，0 dB 表示不额外调整音量。试听使用已应用的录音，可边听边调。</p>'
   let side:Side='ghost',levels=profiles[side]
   const tabs=document.createElement('section')
   root.querySelector('p')!.before(tabs)

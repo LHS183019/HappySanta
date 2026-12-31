@@ -37,9 +37,16 @@ const voiceSlots={
   breach6:['老许 · 破门',.85],idle6a:['老许 · 闲聊 1',.64],idle6b:['老许 · 闲聊 2',.64],idle6c:['老许 · 闲聊 3',.64],
   breach7:['老王 · 破门',.85],idle7a:['老王 · 闲聊 1',.64],idle7b:['老王 · 闲聊 2',.64],idle7c:['老王 · 闲聊 3',.64],
   breach8:['老潘 · 破门',.85],idle8a:['老潘 · 闲聊 1',.64],idle8b:['老潘 · 闲聊 2',.64],idle8c:['老潘 · 闲聊 3',.64],
+  execute3:['Jane · 处决',.85],execute4:['青蒸 · 处决',.85],execute5:['老周 · 处决',.85],
+  execute6:['老许 · 处决',.85],execute7:['老王 · 处决',.85],execute8:['老潘 · 处决',.85],
+  stunShared:['三姐妹 · 被蛋砸',.85],stun6:['老许 · 被蛋砸',.85],stun8:['老潘 · 被蛋砸',.85],
+  stun7:['老王 · 被蛋砸 1',.85],stun7b:['老王 · 被蛋砸 2',.85],stun7c:['老王 · 被蛋砸 3',.85],stun7d:['老王 · 被蛋砸 4',.85],
+  hit6:['老许 · 命中 1',.85],hit6b:['老许 · 命中 2',.85],hit6c:['老许 · 命中 3',.85],
+  breach6b:['老许 · 破门 2',.85],device6:['老许 · 砸设备 1',.9],device6b:['老许 · 砸设备 2',.9],
+  attack8c:['老潘 · 挥击 3',.85],breach8c:['老潘 · 破门 3（砸板）',.85],
   attackShared:['三姐妹 · 通用挥击',.85],hitShared:['三姐妹 · 通用命中',.85],
   hit3:['Jane · 命中',.85],frenzy3:['Jane · 狂暴命中',.85],hit4:['青蒸 · 命中',.85],hit5:['老周 · 命中',.85],jump5:['老周 · 跳盒',.85],
-  close6:['老许 · 关柜',.85],smashXub:['老许 · 砸设备 2',.9],
+  close6:['老许 · 关柜',.85],smashXub:['老许 · 砸板 2（备用）',.9],
   attack7b:['老王 · 挥击 2',.85],attack7c:['老王 · 挥击 3',.85],attack7d:['老王 · 挥击 4',.85],
   attack7e:['老王 · 挥击 5',.85],attack7f:['老王 · 挥击 6',.85],
   hit7:['老王 · 命中',.85],hit7b:['老王 · 命中 2',.85],breach7b:['老王 · 破门 2',.85],breach7c:['老王 · 破门 3',.85],
@@ -50,7 +57,7 @@ const voiceSlots={
   pain0:['奶格玛 · 受击',.82],down0:['奶格玛 · 倒地',.9],
   pain1:['牛来 · 受击',.82],down1:['牛来 · 倒地',.84],
   pain2:['奶蛙 · 受击',.82],down2:['奶蛙 · 倒地',.84],
-  smashXu:['老许 · 砸设备',.9],hushWang:['老王 · 隐身',.85],
+  smashXu:['老许 · 砸板 1（备用）',.9],hushWang:['老王 · 隐身',.85],
   pain:['幸存者 · 通用受击',.85],breath:['幸存者 · 柜内呼吸',.72],chant:['幸存者 · 念经',.85]
 } as const
 const countNames=['three','two','one','freeze'] as const
@@ -249,6 +256,9 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false,songs?:Record<
       const decoding=new Map<string,ReturnType<typeof decode>>()
       await Promise.all(keys.map(async id=>{
         if(isSong(id)||id==='chant'&&!multiplayer)return
+        // The tape can still audition every original URL or custom Blob. Keep
+        // story-only dialogue and finale effects out of the match PCM cache.
+        if(multiplayer&&!lanTracks.has(id))return
         const file=local.get(id),source=recordings[id]??id
         let pending=file?undefined:decoding.get(source)
         if(!pending){
@@ -395,7 +405,7 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false,songs?:Record<
     prayers.clear()
   }
   const lastVariant=new Map<string,Slot>()
-  type Cue='windup'|'release'|'intro'|'attack'|'search'|'breach'|'idle'|'pain'|'down'|'hit'|'frenzy'|'packed'|'jump'|'reveal'|'close'|'smash'
+  type Cue='execute'|'stun'|'device'|'windup'|'release'|'intro'|'attack'|'search'|'breach'|'idle'|'pain'|'down'|'hit'|'frenzy'|'packed'|'jump'|'reveal'|'close'|'smash'
   function choose(key:string,options:Slot[],take=0){
     const available=options.filter(id=>cache.has(id))
     if(!available.length)return
@@ -442,6 +452,7 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false,songs?:Record<
     }
     const options=(event==='idle'?['a','b','c']:['','b','c','d','e','f']).map(s=>key+s) as Slot[]
     if(hero>=3&&hero<=5&&(event==='attack'||event==='hit'&&!cache.has(key as Slot)))options.push(event==='attack'?'attackShared':'hitShared')
+    if(event==='stun'&&hero>=3&&hero<=5)options.push('stunShared')
     if(event==='pain'&&!cache.has(key as Slot))options.push('pain')
     variation(key,options,pan,level,take)
   }
@@ -552,10 +563,18 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false,songs?:Record<
   dialog.onclose=()=>{stop();draft.clear();rows.replaceChildren()}
   const editor=document.getElementById('tapes')??document.createElement('button')
   let draft=new Map<Slot,RecordFile>(),busy=false,revision=0
+  let studio=false
+  const intro=dialog.querySelector('p')!,description=intro.textContent
+  dialog.addEventListener('keydown',e=>{
+    if(e.shiftKey&&e.code==='F3'&&!e.repeat&&!busy){
+      e.preventDefault();e.stopPropagation();stop();studio=true;refresh();dialog.scrollTop=0
+    }
+  })
   const edit=async()=>{
     await restore
     if(dialog.open||busy)return
     if(!audio.ctx){audio.start();start()}
+    studio=false;tab=multiplayer?1:0
     draft=new Map(local);Object.assign(pendingMix,readMix(mixes));revision++;refresh();dialog.showModal()
   }
   const apply=dialog.querySelector<HTMLButtonElement>('#apply-bank')!
@@ -669,6 +688,7 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false,songs?:Record<
     ['score','chaseScore','firstScore','skyScore','schoolScore','blade','thud','crack','egg','eggHit1','eggHit2','dodge1','dodge2','slam','slash','longSword','impact','battleDash','battleSlash','battleSpin',
       'groundBolt1','groundBolt2','groundBolt3','groundBolt4','groundArea','skyBolt1','skyBolt2','skyBolt3','skyRain1','skyRain2','skyLand','persuadeXu','persuadeWang','persuade','regret','releaseFrogs','schoolLunch','down1','down2'],voices
   ] as Slot[][]
+  const lanTracks=new Set<Slot>([...groups[1],'freeze','breath','frogCry','chant',...keys.filter(id=>group(id))])
   let tab=multiplayer?1:0
   const tabs=['单人模式','多人模式','终战','角色语音'].map((name,i)=>{
     const b=document.createElement('button')
@@ -686,14 +706,18 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false,songs?:Record<
     return b
   })
   function refresh(){
+    dialog.classList.toggle('music-only',!studio)
+    intro.textContent=studio?description:'点击曲名试听，再点一次暂停。'
     tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===tab)))
     note.textContent=tab===3?'未录制的台词可直接上传 WAV 或 MP3。':'同名音效共用一份录音。'
+    if(!studio)note.textContent=''
     rows.replaceChildren()
-    if(tab===1&&panel){panel.sync();rows.append(panel.root)}
+    if(studio&&tab===1&&panel){panel.sync();rows.append(panel.root)}
     const sections:Partial<Record<Slot,string>>={score:'配乐与事件',laugh:'已有配音',noticeJane:'单人故事',mergeVoice:'终战',intro3:'多人追猎者',pain0:'多人幸存者',warning:'校准与追击',walk:'脚步',hinge:'柜子和门',paper:'随身物品',star:'任务道具',blade:'终战',pursuit:'追击与协作'}
-    for(const id of groups[tab]){
+    const playlist:Slot[]=['score',...Object.keys(musicSlots) as Song[],'pursuit']
+    for(const id of studio?groups[tab]:playlist){
       if(isSong(id)&&(!songs||night))continue
-      if(sections[id]){
+      if(studio&&sections[id]){
         const title=document.createElement('h3')
         title.textContent=sections[id]!
         rows.append(title)
@@ -727,7 +751,9 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false,songs?:Record<
       }
       load.onclick=()=>input.click();undo.onclick=()=>void change()
       input.onchange=()=>{const f=input.files?.[0];if(f)void change(f)}
-      row.append(listen,load,undo,input);rows.append(row)
+      if(!studio){if(id==='pursuit')listen.textContent='多人追击';row.append(listen)}
+      else row.append(listen,load,undo,input)
+      rows.append(row)
     }
   }
   return {start,theme,workSound,listenAs,humDuration,chase,voice,variation,stopSister,caught,has:(key:Slot)=>cache.has(key),duration:(key:Slot)=>cache.get(key)?.duration??0,stopIdle,trackIdle,ghostStep,prayer,silencePrayer,edit,footstep,step,play,hush,reset,dialog,stats:()=>({loaded,theme:musicPlayer?.theme,plays:{...plays},custom:[...local.keys()]})}

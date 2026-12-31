@@ -85,8 +85,8 @@ try{
   const click=x=>page.locator('[data-op="'+x+'"]').click()
   const bots=process.argv.includes('duo')?1:3
   for(let i=0;i<bots;i++)await click('bot')
-  await page.waitForFunction(n=>document.querySelectorAll('[data-op^="remove-"]').length===n,bots)
-  await click('start');await click('swap-2');await click('hero-2');await click('lock')
+  await page.waitForFunction(n=>document.querySelectorAll('.runner.bot').length===n,bots)
+  await click('start');await click('react-2');await click('swap-2');await click('hero-2');await click('lock')
   console.log('room ready');await page.waitForSelector('.latency',{timeout:50000})
   console.log('game loaded');const cd=await page.context().newCDPSession(page)
   const events=[]

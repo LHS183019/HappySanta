@@ -1,5 +1,6 @@
 import {gzipSync} from 'node:zlib'
-import {delta} from './lan-delta'
+import {releaseRoutes} from './lan-bots'
+import {baseline,delta} from './lan-delta'
 import {createServer,request,type ServerResponse,type IncomingMessage} from 'node:http'
 import {BlockList,isIPv6} from 'node:net'
 import {randomBytes} from 'node:crypto'
@@ -8,7 +9,7 @@ import {readFileSync,readdirSync} from 'node:fs'
 import {join,extname} from 'node:path'
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline/promises'
-import {initial,member,idle,remove,step,tick,type Input,type Player,type State} from './lan-rules'
+import {calibration,initial,member,idle,remove,step,tick,selectionReady,roster,hunterRole,botSurvivor,type Input,type Player,type State} from './lan-rules'
 
 const secret=()=>randomBytes(18).toString('hex')
 const creator=secret(),invite=secret()
@@ -27,10 +28,11 @@ const urls=[...new Set(interfaces.map(a=>a.address.split('%')[0]))]
 const adapters=urls.map(url=>interfaces.find(a=>url.includes('['+a.address.split('%')[0]+']'))?.name??'')
 const s=initial()
 const inputs=new Map<number,Input>()
-type Client={p:Player,last:number,out?:ServerResponse,base?:State}
+type Client={p:Player,lastMail?:number,last:number,out?:ServerResponse,synced?:boolean}
 const clients=new Map<string,Client>()
 let next=1
 function reset(){
+  releaseRoutes(s);base=undefined
   const players=s.players.filter(p=>!p.bot).map(p=>Object.assign(p,member(p.id,p.name,p.id===s.owner)))
   Object.assign(s,initial(),{players,owner:s.owner})
   inputs.clear()
@@ -40,41 +42,47 @@ function leave(key:string){
   if(!client)return
   client.out?.end();clients.delete(key);inputs.delete(client.p.id)
   remove(s,client.p)
-  if(!clients.size)reset()
+  if(!clients.size){reset();base=undefined}
 }
 function snapshot(p:Player){
   if(s.phase!=='select')return s
   return {...s,players:s.players.map(a=>a.ghost&&!p.ghost?{...a,hero:-1}:a)}
 }
+// All writable streams share a single ordered baseline. A new or backpressured
+// connection receives a complete frame before it may consume deltas again.
+let base:State|undefined
+const event=(value:unknown)=>'data: '+JSON.stringify(value)+'\n\n'
 function publish(){
-  if(!clients.size)return
-  // Player fields are scalar. Ground items and route points are replaced on change.
-  const frame={...s,doors:s.doors.slice(),players:s.players.map(p=>({...p})),loot:s.loot.slice(),
-    gifts:s.gifts.slice(),neck:s.neck.slice(),cutAt:s.cutAt.slice(),pressAt:s.pressAt.slice(),print:s.print.slice(),cut:s.cut.slice()}
-  let latest:State|undefined,packet=''
+  if(!clients.size){base=undefined;return}
+  const selecting=s.phase==='select'
+  const change=selecting?s:delta(base,s,true)
+  if(selecting)base=undefined
+  else if(change===s)base=baseline(s)
+  let full='',patch='',masked=''
   for(const client of clients.values()){
-    const {out,p,base}=client
-    if(!out||out.writableEnded||out.writableLength>8192)continue
-    if(s.phase==='select'){
-      out.write('data: '+JSON.stringify(snapshot(p))+'\n\n')
-      client.base=undefined
-      continue
+    const {out,p}=client
+    if(!out||out.writableEnded||out.destroyed||out.writableLength>8192){client.synced=false;continue}
+    if(selecting){
+      out.write(p.ghost?(full||=event(s)):(masked||=event(snapshot(p))))
+      client.synced=false
+    }else{
+      out.write(!client.synced||change===s?(full||=event(s)):(patch||=event(change)))
+      client.synced=true
     }
-    if(!packet||base!==latest){
-      packet='data: '+JSON.stringify(delta(base,frame))+'\n\n'
-      latest=base
-    }
-    out.write(packet)
-    client.base=frame
   }
 }
+const axis=(n:unknown)=>n===-1||n===1?n:0
 function accept(p:Player,v:Record<string,unknown>){
   const old=inputs.get(p.id)??idle()
-  const axis=(n:unknown)=>n===-1||n===1?n:0
   const yaw=typeof v.yaw==='number'&&Number.isFinite(v.yaw)?v.yaw%(2*Math.PI):p.yaw
-  inputs.set(p.id,{f:axis(v.f),r:axis(v.r),yaw,run:!!v.run,use:!!v.use,
-    warpKey:v.warpKey===1||v.warpKey===2?v.warpKey:0,hold:!!v.hold,skill:old.skill||!!v.skill,c:old.c||!!v.c,med:old.med||!!v.med,check:old.check||!!v.check,
-    drink:old.drink||!!v.drink,tap:old.tap||!!v.tap,swing:old.swing||!!v.swing})
+  const pitch=typeof v.pitch==='number'&&Number.isFinite(v.pitch)?Math.min(.82,Math.max(-.44,v.pitch)):old.pitch
+  const aspect=typeof v.aspect==='number'&&Number.isFinite(v.aspect)?Math.min(4,Math.max(.25,v.aspect)):old.aspect
+  old.pitch=pitch;old.aspect=aspect;old.yaw=yaw
+  old.f=axis(v.f);old.r=axis(v.r);old.run=!!v.run;old.use=!!v.use;old.hold=!!v.hold
+  old.warpKey=v.warpKey===1||v.warpKey===2?v.warpKey:0
+  old.skill||=!!v.skill;old.c||=!!v.c;old.med||=!!v.med;old.check||=!!v.check
+  old.drink||=!!v.drink;old.tap||=!!v.tap;old.swing||=!!v.swing
+  inputs.set(p.id,old)
 }
 function command(v:Record<string,unknown>,local:boolean){
   const key=String(v.key),client=clients.get(key)
@@ -97,6 +105,14 @@ function command(v:Record<string,unknown>,local:boolean){
   switch(v.op){
     case 'resume':return {key,id:p.id,urls,adapters}
     case 'leave':leave(key);break
+    case 'react':{
+      if(s.phase!=='lobby'&&s.phase!=='select')break
+      const to=s.players.find(a=>a.id===v.id)
+      if(!to||typeof v.i!=='number'||!Number.isInteger(v.i)||v.i<0||v.i>8)break
+      if(client.last-(client.lastMail??0)<900)throw Error('请稍等一下再发送')
+      client.lastMail=client.last;p.symbol=v.i;p.recipient=to.id;p.mail++
+      break
+    }
     case 'bot':
       if(owner&&s.phase==='lobby'&&s.players.length<5){
         const id=next++
@@ -107,7 +123,10 @@ function command(v:Record<string,unknown>,local:boolean){
       if(owner&&s.phase==='lobby')s.players=s.players.filter(a=>!a.bot||a.id!==v.id)
       break
     case 'start':
-      if(owner&&s.phase==='lobby')s.phase='select'
+      if(owner&&s.phase==='lobby'){
+        s.phase='select'
+        for(const a of s.players)a.hero=a.ghost?3:a.bot?botSurvivor(a.id):0
+      }
       break
     case 'reset':if(owner)reset();break
     case 'swap':{
@@ -117,16 +136,24 @@ function command(v:Record<string,unknown>,local:boolean){
       p.ghost=other.ghost;other.ghost=role
       const i=s.players.indexOf(p),j=s.players.indexOf(other)
       s.players[i]=other;s.players[j]=p
-      p.hero=other.hero=-1
+      for(const a of [p,other])a.hero=a.ghost?3:a.bot?botSurvivor(a.id):0
       break
     }
+    case 'unconfirm':
+      if(s.phase==='select'&&p.locked&&!selectionReady(s))p.locked=false
+      break
     case 'choose':
       if(s.phase==='select'&&!p.locked&&typeof v.id==='number'&&Number.isInteger(v.id)
-        &&v.id>=0&&v.id<9&&p.ghost===(v.id>=3)){
+        &&v.id>=0&&v.id<roster.length&&p.ghost===hunterRole(v.id)){
         p.hero=v.id;p.locked=!!v.lock
       }
       break
     case 'ready':if(s.phase==='loading')p.ready=true;break
+    case 'calibrate':{
+      const u=inputs.get(p.id)
+      if(u&&s.phase==='play')calibration(p,u,v.id,v.second,v.at)
+      break
+    }
     case 'input':if(s.phase==='play')accept(p,v);break
   }
   return {}
@@ -178,10 +205,10 @@ function serve(req:IncomingMessage,res:ServerResponse){
     const client=clients.get(new URLSearchParams(query).get('key')||'')
     if(!client){res.writeHead(403).end();return}
     client.out?.end()
-    client.base=undefined;client.out=res
+    client.synced=false;client.out=res
     res.writeHead(200,{'Content-Type':'text/event-stream','Connection':'keep-alive','Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no'})
     res.write('retry: 900\n\n')
-    res.on('close',()=>{if(client.out===res)client.out=undefined})
+    res.on('close',()=>{if(client.out===res){client.out=undefined;client.synced=false}})
     publish();return
   }
   if(req.method==='POST'&&path==='/control'&&req.headers['content-type']==='application/json'){
@@ -192,7 +219,8 @@ function serve(req:IncomingMessage,res:ServerResponse){
       res.setHeader('Content-Type','application/json')
       try{
         const v=JSON.parse(data),answer=command(v,local)
-        if(v.op!=='input'&&v.op!=='ping')publish()
+        if(v.op!=='input'&&v.op!=='ping'&&v.op!=='calibrate')publish()
+        else if(v.ack===false){res.writeHead(204).end();return}
         res.end(JSON.stringify(answer))
       }catch(e){res.writeHead(400).end(JSON.stringify({error:e instanceof Error?e.message:'请求失败'}))}
     })
@@ -234,20 +262,27 @@ function hostGame(){
     console.log('房主专用地址，请勿转发。浏览器中创建房间后复制邀请。关闭此窗口结束服务。')
     launch('http://[::1]:'+port+'/'+invite+'/#'+creator)
   })
-  let n=0
+  let lastKeepAlive=0
   let nextTick=performance.now()
   function simulate(){
+    let expired=false
+    const wall=Date.now()
     for(const [k,c] of clients){
-      const age=Date.now()-c.last
+      const age=wall-c.last
       if(age>700)inputs.delete(c.p.id)
-      if(age>(s.phase==='loading'?90000:20000))leave(k)
+      if(age>(s.phase==='loading'?90000:20000)){leave(k);expired=true}
     }
     // Accumulate elapsed time so coarse Windows timers don't slow the game clock.
     const now=performance.now()
-    if(now<nextTick){setTimeout(simulate,Math.ceil(nextTick-now));return}
+    if(now<nextTick){if(expired)publish();setTimeout(simulate,Math.ceil(nextTick-now));return}
     nextTick=Math.max(nextTick,now-100)
+    const phase=s.phase
     do{tick(s,inputs);nextTick+=step*1000}while(now>=nextTick)
-    if(s.phase==='play'||s.phase==='count'||++n%5===0)publish()
+    if(s.phase==='play'||s.phase==='count'||phase!==s.phase||expired)publish()
+    else if(now-lastKeepAlive>10000){
+      for(const c of clients.values())if(c.out&&!c.out.writableEnded)c.out.write(': ping\n\n')
+      lastKeepAlive=now
+    }
     setTimeout(simulate,Math.max(1,Math.ceil(nextTick-performance.now())))
   }
   simulate()

@@ -33,16 +33,19 @@ try{
     return route.fulfill({contentType:'text/html',body:'<!doctype html><link rel="stylesheet" href="/bank.css"><body><script type="module" src="/bundle.js"></script>'})
   })
   await page.goto('http://127.0.0.1/audio-test.html')
-  await page.evaluate(()=>{
-    const {Foley,mixer}=window.testAPI
-    const audio=new Foley()
-    const m=window.bank=mixer(audio,false,true)
-    audio.start();m.start()
-  })
-  await page.waitForFunction(()=>window.bank.stats().loaded)
+  async function boot(lan){
+    await page.evaluate(multiplayer=>{
+      const {Foley,mixer}=window.testAPI
+      const audio=new Foley()
+      const m=window.bank=mixer(audio,false,multiplayer)
+      audio.start();m.start()
+    },lan)
+    await page.waitForFunction(()=>window.bank.stats().loaded)
+  }
+  await boot(false)
   const manifest=JSON.parse(readFileSync('audio/sources.json','utf8'))
   const missing=await page.evaluate(list=>list.filter(k=>!window.bank.has(k)),Object.keys(manifest).filter(k=>k.endsWith('.mp3')).map(k=>k.slice(0,-4).replace(/^boots1$/,'boot').replace(/^heels1$/,'heel')))
-  assert.deepEqual(missing,[])
+  assert.deepEqual(missing.filter(k=>k!=='chant'),[])
   const playerSounds=await page.evaluate(()=>{
     const bank=window.bank
     const events=['throw','eggHit','roll','eggHit','roll','batHit','batHit','batHit']
@@ -72,6 +75,10 @@ try{
   assert.deepEqual(ultra.slice(0,5),[1,1,1,0,0])
   assert.ok(Math.abs(ultra[5]-.792)<.01)
   console.log('One continuous 一木头人 clip, no extra freeze playback', ultra[5])
+  await page.reload()
+  await boot(true)
+  assert.ok(await page.evaluate(()=>['chant','warning','freeze','pursuit','attack8c','hit6','execute7','stunShared'].every(k=>window.bank.has(k))&&
+    ['battleDash','skyLand','one3','groundBolt1'].every(k=>!window.bank.has(k))))
   const result=await page.evaluate(()=>{
     const bank=window.bank
     const steps=[]
@@ -92,7 +99,7 @@ try{
   result.steps.forEach((group,i)=>{
     assert.ok(group.every((key,j)=>key!==group[j-1]&&[/^(hard|walk)/,/^wood/,/^soft/][i].test(key)))
   })
-  await page.evaluate(()=>window.bank.edit())
+  await page.evaluate(()=>window.bank.edit());await page.keyboard.press('Shift+F3')
   const panel=page.locator('.mix-panel')
   await panel.locator('summary').click()
   await panel.getByText('祈祷轮唱').click()
@@ -118,7 +125,7 @@ try{
   assert.equal(await panel.locator('input[name=impact]').inputValue(),'0')
   await panel.locator('input[name=victim]').fill('3')
   await panel.getByText('鬼视角').click()
-  assert.equal(await panel.locator('input[name=victim]').inputValue(),'0')
+  assert.equal(await panel.locator('input[name=victim]').inputValue(),'-3')
   assert.equal(await panel.locator('input[name=impact]').inputValue(),'-5')
   const demo=await page.evaluate(async()=>{
     const {chorus}=window.testAPI
@@ -227,7 +234,7 @@ try{
       gain:[voiceLevel(g,3,false),voiceLevel({...g,crouch:true},2,false),voiceLevel({...g,still:10},2,false)]}
   })
   assert.deepEqual(test.smashes,[['thud','thud','slash','attack','thud'],...Array(2).fill(['smash','thud','thud','thud'])])
-  assert.deepEqual(test.steps,[.37,.31,.72,.72,.72])
+  assert.deepEqual(test.steps,[.37,.31,.72,.37,.72])
   assert.deepEqual(test.gain,[.5,0,0])
   for(const h of test.hist)assert.deepEqual(h,[3,0,0,3])
   for(const [id,n] of Object.entries({close6:2,search6:2,leave:12,longBlunt:4,longSword:1,whip2:1}))assert.equal(test.plays[id]-(counts[id]||0),n,id)
@@ -332,9 +339,44 @@ try{
       voice:ids.map(group),durations:['attack8b','search7','tie','down2'].map(id=>b.duration(id)),
       atonement:b.has('penanceStart')}
   })
+  const events=await page.evaluate(()=>{
+    const {combat,group}=window.testAPI,b=window.bank
+    const ids='stunShared stun6 stun7 stun7b stun7c stun7d stun8 execute6 execute7 execute8 hit6 hit6b hit6c breach6 breach6b device6 device6b intro8 attack8c breach8c'.split(' ')
+    const lines=[]
+    for(let hero=3;hero<=8;hero++){
+      b.stopIdle()
+      const start={hero,pack:-1,stuck:0,action:'',progress:0}
+      let prev=start
+      const step=next=>{
+        const plays=b.stats().plays
+        combat(b,prev,next,0,1,1,true)
+        prev=next
+        return Object.keys(b.stats().plays).filter(k=>b.stats().plays[k]>(plays[k]||0))
+      }
+      const move=progress=>step({...start,pack:2,action:'处决',progress})
+      lines.push([move(.01),move(.64),move(.706),move(.98),step({...start,stuck:5}),step({...start,stuck:4})])
+    }
+    return {missing:ids.filter(id=>!b.has(id)||group(id)!=='voice'||!b.duration(id)),lines}
+  })
+  assert.deepEqual(events.missing,[])
+  events.lines.forEach(([start,swing,impact,end,stun,tail],i)=>{
+    const hero=i+3
+    assert.deepEqual(start,hero<6?[]:['execute'+hero])
+    assert.ok(swing.includes(hero===6?'slash':hero===7?'whip1':'blunt'))
+    assert.equal(swing.filter(k=>k.startsWith('hit')).length,hero<6?1:0)
+    assert.equal(swing.length,hero<6?2:1)
+    assert.deepEqual(impact,[hero===6?'impact':hero===7?'crack':'thud'])
+    assert.deepEqual(end,[])
+    assert.equal(stun.length,1)
+    assert.ok(stun[0].startsWith(hero<6?'stunShared':'stun'+hero))
+    assert.deepEqual(tail,[])
+  })
+  console.log('20 new clips, execution fallback, swing, impact and stun voices OK')
   assert.deepEqual(panLines.cancel,[])
   assert.deepEqual(panLines.packed.flat().sort(),['packed8','packed8b'])
-  assert.deepEqual(panLines.breach.flat().sort(),['breach8','breach8b'])
+  const doorLines=panLines.breach.flat()
+  assert.equal(new Set(doorLines).size,2)
+  assert.ok(doorLines.every(id=>['breach8','breach8b','breach8c'].includes(id)))
   assert.ok(panLines.hits.flat().includes('hit8c'))
   assert.deepEqual(panLines.voice,Array(4).fill('voice'))
   panLines.durations.forEach((n,i)=>assert.ok(Math.abs(n-[1.133,1.878,.47,1.91][i])<.01))

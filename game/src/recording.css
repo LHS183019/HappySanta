@@ -3,6 +3,10 @@
 #banks{display:flex;gap:.3em;margin:.65em 0;position:sticky;top:0;background:#1c1413;padding:.4em 0;z-index:1}
 #banks button{font:inherit;font-size:clamp(12px,3vw,15px);padding:.55em .2em;flex:1;border:1px solid #856d47;color:#ecd6a8;background:#211815;cursor:pointer}
 #banks button[aria-pressed=true]{background:#efd3a0;color:#301a11}
+#audio-edit.music-only #banks,#audio-edit.music-only footer button{display:none}
+#audio-edit.music-only #tracks>div{grid-template-columns:1fr}
+#audio-edit.music-only #tracks button{width:100%;padding:.8em;text-align:left}
+#audio-edit.music-only #tracks button::before{content:'▷　';color:#dfa550}
 #audio-edit #tracks button:disabled:first-child{opacity:.66}
 
 #audio-edit footer{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.6em;background:#1c1413;border-top:1px solid #856d47;padding:.65em .2em;z-index:1}

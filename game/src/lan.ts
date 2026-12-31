@@ -1,4 +1,8 @@
+import {sensitivity} from './mouse'
+import {openSheet,mouseDialog,manual,bookIcon,react,showMail,skills,editSkills,dismiss} from './lan-hall'
 import {combat,voiceLevel} from './lan-combat'
+import {eggImpact} from './lan-egg'
+import {warningRadius} from './lan-powers'
 import {stepInterval} from './lan-sound'
 import {Foley} from './foley'
 import {mixer} from './mixer'
@@ -6,9 +10,10 @@ import {powers,danger,patient} from './lan-powers'
 import {shrines,gap,lockerFront,thresholds,inSight,syncDoors} from './lan-map'
 import {merge} from './lan-delta'
 import './lan.css'
+import './lan-hall.css'
 import {stage} from './lan-art'
 import {boxes,tree,lever,sleds,presses,cutters,cableZ,ventZ} from './lan-map'
-import {initial,idle,living,powered,access,done,cutDone,labels,roster,type Player,type State} from './lan-rules'
+import {selectionReady,initial,idle,living,powered,access,done,cutDone,labels,roster,hunterRole,type Player,type State} from './lan-rules'
 
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const screenRoot=$('screen'),canvas=$<HTMLCanvasElement>('stage')
@@ -18,6 +23,7 @@ const cache='santa-'+code
 let key=sessionStorage.getItem(cache)||'',uid=0,urls:string[]=[],events:EventSource|undefined
 let adapters:string[]=[],rtt=0
 let state=initial(),me:Player|undefined,view:ReturnType<typeof stage>
+let toolsOpen=false
 let choice=-1,loading=false,menu=false,stale=false,dialog='',notice=0
 let yaw=0,pitch=.19,edges=idle(),drag=false
 const keys=new Set<string>()
@@ -27,12 +33,16 @@ function note(line:string){
 }
 async function post(op:string,data:object={}){
   const start=performance.now()
+  const controller=new AbortController()
+  const timeout=setTimeout(()=>controller.abort(),5000)
+  try{
   const result=await fetch('/control',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({key,op,...data}),signal:AbortSignal.timeout(5000)})
-  const value=await result.json()
+    body:JSON.stringify({key,op,ack:false,...data}),signal:controller.signal})
+  const value=result.status===204?undefined:await result.json()
   if(!result.ok)throw Error(value.error)
   if(op==='input'||op==='ping')rtt=(rtt||performance.now()-start)*.8+(performance.now()-start)*.2
   return value
+  }finally{clearTimeout(timeout)}
 }
 function send(op:string,data:object={}){
   return post(op,data).catch(err=>note(err.message))
@@ -66,10 +76,12 @@ async function connect(op:string,name=''){
   }
 }
 function resetView(){
-  endAudio()
+  endAudio();view.clearRoom();syncDoors([]);dismiss()
   events?.close();events=undefined
   sessionStorage.removeItem(cache);key='';uid=0;me=undefined;state=initial()
-  dialog='';loading=menu=stale=false;choice=-1;clearKeys();document.exitPointerLock?.()
+  challengeClock=undefined;aim=undefined;lastInventory=undefined
+  dialog='';loading=menu=stale=dirty=false;choice=spectating=-1;shown=undefined;panelCache.clear()
+  previous=idle(NaN);rtt=lastSent=0;clearKeys();document.exitPointerLock?.()
   splash()
 }
 let dirty=false,spectating=-1
@@ -83,7 +95,7 @@ function limitView(){
 }
 function receive(s:State){
   const prior=state,old=state.phase,prev=me,wasLaunched=state.launched,installed=state.installed
-  if(s.players.length<state.players.length)mix.silencePrayer()
+  if(s.players.length<state.players.length){mix.silencePrayer();footsteps.clear();toolsAt.clear()}
   const doors=state.doors
   syncDoors(s.doors)
   state=s;stale=false
@@ -91,9 +103,17 @@ function receive(s:State){
   if(!me)return resetView()
   if(me.life!=='dead')mix.listenAs(me.ghost)
   if(me.ghost!==prev?.ghost)choice=me.ghost?3:0
+  if(book.open&&book.querySelector('.gestures')){
+    const changed=s.players.length!==prior.players.length||s.players.some((p,i)=>
+      p.id!==prior.players[i].id||p.locked!==prior.players[i].locked||p.ghost!==prior.players[i].ghost||p.hero!==prior.players[i].hero)
+    if(changed)dismiss()
+  }
   if(old!==s.phase){
+    challengeClock=undefined;aim=undefined;lastInventory=undefined
+    dismiss()
     if(s.phase==='play'&&me.ghost)mix.voice(me.hero,'intro')
     if(old==='play')endAudio()
+    if(s.phase==='lobby'){view.clearRoom();shown=undefined;panelCache.clear()}
     clearKeys();menu=false;dialog=''
     if(!['play','count'].includes(s.phase))document.exitPointerLock?.()
     if(s.phase==='lobby'||s.phase==='select')loading=false
@@ -109,7 +129,12 @@ function receive(s:State){
     lastReady=performance.now()
     void send('ready')
   }
+  if(!me.qte)challengeClock=undefined
+  else if(challengeClock?.id!==me.challenge||!prev?.qte||old!==s.phase){
+    challengeClock={id:me.challenge,start:performance.now()-(2-me.qte)*1000,sent:-1}
+  }
   if(prev&&s.phase==='play'){
+    view.sample(me,prev,s.time-prior.time)
     if(doors!==s.doors&&old==='play')s.doors.forEach((v,i)=>{
       if(doors[i]===v||v<0||v>1)return
       const b=thresholds[i],level=1-gap(me!,b)/14
@@ -128,27 +153,37 @@ function receive(s:State){
     if(!wasLaunched&&s.launched)mix.play('gate')
     if((s.installed&~installed)&4)mix.play('name')
     if((s.installed&~installed)&8)mix.play('address')
-    if(me.searchTime||me.pack>=0||me.channel||me.wrap){
+    if(me.searchTime||me.pack>=0||me.channel||me.wrap||me.execution){
       const turn=me.yaw-yaw
       yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*.32
       pitch+=(.18-pitch)*.32
     }
   }
+  if(prev&&old===s.phase&&(old==='lobby'||old==='select'))showMail(s,prior)
   if(s.phase==='play')dirty=true
   else render()
 }
-const status=(p:Player)=>p.life==='bag'?'麻袋 '+Math.ceil(p.ttl)+'s':p.life==='dead'?'淘汰':p.life==='down'?'倒地':p.life==='aboard'?'已上车':p.hp===1?'受伤':'健康'
+const status=(p:Player)=>p.life==='bag'?'麻袋 '+Math.ceil(p.ttl)+'s':p.life==='dead'?'淘汰':p.life==='down'?'倒地':p.life==='aboard'?'已上车':p.hp<2?'受伤 '+p.hp+'/2':'健康'
 function seats(){
-  const select=state.phase==='select'
-  return Array.from({length:5},(_,i)=>{
-    const p=state.players[i]
-    if(!p)return '<li class="empty">0'+(i+1)+'　等待加入</li>'
-    const role=p.ghost?'追猎者':'幸存者'
-    const swap=select&&me!.id===state.owner&&!me!.locked&&!p.locked&&p!==me
-    return '<li><span><b class="'+(p.ghost?'scarlet':'')+'">'+role+'</b>　'+esc(p.name)+(p.id===state.owner?' ♛':'')+(p===me?' · 你':'')+
-      '</span><span>'+(select?(p.hero>=0?roster[p.hero]:'待选')+(p.locked?' ✓':''):'已到场')+
-      (p.bot&&!select&&me!.id===state.owner?button('remove-'+p.id,'移除','mini'):'')+(swap?button('swap-'+p.id,'换位','mini'):'')+'</span></li>'
+  return state.players.map(p=>{
+    const mine=p.id===uid
+    const status=p.locked?'已确认':state.phase==='select'?'选择中':'已到场'
+    const name=esc(p.name)
+    return '<li class="'+(p.ghost?'hunter':'runner')+(mine?' local':'')+(p.locked?' checked':'')+(p.bot?' bot':'')+'">'+
+      '<button data-op="react-'+p.id+'" aria-label="'+name.replaceAll('"','&quot;')+'，'+status+'，查看与互动">'+
+      '<span>'+(p.ghost?'追捕者':mine?'你':'')+(p.id===state.owner?' ♛':'')+'</span><b>'+name+'</b>'+
+      '<strong>'+(p.locked?'✓':'···')+'</strong></button></li>'
   }).join('')
+}
+function person(id:number){
+  const p=state.players.find(a=>a.id===id)
+  if(!p||!me)return
+  const owner=state.owner===uid,select=state.phase==='select'
+  const details=[p.ghost?'追捕者':'幸存者',p.id===state.owner?'房主':'',p.id===uid?'你':'',
+    select?(p.ghost&&!me.ghost?'选角保密':roster[p.hero]):'',select?p.locked?'已确认':'选择中':'已到场'].filter(Boolean)
+  const swap=select&&owner&&!me.locked&&!p.locked&&id!==uid
+  const manage=swap?button('swap-'+id,'与我换位'):owner&&p.bot&&!select?button('remove-'+id,'移除机器人'):''
+  react(state,id,send,details.join('　·　'),manage)
 }
 function invites(){
   if(!urls.length)return '<p>未发现可分享的 IPv6 地址，请检查网卡。</p>'
@@ -156,21 +191,30 @@ function invites(){
     urls.map((url,i)=>'<option value="'+esc(url)+'">'+esc(adapters[i])+(url.includes('[fe80:')?' · 联机加入 ':' · 浏览器 ')+esc(url)+'</option>').join('')+'</select>'+button('copy','复制')+'</div>'+
     '<small>fe80 地址请用「联机加入」。普通链接打不开时也可用它直连。</small>'
 }
-const preferences=()=>button('look','滤镜 · '+view.look(),'mini')+button('grade','导入画面','mini')+button('resetGrade','还原画面','mini')+button('sounds','录音带','mini')
+const preferences=()=>button('look','滤镜 · '+view.look(),'mini')+button('sounds','录音带','mini')+button('mouse','灵敏度','mini')+
+  (toolsOpen?button('grade','导入画面','mini')+button('resetGrade','还原画面','mini')+button('skills','技能文案','mini'):'')
+const gear='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>'
+function settings(){
+  openSheet('<h2>设置</h2><div class="hallOptions">'+preferences()+button('leave','离开房间','link')+'</div>')
+}
 function room(p:Player){
-  const owner=p.id===state.owner
-  const select=state.phase==='select'
-  const intro='<div class="cover '+(select?'select':'')+'"><main>'+header+'<h2>'+(select?'确认身份':'夜班候场室')+'</h2><ol>'+seats()+'</ol>'
-  const exit=button('leave','离开房间','link')
-  if(!select)return intro+preferences()+(owner?invites():'')+'<div class="bottom">'+
-    (owner&&state.players.length<5?button('bot','＋ 机器人','mini'):'')+(owner?button('start','开始选角　→','primary'):'等待房主开始选角')+exit+'</div></main></div>'
-  const roles=roster.map((name,i)=>(i>=3)===p.ghost?button('hero-'+i,name,i===choice?'active':''):'').join('')
-  return intro+'<small>♛ 房主　 ·　 双方未确认时可换位</small><div class="bottom">'+
-    (owner?button('reset','撤回候场室','link'):'')+exit+'</div>'+(owner&&state.players.length<5?invites():'')+'</main><aside><div class="seal">'+(p.ghost?'追猎者':'幸存者')+'　/　'+
-    (p.ghost?'选择保密':'共同逃生')+'</div><h2>'+roster[choice]+'</h2><div class="roles">'+roles+'</div>'+
-    '<div class="trait"><b>'+powers[choice][0]+'</b><br>'+powers[choice][1]+'</div>'+
-    (p.locked?'<p>✓ 已确认，等待其他人</p>':button('lock','确认角色','primary'))+
-    '<small>'+(state.players.length<2?'还需要一位玩家。邀请链接仍有效。':'全员确认后自动进入工厂')+'</small></aside></div>'
+  const owner=p.id===state.owner,select=state.phase==='select',n=state.players.length
+  const ready=state.players.filter(v=>v.locked).length
+  const back=select&&owner?'reset':'leave'
+  const action=(op:string,label:string,icon:string)=>'<button data-op="'+op+'" title="'+label+'" aria-label="'+label+'">'+icon+'</button>'
+  const top='<section class="nightHall '+(select?'casting':'waiting')+'"><header><div>'+
+    action(back,back==='reset'?'返回候场室':'离开房间','<span aria-hidden="true">←</span>')+
+    '<h2>'+(select?'选择角色':'夜班候场室')+'</h2><small>'+(select?ready+' / '+n+' 已确认':n+' / 5')+'</small></div><nav>'+
+    (owner&&n<5?button('invite','＋ 邀请'):'')+action('manual','玩法手册',bookIcon)+action('options','设置',gear)+
+    '</nav></header><ol id="cast">'+seats()+'</ol>'
+  if(!select)return top+'<footer class="curtain"><p>'+(n>1?'点击角色或名字送表情和礼物':'邀请伙伴或添加机器人')+'</p><div>'+
+    (owner?(n<5?button('bot','＋ 机器人','link'):'')+button('start','开始选角　→','primary'):'等待房主开始选角')+'</div></footer></section>'
+  const roles=roster.map((name,i)=>hunterRole(i)===p.ghost?
+    '<button data-op="hero-'+i+'" aria-pressed="'+(choice===i)+'"'+(p.locked?' disabled':'')+'>'+name+'</button>':'').join('')
+  const desc=skills[choice].map(([title,body])=>'<div><b>'+esc(title)+'</b>'+esc(body)+'</div>').join('')
+  return top+'<footer class="choose"><div class="castTabs">'+roles+'</div><div class="skillRow"><div class="castCopy" tabindex="0">'+desc+'</div>'+
+    (p.locked?selectionReady(state)?'<span class="confirmed">✓ 已确认</span>':button('unconfirm','取消确认','readyAgain'):button('lock','确认角色','primary'))+'</div>'+
+    (n<2?'<small>邀请一位伙伴即可开始</small>':p.locked?'<small>全员确认后自动进入工厂</small>':'')+'</footer></section>'
 }
 function tactical(ctx:CanvasRenderingContext2D,p:Player){
   const c=ctx;c.clearRect(0,0,1440,680)
@@ -225,7 +269,8 @@ const paths=[
   'M5 8 2 4q0 7 4 7M19 8l3-4q0 7-4 7M5 11q7-12 14 0v5q-7 10-14 0ZM9 16h1m4 0h1',
   'M3 12C0 4 10 2 10 7h4c0-5 10-3 7 5 4 12-22 12-18 0ZM7 9h1m8 0h1M7 14q5 4 10 0',
   'M4 8h16v12H4zM4 8l8 7 8-7',
-  'M12 2l3 7 7 2-6 4 1 7-5-4-5 4 1-7-6-4 7-2z'
+  'M12 2l3 7 7 2-6 4 1 7-5-4-5 4 1-7-6-4 7-2z',
+  'M12 2C8 2 4 10 4 14a8 8 0 0 0 16 0C20 10 16 2 12 2ZM9 12v1m6-1v1m-5 3q2 2 4 0'
 ]
 const icons=paths.map(d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>')
 const sec=(n:number)=>Math.ceil(n)+'s'
@@ -236,6 +281,23 @@ function update(id:string,html:string){
   $(id).innerHTML=html
   panelCache.set(id,html)
 }
+let challengeClock:{id:number,start:number,sent:number}|undefined
+function tapCalibration(stamp:number){
+  const clock=challengeClock
+  if(!clock||!me?.qte||clock.id!==me.challenge||clock.sent===Number(me.passed))return
+  const at=Math.max(0,Math.min(2,(stamp-clock.start)*.001))
+  clock.sent=Number(me.passed)
+  const marker=$('challenge')?.querySelector<HTMLElement>('.tap')
+  if(marker){
+    marker.style.left=at*50+'%'
+    marker.animate([{opacity:1},{opacity:0}],260)
+  }
+  // A tap must not wait for an unrelated movement request or overwrite its held keys.
+  void post('calibrate',{id:clock.id,second:me.passed,at}).catch(()=>{
+    if(challengeClock===clock)clock.sent=-1
+  })
+}
+let nextPingPaint=0,lastInventory:Player|undefined
 let aim:HTMLElement|undefined
 let shown:State|undefined
 function matchHUD(p:Player,s:State){
@@ -245,9 +307,7 @@ function matchHUD(p:Player,s:State){
       panels.map(id=>'<div id="'+id+'" class="'+id+'"></div>').join('')+'</div>'
     aim=$('aim')
   }
-  const team=living(s),need=team.length,ghost=s.players.find(a=>a.ghost)
-  const goal=access(s)?'登车 '+team.filter(a=>a.life==='aboard').length+' / '+need:
-    powered(s)?s.launched?'雪橇已到站':'前往三区拉闸':'点亮树或接电'
+  const ghost=s.players.find(a=>a.ghost)
   const task=(i:number,name:string,n:string,ready:boolean)=>'<span class="'+(ready?'lit':'')+'">'+icons[i]+name+' '+(ready?'✓':n)+'</span>'
   const printed=done(s.print),cut=cutDone(s)
   // Skip assembling SVG and escaped names while only positions change.
@@ -258,6 +318,9 @@ function matchHUD(p:Player,s:State){
       const b=prior.players[i]
       return a.id!==b.id||a.life!==b.life||a.hp!==b.hp||a.has!==b.has||Math.ceil(a.ttl)!==Math.ceil(b.ttl)
     })){
+    const team=living(s),need=team.length
+    const goal=access(s)?'登车 '+team.filter(a=>a.life==='aboard').length+' / '+need:
+      powered(s)?s.launched?'雪橇已到站':'前往三区拉闸':'点亮树或接电'
     shown=s
     update('orders','<b>'+goal+'</b><div>'+task(9,'树饰','',s.tree>=40)+task(10,'电闸','',s.wire>=60)+
       task(11,'礼签',printed+'/'+need,printed>=need)+task(12,'剪票',cut+'/'+need,cut>=need)+'</div>'+
@@ -268,34 +331,41 @@ function matchHUD(p:Player,s:State){
           (s.installed&bit?'✓':owner?' · '+(owner===p?'我':esc(owner.name)):'')+'</span>'
       }).join('')+'</small>'))
     update('team',s.players.filter(a=>!a.ghost).map(a=>'<div class="'+(a.life==='dead'?'lost':a.hp<2?'scarlet':'')+'">'+
-      icons[15+a.hero]+'<div>'+(p.life==='dead'&&team.includes(a)?'<kbd>'+(team.indexOf(a)+1)+'</kbd> ':'')+esc(a.name)+'<small>'+status(a)+'</small></div></div>').join(''))
+      icons[a.hero===9?20:15+a.hero]+'<div>'+(p.life==='dead'&&team.includes(a)?'<kbd>'+(team.indexOf(a)+1)+'</kbd> ':'')+esc(a.name)+'<small>'+status(a)+'</small></div></div>').join(''))
   }
-  const supply=(i:number,n:number,k:string,title:string)=>n?'<span aria-label="'+title+' ×'+n+'">'+icons[i]+'<b>'+n+'</b><kbd>'+k+'</kbd></span>':''
-  update('inventory',p.ghost||p.life==='dead'?'':supply(13,p.drinks,'1','饮料')+supply(2,p.med,'2','急救')+
+  const last=lastInventory
+  if(!last||last.life!==p.life||last.has!==p.has||last.drinks!==p.drinks||last.med!==p.med||
+    Math.ceil(last.tool)!==Math.ceil(p.tool)||Math.ceil(last.boost)!==Math.ceil(p.boost)){
+    lastInventory=p
+    const supply=(i:number,n:number,k:string,title:string)=>n?'<span aria-label="'+title+' ×'+n+'">'+icons[i]+'<b>'+n+'</b><kbd>'+k+'</kbd></span>':''
+    update('inventory',p.ghost||p.life==='dead'?'':supply(13,p.drinks,'1','饮料')+supply(2,p.med,'2','急救')+
     supply(14,Math.ceil(p.tool),'秒','维修箱')+(p.boost?'加速 '+sec(p.boost):'')+
     labels.map((name,i)=>p.has&(1<<i)?'<span aria-label="'+name+'">'+icons[[9,19,18,18,10][i]]+'</span>':'').join(''))
+  }
   let value='',fill=1
   const power=p.hero
   if(p.active){value=(power===4?'Q 收回 ':'狂热 ')+sec(p.active);fill=p.active/(power===3?12:25)}
-  else if(p.cool){value='冷却 '+sec(p.cool);fill=1-p.cool/([50,45,8,30][power-3])}
+  else if(p.cool){value='冷却 '+sec(p.cool);fill=1-p.cool/([60,45,8,30][power-3])}
   else if(power===3||power===4)value='<kbd>Q</kbd>'
   else if(power===5||power===6)value='<kbd>Q</kbd>'
   else if(power===7){
-    value=p.reveal?'渐显 '+sec(p.reveal):p.still>=10?'已隐身':p.still?'渐隐 '+sec(10-p.still):''
+    value=p.reveal?(p.veil===1?'加速 ':'渐显 ')+sec(p.reveal):p.still>=10?'已隐身':p.still?'渐隐 '+sec(10-p.still):''
     fill=Math.max(p.still/10,p.veil*p.reveal/3)
   }
   if(p.grace){value='倒地 '+sec(p.grace);fill=p.grace/10}
-  if(p.stuck){value='定身 '+sec(p.stuck);fill=p.stuck/5}
+  if(power===9){value=p.eggUsed>=2?'已用完':'<kbd>Q</kbd> '+(2-p.eggUsed)+' / 2　20 米';fill=1-p.eggUsed/2}
+  if(p.stuck){value=(p.ghost?'眩晕 ':'定身 ')+sec(p.stuck);fill=p.stuck/5}
   const extra=power===5?s.gifts.map((b,i)=>'<kbd>'+(i+1)+'</kbd> '+(!b?'空':(p.alarm&(1<<i))?'<b class="scarlet">感应</b>':'长按传送')).join('　'):
-    power===7?(p.crouch?'无预警':'警戒减半'):power===2&&p.med?'可自救':power===1?'工作 ×'+(p.tool?'1.56':'1.25'):power===8?'移速 +15%':power===6?'攻距 +30%':''
+    power===7?'警戒 '+warningRadius(p)+' 米':power===2&&p.med?'可自救':power===1?'工作 ×'+(p.tool?'1.56':'1.25'):power===8?'移速 +15%':power===6?'攻距 +30%':''
   const faith=!p.ghost&&ghost?.hero===8?'<div class="faith '+(p.penance||p.faith<20?'scarlet':'')+'">'+
     (p.penance?'赎罪 '+Math.floor(p.prayed)+' / 15s · '+sec(p.penance):'虔诚 '+sec(p.faith))+bar(p.penance?p.penance/60:p.faith/120)+'</div>':''
   update('talent',p.life!=='free'&&p.life!=='down'?'':faith+'<div class="ability"><div><b>'+powers[power][0].split(' · ')[0]+'</b><small>'+value+' '+extra+'</small></div>'+
-    '<div class="dial">'+icons[power]+'</div></div>')
+    '<div class="dial">'+icons[power===9?20:power]+'</div></div>')
   const dial=$('talent').querySelector<HTMLElement>('.dial')
-  if(dial)dial.style.setProperty('--fill',Math.round(fill*100)+'%')
+  const percent=Math.round(fill*100)+'%'
+  if(dial&&dial.style.getPropertyValue('--fill')!==percent)dial.style.setProperty('--fill',percent)
   const incoming=!p.ghost&&ghost?.warpLeft&&s.gifts.some((b,i)=>b&&i===ghost.warp&&gap(p,b)<9)
-  const tint=p.stuck?'100,214,255':p.active&&power===4?'108,171,224':'213,37,21'
+  const tint=p.ghost&&p.stuck?'249,164,35':p.stuck?'100,214,255':p.active&&power===4?'108,171,224':'213,37,21'
   const strength=(p.stuck||p.grace||p.active||incoming)?.68:danger(p,ghost)*.78
   $('pulse').style.boxShadow=strength?'inset 0 0 13vw rgba('+tint+','+strength.toFixed(2)+')':''
   $('match').classList.toggle('hurt',!!p.hurt)
@@ -303,26 +373,43 @@ function matchHUD(p:Player,s:State){
   const slats=$('slats'),hideSlats=pov.locker<0||ghost?.search===pov.locker&&ghost.searchTime<=2.19
   if(slats.hidden!==hideSlats)slats.hidden=hideSlats
   const a=patient(s,p)
-  const med=a&&!p.heal?'2 '+(p.life==='down'?'自救':a===p?'治疗自己':'治疗 '+esc(a.name)+(p.hp===1?' · Shift+2 自疗':'')):''
+  const med=a&&!p.heal?'2 '+(p.life==='down'?'自救':a===p?'治疗自己':'治疗 '+esc(a.name)+(p.hp<2?' · Shift+2 自疗':'')):''
   const line=p.life==='bag'?'麻袋中 · '+sec(p.ttl):p.life==='dead'?'观战 · '+pov.name+'　← / → 切换　数字键直达':p.life==='down'?'倒地':p.hint
   const timed=p.action&&(!p.ghost||p.warpLeft)&&!p.ride
   const prompt=p.stall?'校准失败 · 回退 3 秒':p.recover?'':p.action||line
   update('prompt',esc(prompt)+(timed?bar(0):med?'<small>'+med+'</small>':''))
-  if(timed)$('prompt').querySelector('em')!.style.width=(100*p.progress).toFixed(2)+'%'
-  update('latency',rtt?Math.round(rtt)+' ms':'…')
-  update('challenge',p.qte?'<div class="check"><i><b></b><b></b><strong></strong><em></em></i></div>':'')
-  if(p.qte){
-    const dial=$('challenge').querySelector('i')!
-    dial.style.setProperty('--zone',100*p.zone+'%')
-    dial.style.setProperty('--second',100*p.second+'%')
-    dial.style.setProperty('--perfect',100*p.perfect+'%')
-    dial.classList.toggle('passed',p.passed)
-    dial.querySelector('em')!.style.left=100*(1-p.qte/2)+'%'
+  if(timed){
+    const fill=$('prompt').querySelector('em')!
+    fill.style.width='100%'
+    fill.style.transformOrigin='left'
+    fill.style.transform='scaleX('+p.progress.toFixed(4)+')'
   }
+  const now=performance.now()
+  if(now>=nextPingPaint||!panelCache.has('latency')){
+    update('latency',rtt?Math.round(rtt)+' ms':'…')
+    nextPingPaint=now+250
+  }
+  if(p.qte&&challengeClock){
+    const box=$('challenge')
+    let dial=box.querySelector('i')
+    if(!dial||dial.dataset.id!==String(p.challenge)){
+      box.innerHTML='<div class="check"><i><b></b><b></b><strong></strong><em></em><span class="tap"></span></i></div>'
+      dial=box.querySelector('i')!
+      dial.dataset.id=String(p.challenge)
+      dial.style.setProperty('--zone',100*p.zone+'%')
+      dial.style.setProperty('--second',100*p.second+'%')
+      dial.style.setProperty('--perfect',100*p.perfect+'%')
+      // Transform on the compositor, independent of SSE cadence and scene rendering.
+      const sweep=dial.querySelector('em')!.animate(
+        [{transform:'translateX(0)'},{transform:'translateX(100%)'}],{duration:2000,fill:'both'})
+      sweep.startTime=challengeClock.start
+    }
+    dial.classList.toggle('passed',p.passed)
+  }else if($('challenge').firstChild)$('challenge').replaceChildren()
   update('layer',overlay())
   const plan=$<HTMLCanvasElement>('plan')
   if(plan){
-    const signature=[s.launched,...team.map(a=>a.life==='down'||a.life==='bag'?[a.id,a.life,a.x,a.z]:'')].join('|')
+    const signature=[s.launched,...living(s).map(a=>a.life==='down'||a.life==='bag'?[a.id,a.life,a.x,a.z]:'')].join('|')
     if(plan.dataset.drawn!==signature){
       tactical(plan.getContext('2d')!,p)
       plan.dataset.drawn=signature
@@ -355,9 +442,9 @@ function render(){
   const page=['lobby','select'].includes(state.phase)?room(me):play(me)
   const html=page
   if(dialog!==html){
-    const index=$<HTMLSelectElement>('invite')?.selectedIndex
+    const gifts=screenRoot.querySelectorAll<HTMLElement>('.giftStack')
     screenRoot.innerHTML=dialog=html
-    if(index!==undefined&&$('invite'))$<HTMLSelectElement>('invite').selectedIndex=index
+    for(const stack of gifts)screenRoot.querySelector('[data-op="react-'+stack.dataset.recipient+'"]')?.parentElement?.append(stack)
   }
   if($('plan'))tactical($<HTMLCanvasElement>('plan').getContext('2d')!,me)
 }
@@ -392,6 +479,10 @@ function sound(old:Player,p:Player,prior:State){
   for(const a of state.players){
     const before=prior.players.find(b=>b.id===a.id)
     // The head has already returned to the body in the hit snapshot.
+    if(before&&a.hero===9&&before.eggTime>eggImpact&&a.eggTime<=eggImpact){
+      const hit={x:a.eggToX,z:a.eggToZ},volume=1-gap(p,hit)/16
+      if(volume>0)mix.play('thud',panFrom(p,hit),volume,1.24)
+    }
     const origin=before&&a.bites>before.bites?before:a
     const gain=a===p?1:Math.max(0,1-gap(p,origin)/15)
     const voiceGain=a.ghost?voiceLevel(a,gap(p,origin),a===p):gain
@@ -399,7 +490,9 @@ function sound(old:Player,p:Player,prior:State){
     if(before&&gain){
       const side=a===p?0:panFrom(p,origin)
       if(a.ghost)combat(mix,before,a,side,gain,voiceGain,state.players.some(s=>danger(s,a)>0),state.players)
-      else if(a.life==='down'&&before.life!=='down')mix.voice(a.hero,'down',side,gain)
+      else if(a.hero===9){
+        if(before.eggUsed<a.eggUsed)mix.play('blunt',side,gain*.76)
+      }else if(a.life==='down'&&before.life!=='down')mix.voice(a.hero,'down',side,gain)
       else if(a.hurt>before.hurt||a.hp<before.hp&&a.life==='free')mix.voice(a.hero,'pain',side,gain)
       if(a.working&&a.action!=='装饰圣诞树'&&!a.stall&&(!before.working||now>=(toolsAt.get(a.id)??0))){
         const cut=a.action==='剪票根',press=a.action==='打印礼签'
@@ -418,7 +511,7 @@ function sound(old:Player,p:Player,prior:State){
     footsteps.set(a.id,now)
   }
   if(old.locker!==p.locker)mix.play(p.locker>=0?'hinge':'leave')
-  if(p.stuck>old.stuck)mix.play('freeze')
+  if(!p.ghost&&p.stuck>old.stuck)mix.play('freeze')
   if(!old.penance&&p.penance>0)mix.play('penanceStart')
   if(p.feedback!==old.feedback)mix.play(p.result<0?'miss':p.result===1?'calibrate':p.result===3?'perfectCheck':'checkDone')
   if(p.working&&old.untilCheck>.45&&p.untilCheck<=.45)mix.play('warning')
@@ -429,7 +522,7 @@ function sound(old:Player,p:Player,prior:State){
     mix.workSound(p.heal?'bandage':p.action==='装饰圣诞树'?'decorate':p.action.startsWith('营救 ')?'wrap':undefined)
   }
   if(p.life==='aboard'&&old.life!=='aboard')mix.play('boat')
-  const wrap=p.wrap|| (p.pack>=0?p.progress:0),before=old.wrap||(old.pack>=0?old.progress:0)
+  const wrap=p.wrap|| (p.action==='装入麻袋'?p.progress:0),before=old.wrap||(old.action==='装入麻袋'?old.progress:0)
   if(wrap>=.38&&before<.38)mix.play('wrap')
   if(wrap>=.79&&before<.79)mix.play('tie')
   if(p.alarm&~old.alarm||p.active>old.active||p.warpLeft>old.warpLeft)mix.play('lid')
@@ -440,11 +533,26 @@ function sound(old:Player,p:Player,prior:State){
 function lock(){
   try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{ /* drag to turn */ }
 }
-screenRoot.addEventListener('click',async e=>{
-  const op=(e.target as HTMLElement).closest('button')?.dataset.op
-  if(!op)return
+document.addEventListener('click',async e=>{
+  const target=e.target as HTMLElement
+  if(!screenRoot.contains(target)&&!book.contains(target))return
+  const op=target.closest('button')?.dataset.op
+  if(!op){
+    if(target.matches('.nightHall')&&(state.phase==='select'||state.phase==='lobby')){
+      const id=view.pickPlayer(e.clientX,e.clientY)
+      if(id!==undefined){unlock();person(id)}
+    }
+    return
+  }
   unlock()
-  if(op==='look'){view.toggle();render()}
+  if(op==='options'){settings();return}
+  if(op==='invite'){openSheet('<h2>邀请伙伴</h2>'+invites());return}
+  if(op!=='copy'&&op!=='look')dismiss()
+  if(op==='manual')manual()
+  else if(op==='mouse')mouseDialog()
+  else if(op==='skills')editSkills(render)
+  else if(op.startsWith('react-'))person(Number(op.slice(6)))
+  else if(op==='look'){view.toggle();render();if(book.open)settings()}
   else if(op==='grade'){
     const file=document.createElement('input')
     file.type='file';file.accept='.json'
@@ -465,17 +573,18 @@ screenRoot.addEventListener('click',async e=>{
     const value=$<HTMLSelectElement>('invite').value
     try{await navigator.clipboard.writeText(value)}catch{
       const field=document.createElement('input')
-      document.body.append(field);field.value=value;field.select()
+      ;(book.open?book:document.body).append(field);field.value=value;field.select()
       if(!document.execCommand('copy'))window.prompt('复制以下邀请链接',value)
       field.remove()
     }
-    note('请把邀请链接发给同一局域网的伙伴')
+    dismiss();note('请把邀请链接发给同一局域网的伙伴')
   }else if(op.startsWith('remove-'))void send('removeBot',{id:Number(op.slice(7))})
   else if(op.startsWith('swap-'))void send('swap',{id:Number(op.slice(5))})
   else if(op.startsWith('hero-')){
     if(me?.locked)return
     choice=Number(op.slice(5));render();void send('choose',{id:choice})
   }else if(op==='lock')void send('choose',{id:choice,lock:true})
+  else if(op==='unconfirm')void send('unconfirm')
   else if(op==='leave'){await send('leave');resetView()}
   else if(op==='go'){menu=false;render();lock()}
   else if(op==='reset'){
@@ -485,9 +594,19 @@ screenRoot.addEventListener('click',async e=>{
 function clearKeys(){
   keys.clear();edges=idle();drag=false
 }
-const active=()=>!mix.dialog.open&&state.phase==='play'&&!menu&&!stale
+const book=document.querySelector<HTMLDialogElement>('.nightBook')!
+const active=()=>!mix.dialog.open&&!book.open&&state.phase==='play'&&!menu&&!stale
 addEventListener('keydown',e=>{
-  if(state.phase!=='play'||mix.dialog.open)return
+  if(e.shiftKey&&e.code==='F3'&&!mix.dialog.open&&!e.repeat){
+    if(book.open&&!book.querySelector('.hallOptions'))return
+    e.preventDefault()
+    toolsOpen=!toolsOpen
+    render()
+    if(state.phase==='lobby'||state.phase==='select')settings()
+    else note(toolsOpen?'编辑工具已开启':'编辑工具已隐藏')
+    return
+  }
+  if(state.phase!=='play'||mix.dialog.open||book.open)return
   if(e.code==='Escape'&&!e.repeat){
     menu=!menu;clearKeys();if(menu)document.exitPointerLock?.();render()
     return
@@ -508,7 +627,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyC')edges.c=true
   if(e.code==='Digit1')edges.drink=true
   if(e.code==='Digit2')edges.med=true
-  if(e.code==='Space'){e.preventDefault();if(me?.ghost)edges.swing=true;else edges.check=true}
+  if(e.code==='Space'){e.preventDefault();if(me?.ghost)edges.swing=true;else {tapCalibration(e.timeStamp);return}}
   void transmit()
   if(e.code==='Tab')render()
 })
@@ -519,20 +638,22 @@ addEventListener('mousedown',e=>{
   unlock()
   drag=true
   if(document.pointerLockElement!==canvas)lock()
-  if(e.button===0&&me?.qte){edges.check=true;void transmit()}
+  if(e.button===0&&me?.qte)tapCalibration(e.timeStamp)
   else if(e.button===0&&me?.ghost){edges.swing=true;void transmit()}
 })
 addEventListener('mouseup',()=>drag=false)
 addEventListener('contextmenu',e=>{if(active())e.preventDefault()})
 addEventListener('mousemove',e=>{
-  if(!active()||me?.searchTime||me?.channel||me?.pack!==undefined&&me.pack>=0||me?.wrap||!drag&&document.pointerLockElement!==canvas)return
-  yaw+=e.movementX*.003;limitView()
-  pitch=Math.max(-.44,Math.min(.82,pitch+e.movementY*.002))
+  if(!active()||me?.ghost&&me.stuck||me?.searchTime||me?.channel||me?.pack!==undefined&&me.pack>=0||me?.wrap||me?.execution||!drag&&document.pointerLockElement!==canvas)return
+  yaw+=e.movementX*.003*sensitivity;limitView()
+  pitch=Math.max(-.44,Math.min(.82,pitch+e.movementY*.002*sensitivity))
 })
-let pending=false,lastReady=-1000,lastSent=0,previous=idle(NaN)
+let queued=false,pending=false,lastReady=-1000,lastSent=0,previous=idle(NaN)
 const axis=(a:string,b:string)=>Number(keys.has(a))-Number(keys.has(b))
 async function transmit(){
-  if(!key||pending)return
+  if(!key)return
+  if(pending){queued=true;return}
+  queued=false
   const play=active()
   const now=performance.now(),f=play?axis('KeyW','KeyS'):0,r=play?axis('KeyD','KeyA'):0
   const run=play&&!me?.ghost&&(keys.has('ShiftLeft')||keys.has('ShiftRight'))
@@ -543,18 +664,22 @@ async function transmit(){
     previous.run===run&&previous.hold===hold&&previous.use===use&&previous.warpKey===warpKey&&
     !edges.tap&&!edges.swing&&!edges.skill&&!edges.check&&!edges.drink&&!edges.med&&!edges.c)return
   const values=play?{...edges,yaw,f,r,run,hold,use,warpKey}:idle(yaw)
+  if(edges.skill&&me?.hero===9){values.pitch=pitch;values.aspect=innerWidth/innerHeight}
   previous=values;lastSent=now;pending=true;edges=idle()
   try{await post(state.phase==='play'?'input':'ping',values)}
   catch(err){
     if((err as Error).message==='房间连接已过期'){resetView();note('连接已过期，请重新加入')}
     else{previous=idle(NaN);note('正在重连房主…')}
-  }finally{pending=false}
+  }finally{
+    pending=false
+    if(queued||edges.tap||edges.swing||edges.med||edges.skill||edges.check||edges.drink||edges.c)void transmit()
+  }
 }
 let last=0
 function frame(ms:number){
   const dt=Math.min((ms-last)*.001,.1)
   last=ms
-  if(active()&&!me?.searchTime&&!me?.channel&&me?.pack===-1&&!me.wrap)yaw+=dt*2.7*axis('ArrowRight','ArrowLeft')
+  if(active()&&!(me?.ghost&&me.stuck)&&!me?.searchTime&&!me?.channel&&me?.pack===-1&&!me.wrap&&!me.execution)yaw+=dt*2.7*axis('ArrowRight','ArrowLeft')
   limitView()
   if(dirty){dirty=false;render()}
   view.draw(state,me,choice,yaw,pitch,ms*.001,dt,spectating,dialog==='match'?aim:undefined)

@@ -1,0 +1,338 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>圣诞夜班百科</title><style>
+*{box-sizing:border-box}
+body{margin:0;background:#081b1d;color:#e9e5d7;font:16px/1.85 "Microsoft YaHei",sans-serif}
+main{display:grid;grid-template-columns:236px minmax(0,1fr);max-width:1280px;margin:auto}
+aside{position:sticky;top:0;max-height:100vh;overflow:auto;background:#0d2729;padding:26px 24px;min-height:100vh;font-size:14px}
+aside h3{color:#ffcb80;letter-spacing:3px;font:700 17px STZhongsong,serif;margin:28px 0 9px}
+aside p{margin:3px 0}aside h3:first-child{font-size:22px;margin-top:0}
+a{color:#99dfcd;text-decoration:none}a:hover,a:focus{color:#ffe1a0;text-decoration:underline}
+section{min-width:0;padding:28px 5% 72px}article{display:none}article.current{display:block}
+h1,h2{font-family:STZhongsong,SimSun,serif;color:#ffda98;line-height:1.35}
+h1{font-size:clamp(28px,4vw,44px);margin:12px 0 26px}h2{font-size:25px;margin-top:34px}
+img{display:block;max-width:100%;height:auto;margin:auto}table{width:100%;border-collapse:collapse;margin:18px 0}
+th,td{padding:10px 13px;border:1px solid #365254;text-align:left;overflow-wrap:anywhere}
+th{background:#12363a;color:#ffdfa4}th:has(img),td:has(strong){text-align:center}
+th:has(img){padding:0;background:radial-gradient(ellipse,#33706a,#07242a)}
+th img{max-height:285px;object-fit:contain}#Cast table{table-layout:fixed}#Cast td{text-align:center}th:first-child:has(img):nth-last-child(2){width:33%}
+hr{border:0;border-top:1px solid #486058;margin-top:36px}
+summary{cursor:pointer;color:#ffcd91}details{display:none}
+@media(max-width:760px){main{display:block}aside{display:none}details{display:block;background:#12363a;padding:12px 5%}details p{margin:0}section{padding:14px 4%}td,th{padding:6px;font-size:13px}th img{width:100%}h2{font-size:21px}}
+</style><main><aside><h3>圣诞夜班</h3>
+<p><a href="#Home">首页</a> · <a href="#Cast">图鉴</a></p>
+<h3>单人</h3>
+<p><a href="#Story">工厂</a> · <a href="#Sisters">三姐妹</a></p>
+<p><a href="#Finale">终战剧透</a> · <a href="#Manor">纸嫁夜</a></p>
+<h3>多人</h3>
+<p><a href="#Match">开局</a> · <a href="#Workshop">修机</a> · <a href="#Rescue">救援</a></p>
+<h3>幸存者</h3>
+<p><a href="#Sigma">奶格玛</a> · <a href="#Bull">牛来</a> · <a href="#Frog">奶蛙</a> · <a href="#Egg">奶蛋</a></p>
+<h3>追捕者</h3>
+<p><a href="#Pan">老潘</a> · <a href="#Jane">Jane</a> · <a href="#Qing">青蒸</a></p>
+<p><a href="#Zhou">老周</a> · <a href="#Xu">老许</a> · <a href="#Wang">老王</a></p>
+<p><a href="#About">资料来源</a></p></aside><details><summary>目录 · 圣诞夜班</summary><h3>圣诞夜班</h3>
+<p><a href="#Home">首页</a> · <a href="#Cast">图鉴</a></p>
+<h3>单人</h3>
+<p><a href="#Story">工厂</a> · <a href="#Sisters">三姐妹</a></p>
+<p><a href="#Finale">终战剧透</a> · <a href="#Manor">纸嫁夜</a></p>
+<h3>多人</h3>
+<p><a href="#Match">开局</a> · <a href="#Workshop">修机</a> · <a href="#Rescue">救援</a></p>
+<h3>幸存者</h3>
+<p><a href="#Sigma">奶格玛</a> · <a href="#Bull">牛来</a> · <a href="#Frog">奶蛙</a> · <a href="#Egg">奶蛋</a></p>
+<h3>追捕者</h3>
+<p><a href="#Pan">老潘</a> · <a href="#Jane">Jane</a> · <a href="#Qing">青蒸</a></p>
+<p><a href="#Zhou">老周</a> · <a href="#Xu">老许</a> · <a href="#Wang">老王</a></p>
+<p><a href="#About">资料来源</a></p></details><section><article id="About"><h1>关于这份百科</h1>
+<p>内容对应《无敌恐怖圣诞杀手》当前单人默认地图与圣诞夜班 V13 联机包。修改过关卡感知范围、角色文案或音轨时，画面上的文字和提示音可能与这里不同。</p>
+<h2>查证入口</h2>
+<p>◆　工厂感知和开门行为来自 game/src/hunt.ts，默认数值来自 game/src/setting.ts。</p>
+<p>◆　终战招式和返校演出来自 game/src/duel.ts、game/src/closing.ts 和 game/src/films.ts。</p>
+<p>◆　联机任务、选角、技能和命中来自 game/src/lan-rules.ts、lan-powers.ts、lan-egg.ts 及 lan-server.ts。</p>
+<p>◆　玩家图鉴由 game/scripts/cast-portraits.mjs 调用游戏模型生成。封面是专门排版的宣传画。雪道及月下画面来自游戏引擎分镜。</p>
+<p>◆　攻略中的站位和选角建议可自由发挥。技能数值由房主判定，修改选角说明不会改变判定。</p>
+<p><a href="https://github.com/LHS183019/HappySanta">回到项目</a> · <a href="#Cast">图鉴</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Bull"><h1>牛来 · 快速修机</h1>
+<table>
+<tr><th><img alt="牛来角色立绘" src="../wiki/images/hero-1.png"></th><th>幸存者　/　牛来</th></tr>
+<tr><td>吃苦耐劳</td><td>牛角从帽檐两侧伸出，粉色鼻头，蹄子小而有力。</td></tr>
+</table>
+<h2>联机 · 吃苦耐劳</h2>
+<p>装饰、接电、压印、剪票的贡献变为 1.25 倍。维修箱生效时两者相乘，达到 1.5625 倍。</p>
+<p>单人独修一张 18 秒的票，不计校准，约 14.4 秒能完成。带维修箱约 11.52 秒。治疗和救袋仍需 3 秒。</p>
+<h2>单人故事</h2>
+<p>单人终战可在牛来和奶格玛之间切换。联机的工作加成只用于工厂任务。</p>
+<p><strong>相关条目</strong>　<a href="#Sigma">奶格玛</a>　·　<a href="#Workshop">工厂图解</a>　·　<a href="#Finale">剧透</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Cast"><h1>十人图鉴</h1>
+<p>选角色先想清楚自己喜欢做什么。想安静地修机就选牛来，喜欢在最后一刻救人可以试奶蛋。想从另一边追人，Jane 是最直接的选择。</p>
+<h2>幸存者</h2>
+<table>
+<tr><th><img alt="奶格玛" src="../wiki/images/hero-0.png"></th><th><img alt="牛来" src="../wiki/images/hero-1.png"></th><th><img alt="奶蛙" src="../wiki/images/hero-2.png"></th><th><img alt="奶蛋" src="../wiki/images/hero-9.png"></th></tr>
+<tr><td><strong><a href="#Sigma">奶格玛</a></strong></td><td><strong><a href="#Bull">牛来</a></strong></td><td><strong><a href="#Frog">奶蛙</a></strong></td><td><strong><a href="#Egg">奶蛋</a></strong></td></tr>
+<tr><td>延迟倒地</td><td>快速修机</td><td>自救</td><td>双弹牵制</td></tr>
+</table>
+<h2>追捕者</h2>
+<table>
+<tr><th><img alt="老潘" src="../wiki/images/hero-8.png"></th><th><img alt="Jane" src="../wiki/images/hero-3.png"></th><th><img alt="青蒸" src="../wiki/images/hero-4.png"></th></tr>
+<tr><td><strong><a href="#Pan">老潘</a></strong></td><td><strong><a href="#Jane">Jane</a></strong></td><td><strong><a href="#Qing">青蒸</a></strong></td></tr>
+<tr><td>祈祷压力</td><td>正面追击</td><td>伸颈追击</td></tr>
+</table>
+<table>
+<tr><th><img alt="老周" src="../wiki/images/hero-5.png"></th><th><img alt="老许" src="../wiki/images/hero-6.png"></th><th><img alt="老王" src="../wiki/images/hero-7.png"></th></tr>
+<tr><td><strong><a href="#Zhou">老周</a></strong></td><td><strong><a href="#Xu">老许</a></strong></td><td><strong><a href="#Wang">老王</a></strong></td></tr>
+<tr><td>礼盒布控</td><td>回退工时</td><td>伏击</td></tr>
+</table>
+<h2>单人故事中的其他面孔</h2>
+<p><a href="#Sisters">工厂三姐妹</a> · <a href="#Finale">周静怡与返校三人组（剧透）</a> · <a href="#Manor">纸嫁夜的新娘与纸人</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Egg"><h1>奶蛋 · 双弹牵制</h1>
+<table>
+<tr><th><img alt="奶蛋角色立绘" src="../wiki/images/hero-9.png"></th><th>幸存者　/　奶蛋</th></tr>
+<tr><td>奶蛋炸弹</td><td>金黄蛋身、绿色眼睛、微笑的小嘴和精灵帽。角色自己的左手为绿，右手为红。</td></tr>
+</table>
+<h2>联机 · 奶蛋炸弹</h2>
+<p>每名奶蛋每局两颗。按 Q 向视野中 20 米以内的追捕者投掷。起手到爆炸约 0.4 秒。落点半径 2.5 米内无遮挡的追捕者眩晕 5 秒。</p>
+<p>瞄准正在搜柜或准备处决的追捕者。飞行中落点固定，目标能跑开，关门也可挡下。无有效目标不扣次数，投出后即使落空也会消耗。完全隐身的老王无法锁定。</p>
+<p><img alt="眩晕中的追捕者第一视角" src="../wiki/images/stun.jpg"></p>
+<p>命中后，追捕者会原地扭动、双手捂眼。攻击、搜柜、装袋和处决都会中断。</p>
+<h2>单人故事</h2>
+<p>这是联机幸存者。终战的奶弹是消耗能量的远程攻击，两者判定不同。</p>
+<p><strong>相关条目</strong>　<a href="#Frog">奶蛙</a>　·　<a href="#Rescue">遭遇战</a>　·　<a href="#Sisters">三姐妹</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Finale"><h1>剧透 · 周静怡与月下决斗</h1>
+<p><img alt="月下的合成仪式" src="../wiki/images/moon.png"></p>
+<p>雪橇冲下悬崖后，走进灯笼下的门。三姐妹开始旋转，周静怡现身。可选的终战角色是<a href="#Bull">牛来</a>和<a href="#Sigma">奶格玛</a>。</p>
+<h2>先学会留能量</h2>
+<table>
+<tr><th>操作</th><th>招式</th><th>代价</th></tr>
+<tr><td>J 或鼠标左键</td><td>蛙斩三式，近身连击</td><td>0</td></tr>
+<tr><td>K 或鼠标右键</td><td>奶弹发射</td><td>20</td></tr>
+<tr><td>按住 R</td><td>蓄力，每秒恢复 24，最多 100</td><td>需要空当</td></tr>
+<tr><td>空格</td><td>闪避</td><td>0</td></tr>
+<tr><td>L</td><td>一阶段奶啸断魂，二阶段召唤奶蛙大军</td><td>60 或 70</td></tr>
+</table>
+<p>一阶段看红圈收束，注意冲刺、挥刀和连发飞弹。靠近时能用奶啸断魂打断她。半血后进入二阶段。她升空时留出奶弹的能量，或召唤五波奶蛙。全场坠击要等落地前再闪，落地后再近攻。</p>
+<h2>返校</h2>
+<p>三位巨大的同伴依次开口。<a href="#Pan">老潘</a>护住奶蛙，<a href="#Wang">老王</a>劝她停止杀戮，<a href="#Xu">老许</a>说已经不用守城了。周静怡决定放人。新学期开学，四个人一起走进北京一〇一中学。</p>
+<p><a href="#Story">返回工厂</a> · <a href="#Manor">看看另一篇故事</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Frog"><h1>奶蛙 · 自救</h1>
+<table>
+<tr><th><img alt="奶蛙角色立绘" src="../wiki/images/hero-2.png"></th><th>幸存者　/　奶蛙</th></tr>
+<tr><td>留得青山在</td><td>小眼睛、圆肚子和蹼足。与戴帽的小伙伴相比，头顶光溜溜的。</td></tr>
+</table>
+<h2>联机 · 留得青山在</h2>
+<p>开局带一个急救包。倒地后按 2 可消耗急救包自救。倒地时补给会掉落，身边 1 米内、无遮挡且未被拿走的急救包仍可使用。</p>
+<p>需要 3 秒，移动会中断。队友想帮忙时别顺手捡走奶蛙脚下的包。开始被捆、被处决或已经入袋时不能自救。</p>
+<h2>单人故事</h2>
+<p>单人终战第二阶段能召来奶蛙大军。这里的援军由玩家施放绝技召唤。</p>
+<p><strong>相关条目</strong>　<a href="#Egg">奶蛋</a>　·　<a href="#Rescue">遭遇战</a>　·　<a href="#Finale">剧透</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Home"><h1>圣诞夜班百科</h1>
+<p><img alt="无敌恐怖圣诞杀手" src="../wiki/images/cover.jpg"></p>
+<p><strong>工厂值班室 · 第 1225 号派送记录</strong></p>
+<p>醒来时手里有一张清单，查到最后一栏才发现，被派送的可能是你自己。想保留悬念，可以先看工厂路线。终战和结局另有独立页面。</p>
+<table>
+<tr><th>你现在在哪里</th><th>打开这页</th></tr>
+<tr><td>刚进工厂，连树都没找到</td><td><a href="#Story">单人路线</a> · <a href="#Sisters">三姐妹的区别</a></td></tr>
+<tr><td>刚进大厅，选谁合适</td><td><a href="#Cast">十人图鉴</a> · <a href="#Match">联机开局</a></td></tr>
+<tr><td>机器不让修，雪橇上不去</td><td><a href="#Workshop">工时、道具和校准</a></td></tr>
+<tr><td>伙伴倒地了</td><td><a href="#Rescue">治疗、装袋与营救</a></td></tr>
+<tr><td>想研究剧情</td><td><a href="#Finale">月下决斗与返校（剧透）</a> · <a href="#Manor">纸嫁夜</a></td></tr>
+</table>
+<h2>本期角色 · 奶蛋</h2>
+<p><img alt="幸存者选角舞台" src="../wiki/images/lobby.jpg"></p>
+<p>每局两颗。一颗拦截追捕者，另一颗留到救人时再扔？看<a href="#Egg">奶蛋的视野和落点判定</a>。</p>
+<h2>经常问到</h2>
+<p>◆　<a href="#Qing">躲进柜子，青蒸还会继续数吗？</a></p>
+<p>◆　<a href="#Wang">老王蹲下又隐身，心跳还剩几米？</a></p>
+<p>◆　<a href="#Pan">进入赎罪以后，为什么祈祷完只剩 45 秒？</a></p>
+<p>◆　<a href="#About">版本、名词和资料来源</a></p>
+<p><a href="https://lhs183019.github.io/HappySanta/">打开单人游戏</a> · <a href="https://github.com/LHS183019/HappySanta">项目与联机下载</a></p></article><article id="Jane"><h1>Jane · 正面追击</h1>
+<table>
+<tr><th><img alt="Jane角色立绘" src="../wiki/images/hero-3.png"></th><th>追捕者　/　Jane</th></tr>
+<tr><td>报到铃</td><td>红色圣诞装、长发、白胡子，手里拿着报到铃。</td></tr>
+</table>
+<h2>联机 · 狂热圣诞</h2>
+<p>按 Q 后移动和攻击恢复速度提高 50%，持续 12 秒，结束后冷却 60 秒。速度提高一半意味着原本 4 秒的完整恢复在全程狂热时约需 2.67 秒。</p>
+<p>把技能留给能持续看见目标的长路。对手要拐弯时，预判出口再发起攻击。</p>
+<h2>单人故事</h2>
+<p>工厂开门或拿星灯后出现。二区开放后巡逻一、二区，三区开放后转到二、三区。站立约 12 米、蹲下约 8.4 米会被发现。跑、走、蹲的听距约 8、4、1 米。压印会惊动约 14 米内的她。追踪可达 16 米，接近 0.85 米且看得见你时能抓住你。目击进柜后要在 1.5 秒内离开。</p>
+<p><strong>相关条目</strong>　<a href="#Qing">青蒸</a>　·　<a href="#Story">单人故事</a>　·　<a href="#Sisters">三姐妹</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Manor"><h1>纸嫁夜 · 中国篇</h1>
+<p><img alt="宅院内景" src="../wiki/images/manor.png"></p>
+<p>单人标题页切换到《纸嫁夜》。在这里，派送清单换成了婚书，雪橇换成了乌篷船。小心那位穿着嫁衣的新娘。</p>
+<h2>三幕路线</h2>
+<p>1. 找到绣花鞋，送进花轿。遇见追来的新娘，先躲开她的视线，再进衣柜。</p>
+<p>2. 找齐红白两套戏服，给纸人换装。听到第三声梆子就停下，别让脚步出卖自己。</p>
+<p>3. 去渡口拉起水闸。注意脚下的纸灰，灰圈收拢前绕行。</p>
+<h2>结局提示 · 有剧透</h2>
+<p>水闸升起后，去白事铺烧掉婚书再登船，会走向「只有你上了岸」。直接登船则会走向「船里多了一双鞋」。不要把工厂里的礼盒半径套用到纸灰上。</p>
+<p><a href="https://lhs183019.github.io/HappySanta/#manor">单人游戏入口</a> · <a href="#Story">圣诞工厂</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Match"><h1>联机开局 · 2～5 人</h1>
+<p><img alt="追捕者的第一视角" src="../wiki/images/hunt.jpg"></p>
+<h2>从候场到出发</h2>
+<p>房主用联机包开房，在大厅复制网卡邀请。人不够可添加练习机。默认房主追捕，选角时可与未确认玩家换位。点角色或名字能打开同一个菜单。送出的表情、鲜花和香蕉只在大厅展示。全部确认前可以反悔，幸存者只看得见追捕者的剪影。</p>
+<h2>幸存者怎么赢</h2>
+<p>◆　供电和制票可以分头做。挂饰球加星灯装饰树，或安装大电箱接电，二选一。通电后去三区拉闸。</p>
+<p>◆　全队找到姓名联和住址联，按存活人数压印礼签、剪票。两边的任务完成后，到一区或三区上车。存活者可以分乘两辆雪橇。</p>
+<p>◆　所有活着的幸存者都上车才获胜。E 可以下车。看<a href="#Workshop">工作流程</a>和<a href="#Rescue">营救</a>。</p>
+<h2>追捕者怎么赢</h2>
+<p>左键或空格攻击，普通出手第 0.45 秒进入判定，第 0.92 秒收回时结束，一次最多打中一人。起手可以全速走，下挥才减速。普通挥空全程约 2 秒，命中后连擦拭、甩动约 4 秒。<a href="#Jane">Jane</a> 的狂热会加快动作。阻止幸存者上车，设法把他们全部装袋或淘汰。</p>
+<h2>眼睛和耳朵</h2>
+<p>◆　按住 Tab 读固定地图。不会显示自己、补给或正常行走的队友。幸存者可以看到倒地或入袋的伙伴。追捕者只有<a href="#Pan">老潘</a>能看祈祷点。</p>
+<p>◆　近距离且在追捕者视线内才会进入追击。转过拐角不会立刻停音乐，心跳强度低于 36% 并保持约 2 秒才退出。</p>
+<p>◆　右上角的延时是浏览器到房主的平滑请求往返时间。设置中的像素和旧电视滤镜只改变自己的画面。</p>
+<p><a href="#Cast">选一名角色</a> · <a href="#Rescue">门、柜子和吊带</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Pan"><h1>老潘 · 祈祷压力</h1>
+<table>
+<tr><th><img alt="老潘角色立绘" src="../wiki/images/hero-8.png"></th><th>追捕者　/　老潘</th></tr>
+<tr><td>竖笛</td><td>手持竖笛。她是唯一能在联机地图上看到祈祷点的追捕者。</td></tr>
+</table>
+<h2>联机 · 祝福 · 轻盈的身躯</h2>
+<p>移速提高 15%。幸存者的虔诚上限为 120 秒，普通祈祷每秒恢复 4 秒。耗尽后进入赎罪，须在倒计时结束前累计祈祷 15 秒，成功只恢复 45 秒。</p>
+<p>赎罪初始倒计时为 60 秒，正在有效祈祷时倒计时暂停。期间不能做其他工作，失败直接倒地。扭曲会逐渐侵入视野中央，祈祷声也能暴露位置。</p>
+<h2>返校剧情 · 有剧透</h2>
+<p>返校时第一个站出来保护奶蛙，质问把奶蛙逐出学校能带来什么改变。</p>
+<p><strong>相关条目</strong>　<a href="#Wang">老王</a>　·　<a href="#Match">联机开局</a>　·　<a href="#Finale">剧透</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Qing"><h1>青蒸 · 伸颈追击</h1>
+<table>
+<tr><th><img alt="青蒸角色立绘" src="../wiki/images/hero-4.png"></th><th>追捕者　/　青蒸</th></tr>
+<tr><td>验件槌</td><td>深色长发、验件槌。探头时身体留在原地，脖子沿通道伸出去。</td></tr>
+</table>
+<h2>联机 · 我在看着你噢~</h2>
+<p>按 Q 探头疾行，最多 25 秒。再按一次可收回。探头时咬中造成半刀伤害，仍能行动的受害者会被定身 5 秒。头部收回后冷却 45 秒。</p>
+<p>先在安全的位置留下身体。咬中后会回到原处，别让目标离本体太远。满血两格，半刀后还剩一格半。</p>
+<h2>单人故事</h2>
+<p>进入二区至实际进入三区前循环。前 120 秒，她每隔 10～30 秒尝试在 26 米内、视线相通时发起报数。停步检查约 1.6 秒，最初约 0.25 秒后累计走过 0.12 米就有危险。后 60 秒轮到她，只要没被你看到，就会在 35 米内以约 1.31 米/秒靠近，接近 1.12 米且视线相通时会抓人。</p>
+<p><strong>在柜子里会被抓吗？</strong> 已经进柜就不会被青蒸抓。报数继续，她会来柜前探头。进入「停！木头人」后就不能临时进柜了，此时只转头，等「通过」再走。尾随阶段也别隔墙看她。</p>
+<p><strong>相关条目</strong>　<a href="#Jane">Jane</a>　·　<a href="#Story">单人故事</a>　·　<a href="#Sisters">三姐妹</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Rescue"><h1>遭遇战 · 从躲藏到营救</h1>
+<h2>一扇门可以换几秒</h2>
+<p>六个随机侧室入口装有门，开局敞开。幸存者点 E 开关门，门口有人就关不上。追捕者可以对关着的门点 E 连砍三下，开门与破门同时发生时先判破门。门一旦彻底坏掉，本局不会再出现。</p>
+<p>柜子只能从正面使用。有人躲在里面时，外面没有额外标记。入柜后 1.5 秒才能主动出去。同一帧按 E，幸存者进出柜优先于搜柜。追捕者搜柜约 2.85 秒，有人时才会攻击。</p>
+<p>幸存者还可以蹲进通风管，或者在吊带站点按 E。乘坐持续 5 秒，出发起全场共用 20 秒计时，抵达后约 15 秒才能再用。</p>
+<h2>先看队友的状态</h2>
+<table>
+<tr><th>同伴状态</th><th>怎么帮忙</th><th>注意</th></tr>
+<tr><td>受伤或倒地</td><td>带急救包，面向 2 米内的伙伴按 2</td><td>3 秒后恢复一格血，移动会取消并清零</td></tr>
+<tr><td>已经装袋</td><td>靠近，按住 E 满 3 秒</td><td>营救期间暂停 60 秒淘汰倒计时，松手清零</td></tr>
+<tr><td>被救出后再次倒地</td><td>尽快治疗，或用奶蛋打断处决</td><td>追捕者可以按 E 发起约 3.6 秒的处决</td></tr>
+</table>
+<p>满血两格，普通命中扣一格。治疗优先选队友，Shift 加 2 指定自己。治疗与修机同一帧按下时，有效治疗优先。只有<a href="#Frog">奶蛙</a>倒地后有自救能力。全体存活者都已装袋时直接判追捕者获胜。</p>
+<h2>倒下以后</h2>
+<p>被处决者保留倒地的模型，袋内淘汰者留下麻袋，均不再挡路。观战可以按 A、D 或左右方向键切人，也可以按队友栏的数字直达。</p>
+<p><a href="#Egg">奶蛋如何打断</a> · <a href="#Sigma">奶格玛的最后十秒</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Sigma"><h1>奶格玛 · 延迟倒地</h1>
+<table>
+<tr><th><img alt="奶格玛角色立绘" src="../wiki/images/hero-0.png"></th><th>幸存者　/　奶格玛</th></tr>
+<tr><td>筋肉之力</td><td>黄背心般的肌肉轮廓，精灵帽下是一张严肃的脸。</td></tr>
+</table>
+<h2>联机 · 筋肉之力</h2>
+<p>受到普通伤害后的加速持续 6 秒，比一般幸存者多 1 秒。受到致命一击时，仍能行动 10 秒，随后倒地。</p>
+<p>利用倒计时去队友能靠近的地方。此时不能登车、进柜、搭吊带或接受治疗。冲到队友看得到的拐角，比独自跑到死胡同更有用。</p>
+<h2>单人故事</h2>
+<p>可以在终战角色设置中选用奶格玛。单人决斗使用独立的能量和招式规则。</p>
+<p><strong>相关条目</strong>　<a href="#Bull">牛来</a>　·　<a href="#Rescue">遭遇战</a>　·　<a href="#Finale">剧透</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Sisters"><h1>三姐妹 · 听声辨人</h1>
+<table>
+<tr><th>工厂里听见什么</th><th>谁在附近</th><th>一句话应对</th></tr>
+<tr><td>笑声、追来的脚步</td><td><a href="#Jane">Jane</a></td><td>绕墙断视野，再进柜</td></tr>
+<tr><td>三、二、一</td><td><a href="#Qing">青蒸</a></td><td>松开移动键，等「通过」再走</td></tr>
+<tr><td>一声铃响，或礼盒在哼唱</td><td><a href="#Zhou">老周</a></td><td>远离盒子，别等盖子完全打开</td></tr>
+</table>
+<h2>蹲下为什么管用</h2>
+<p>站着时，桌子一类的矮物挡不住视线。蹲下能把身影压到桌面下，还能降低脚步声。隔着实墙时，玩家也看不见青蒸，别指望对着墙就能让她停步。</p>
+<h2>换成联机以后</h2>
+<p>一局只会有一个追捕者。即使她选了青蒸，幸存者也不用等报数。联机的青蒸负责探头和咬人，老周的礼盒负责感应与传送，Jane 可以主动加速。详见<a href="#Cast">联机图鉴</a>。</p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Story"><h1>单人故事 · 工厂逃脱</h1>
+<p><img alt="好孩子任务清单" src="../wiki/images/list.png"></p>
+<h2>先找到清单上的第一件东西</h2>
+<p>用鼠标看四周，WASD 走动，按住空格读清单。E 互动，F 开关手电，1 喝能力饮料，Shift 跑步，C 切换蹲姿。迷路时按 H 切换引导。捡到的备用电池在手电耗尽时会自动换上。</p>
+<table>
+<tr><th>地点</th><th>离开前要做的事</th><th>生存诀窍</th></tr>
+<tr><td>一区 · 包装大厅</td><td>从备件台取星灯，点亮大厅圣诞树</td><td>先找货架拐角和一扇能关的门</td></tr>
+<tr><td>二区 · 货架库</td><td>找姓名联、住址联，在分拣台压印礼签</td><td>先听报数，再决定要不要靠近机器</td></tr>
+<tr><td>三区 · 装车站</td><td>拉下放行闸，带礼签上雪橇</td><td>有些盒子不抖也会唱歌，别停在边上</td></tr>
+</table>
+<h2>为什么躲柜还是会失败</h2>
+<p><a href="#Jane">Jane</a> 会记住你进了哪个柜子。<a href="#Qing">青蒸</a> 会把头伸到柜前，报数继续，但人在柜内是安全的。<a href="#Zhou">老周</a> 也不能隔柜抓人。别把关门当成永久封路，三姐妹会停下开门，随后继续走。</p>
+<h2>上车前可以绕一趟维修间</h2>
+<p>放行后能找剪票钳剪掉明年的存根。这项可选任务和联机每人一张的剪票任务不同。上车后进入雪道追逐。</p>
+<p><img alt="雪橇追逐" src="../wiki/images/sled.png"></p>
+<p><a href="#Sisters">三姐妹机制</a> · <a href="#Finale">后续章节，有剧透</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Wang"><h1>老王 · 伏击</h1>
+<table>
+<tr><th><img alt="老王角色立绘" src="../wiki/images/hero-7.png"></th><th>追捕者　/　老王</th></tr>
+<tr><td>长鞭</td><td>手持长鞭，静止后逐渐淡出视野。</td></tr>
+</table>
+<h2>联机 · 看不见我 · 嘘…</h2>
+<p>静止 10 秒进入完全隐身。解除完全隐身后移速提高 50%，持续 3 秒。警戒半径平时 8 米，蹲下 4 米，完全隐身 4 米，两者叠加为 2 米。</p>
+<p>在货架出口或剪票机边等候。幸存者仍可能在近距离听到心跳。隐身期间奶蛋不能锁定你。</p>
+<h2>返校剧情 · 有剧透</h2>
+<p>返校时第二个劝说周静怡，请她停止杀戮。此段是剧情演出，不沿用联机的隐身能力。</p>
+<p><strong>相关条目</strong>　<a href="#Xu">老许</a>　·　<a href="#Egg">奶蛋</a>　·　<a href="#Finale">剧透</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Workshop"><h1>工厂图解 · 供电、制票与校准</h1>
+<p><strong>先分工。</strong> 一人去树旁，一人找票联。只有两名幸存者时，也可以把找到的大电箱送到电闸处，省去寻找另一件树饰的时间。</p>
+<table>
+<tr><th>路线</th><th>需要的物品</th><th>基础工作量</th></tr>
+<tr><td>树饰供电</td><td>挂饰球和星灯，两样都放上去</td><td>40 秒</td></tr>
+<tr><td>电闸供电</td><td>一只大电箱</td><td>60 秒</td></tr>
+<tr><td>压印</td><td>姓名联和住址联各一份</td><td>每张 10 秒</td></tr>
+<tr><td>剪票</td><td>已经印好的礼签</td><td>每张 18 秒</td></tr>
+</table>
+<p>两条供电路线任选一条。姓名联与住址联各有两份，分散在三个区。拿到其中一份后，全队共享，另一份同名材料消失。票数按仍然存活的幸存者人数算。进度可以分段完成。</p>
+<h2>按一次 E，双手就会开始工作</h2>
+<p>移动会中断，保留工时。工作时镜头可以向左右各看 90°。听到校准铃后约 0.45 秒，指针开始扫过进度条。</p>
+<p>1. 每个黄区各按一次空格或鼠标左键，顺序从左到右。浅绿刻线代表按下的位置，第一块黄区变绿表示房主已确认。</p>
+<p>2. 两次都中才算成功。任何一次还打中了短橙区，本轮额外推进 3 秒。</p>
+<p>3. 失误会回退最多 3 秒，进度不会变成负数。</p>
+<h2>补给和效率</h2>
+<p>十件初始补给包含四包急救、四罐饮料和两个维修箱。按 1 喝饮料，移动速度提高 45%，持续 5 秒。维修箱自动生效，按工作时间累计 20 秒，提高个人贡献 25%。倒地时，没装上的球、星灯、大电箱和补给会掉在附近，维修箱保留剩余工时。</p>
+<p><a href="#Bull">牛来的效率</a> · <a href="#Xu">老许能破坏多少</a> · <a href="#Rescue">救人时怎么停手</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Xu"><h1>老许 · 回退工时</h1>
+<table>
+<tr><th><img alt="老许角色立绘" src="../wiki/images/hero-6.png"></th><th>追捕者　/　老许</th></tr>
+<tr><td>太极剑</td><td>太极剑的剑格带着篮球元素。对机器出手时，最后一掌蓄得最久。</td></tr>
+</table>
+<h2>联机 · 破坏主义者 · 一寸长一寸强</h2>
+<p>靠近有进度但没完成的设备按 Q，约 3 秒后回退最多 15 秒工时，冷却 30 秒。另一项被动使普通攻击距离提高 30%，由 2.2 米变为 2.86 米。</p>
+<p>有一点进度就能破坏，无需等满 15 秒。压印机和剪票机只扣该设备上未完成的工时，没有负进度。</p>
+<h2>返校剧情 · 有剧透</h2>
+<p>在返校片段中最后发言。她叫出静怡的名字，告诉她已经不用守城了，邀请她一起生活。</p>
+<p><strong>相关条目</strong>　<a href="#Wang">老王</a>　·　<a href="#Workshop">工厂图解</a>　·　<a href="#Finale">剧透</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article><article id="Zhou"><h1>老周 · 礼盒布控</h1>
+<table>
+<tr><th><img alt="老周角色立绘" src="../wiki/images/hero-5.png"></th><th>追捕者　/　老周</th></tr>
+<tr><td>星灯杖</td><td>她拿着星灯杖。对幸存者来说，听见铃声和看见礼盒是两条不同的线索。</td></tr>
+</table>
+<h2>联机 · 惊喜！</h2>
+<p>点 Q 放置或回收礼盒，最多两只。单次动作约 1.85 秒。礼盒感应 6 米内的幸存者，长按 1 或 2 两秒传到对应盒子，冷却 8 秒。</p>
+<p>将两只盒子分别放在剪票机和放行闸附近。松开数字键会取消传送，别把单击收放和长按传送弄反。</p>
+<h2>单人故事</h2>
+<p>三区有六个藏身礼盒，约每 16～33 秒重抽。靠近到 5 米内且无遮挡时触发。铃响一次并抖动会在 2 秒后开盒，另一种预警只有哼唱，唱完开盒。听见 Surprise 时盒盖翻开，尽快退到 4 米外或躲到墙后。</p>
+<p><strong>相关条目</strong>　<a href="#Qing">青蒸</a>　·　<a href="#Story">单人故事</a>　·　<a href="#Finale">剧透</a></p>
+<hr>
+<p><a href="#Home">百科首页</a>　·　<a href="#Cast">角色图鉴</a>　·　<a href="#Match">联机开局</a></p></article></section></main><script>
+function show(){
+ const id=location.hash.slice(1)||'Home'
+ const page=document.querySelector('article#'+( /^[a-zA-Z]+$/.test(id)?id:'Home'))||document.getElementById('Home')
+ document.querySelectorAll('article').forEach(a=>a.classList.toggle('current',a===page))
+ document.querySelector('details').open=false
+ document.title=page.querySelector('h1').innerText+' · Happy Santa'
+ window.scrollTo(0,0)
+}
+window.addEventListener('hashchange',show);show()
+</script></html>
