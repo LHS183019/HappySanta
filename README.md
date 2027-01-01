@@ -7,14 +7,14 @@
 *你在陌生的圣诞工厂醒来，身边放了一份「好孩子」行动清单。*
 *想办法逃出工厂，但要小心别被恐怖 ■■■■ 抓到你。*
 
-[线上游玩故事模式](https://lhs183019.github.io/HappySanta/)　|　[下载最新联机版本](https://github.com/LHS183019/HappySanta/releases)　|　[游戏百科](wiki/Home.md)
+[线上游玩故事模式](https://lhs183019.github.io/HappySanta/)　|　[下载最新联机版本](https://github.com/LHS183019/HappySanta/releases)　|　[游戏百科](https://github.com/LHS183019/HappySanta/wiki)
 
 </div>
 
 | 模式 | 从这里开始 |
 | --- | --- |
 | 单人剧情模式 | [浏览器直接开始](https://lhs183019.github.io/HappySanta/)，或解压仓库后双击根目录 `index.html` |
-| 多人非对抗竞争模式 | 2～5 人，一名追捕者对抗至多四名幸存者。房主解压 [联机安装](https://github.com/LHS183019/HappySanta/releases)，给同局域网的朋友发送邀请 |
+| 多人非对抗竞争模式 | 2～5 人，一名追捕者对抗至多四名幸存者。房主解压 [联机版安装包](https://github.com/LHS183019/HappySanta/releases)，给同局域网的朋友发送邀请 |
 
 ## 联机模式
 
@@ -22,7 +22,7 @@
 
 ![实机画面](wiki/images/lobby.jpg)
 
-[完整联机手册](game/LAN.md)　|　[技能和道具速查](wiki/Match.md)
+[完整联机手册](game/LAN.md)　|　[技能和道具速查](https://github.com/LHS183019/HappySanta/wiki/Match)
 
 </div>
 
