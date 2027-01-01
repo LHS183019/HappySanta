@@ -46,6 +46,7 @@ try{
   const manifest=JSON.parse(readFileSync('audio/sources.json','utf8'))
   const missing=await page.evaluate(list=>list.filter(k=>!window.bank.has(k)),Object.keys(manifest).filter(k=>k.endsWith('.mp3')).map(k=>k.slice(0,-4).replace(/^boots1$/,'boot').replace(/^heels1$/,'heel')))
   assert.deepEqual(missing.filter(k=>k!=='chant'),[])
+  assert.ok(await page.evaluate(()=>window.bank.has('sip')))
   const playerSounds=await page.evaluate(()=>{
     const bank=window.bank
     const events=['throw','eggHit','roll','eggHit','roll','batHit','batHit','batHit']
@@ -75,8 +76,31 @@ try{
   assert.deepEqual(ultra.slice(0,5),[1,1,1,0,0])
   assert.ok(Math.abs(ultra[5]-.792)<.01)
   console.log('One continuous 一木头人 clip, no extra freeze playback', ultra[5])
+  const gift=await page.evaluate(()=>{
+    const bank=window.bank,old=bank.stats().plays
+    const count=id=>(bank.stats().plays[id]??0)-(old[id]??0)
+    const p={x:0,z:1,hidden:false},girl={x:1,z:2,visible:true,action:'idle'}
+    const step=(t,box,wait=0,giftBell=false)=>bank.step(t,p,0,{
+      girls:[girl,{visible:false},{...girl,visible:box}],giftTime:box?0:-1,giftWait:wait,giftBell})
+    for(const t of [10,20,30])step(t,false)
+    step(31,true,2,true);step(32,true,1,true);step(33,true);step(34,true)
+    step(35,false);step(36,true,10);step(37,true,9);step(47,true);step(48,true)
+    return ['giftBell','rattle','zhouHum','surprise','laugh','laugh2','laugh3'].map(count)
+  })
+  assert.deepEqual(gift,[1,1,1,2,1,1,1])
   await page.reload()
   await boot(true)
+  const effects=await page.evaluate(()=>{
+    const bank=window.bank
+    return ['sip','pileFall','giftPut','giftLift','hatchKey','hatchOpen'].map(id=>{
+      const source=bank.play(id,0,.05)
+      return [source?.buffer?.duration,source?.loop]
+    })
+  })
+  for(const [i,length] of [.55,2.74,.405,.335,2.96,1.1].entries()){
+    assert.ok(Math.abs(effects[i][0]-length)<.01 && effects[i][1]===false,'Interaction clip '+i)
+  }
+  console.log('Six new SFX decoded and playable',effects)
   assert.ok(await page.evaluate(()=>['chant','warning','freeze','pursuit','attack8c','hit6','execute7','stunShared'].every(k=>window.bank.has(k))&&
     ['battleDash','skyLand','one3','groundBolt1'].every(k=>!window.bank.has(k))))
   const result=await page.evaluate(()=>{
@@ -264,12 +288,6 @@ try{
     const bank=window.bank,old=bank.stats().plays
     const count=id=>(bank.stats().plays[id]??0)-(old[id]??0)
     bank.stopIdle()
-    const p={x:0,z:1,hidden:false},girl={x:1,z:2,visible:true,action:'idle'}
-    const step=(t,box,wait=0,giftBell=false)=>bank.step(t,p,0,{
-      girls:[girl,{visible:false},{...girl,visible:box}],giftTime:box?0:-1,giftWait:wait,giftBell})
-    for(const t of [10,20,30])step(t,false)
-    step(31,true,2,true);step(32,true,1,true);step(33,true);step(34,true)
-    step(35,false);step(36,true,10);step(37,true,9);step(47,true);step(48,true)
     const ghost={hero:4,ghost:true,recover:0,bites:0,active:5,searchTime:0}
     const act=(a,b)=>combat(bank,a,b,0,1,1,true)
     act(ghost,{...ghost,recover:2})
@@ -306,7 +324,6 @@ try{
     await new Promise(ok=>setTimeout(ok,bank.duration('attack4')*1000+350))
     const levels=profiles(),legacy=readMix({feet:-3})
     return {bite,pan,first,queued,done:count('hit4')+count('hit4b'),zhou,zhouLengths,
-      gift:['giftBell','rattle','zhouHum','surprise','laugh','laugh2','laugh3'].map(count),
       channels:['impact','thud','crack','pain1','down0','hit5b'].map(group),
       opposite:['ghost','survivor'].map(side=>channelGain(levels,side,'voice')>channelGain(levels,side,'victim')),
       legacy:[legacy.ghost.feet,legacy.survivor.feet]}
@@ -317,7 +334,6 @@ try{
   checks.zhouLengths.forEach((n,i)=>assert.ok(Math.abs(n-[10.71,2.8,1.23][i])<.01))
   console.log('Zhou idle, immediate search without retrigger, and independent gift jump OK',checks.zhouLengths)
   assert.deepEqual([checks.first,checks.queued,checks.done],[1,1,2])
-  assert.deepEqual(checks.gift,[1,1,1,2,1,1,1])
   assert.deepEqual(checks.opposite,[true,false])
   assert.deepEqual(checks.legacy,[-3,-3])
   assert.deepEqual(checks.channels,['impact','impact','impact','victim','victim','voice'])

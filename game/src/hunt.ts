@@ -223,7 +223,8 @@ export class Hunt {
   private patrol: Point[][]
   private quiet = 0
   private readonly disabled: Set<number>
-  constructor(boxes: Box[],disabled=new Set<number>()) {
+  constructor(boxes: Box[],disabled=new Set<number>(),opening=true) {
+    this.met=!opening
     this.disabled = disabled
     this.boxes = boxes
     this.wide = factoryMap(boxes)
@@ -428,7 +429,7 @@ export class Hunt {
   }
 
   private onStripe(p: Player) {
-    if(this.wide)return !p.hidden&&dist(this.girls[1],p)<=radii.stripe&&this.canSee(this.girls[1],p)
+    if(this.wide)return !p.hidden&&dist(this.girls[1],p)<=radii.stripe
     return !p.hidden && p.x >= 12 && Math.abs(p.z) <= 2.3 && this.floor.clear(this.girls[1], p)
   }
 
@@ -442,7 +443,8 @@ export class Hunt {
       return ''
     }
     this.reaching=false
-    if (!this.freeze && !p.hidden && !this.onStripe(p)) this.count = 0
+    // Once the factory countdown starts, cover cannot cut off the final beat.
+    if (!this.wide && !this.freeze && !p.hidden && !this.onStripe(p)) this.count = 0
     if (this.count > 0) {
       this.freeze = true
       this.reaching=true
@@ -653,7 +655,7 @@ export class Hunt {
     this.chimneyWait -= dt
     this.quiet -= dt
     if(this.wide){
-      if(hunter.visible&&!this.met&&!p.hidden&&dist(hunter,p)<=20&&this.canSee(hunter,p)&&looking(hunter)){
+      if(stage===0&&hunter.visible&&!this.met&&!p.hidden&&dist(hunter,p)<=20&&this.canSee(hunter,p)&&looking(hunter)){
         this.met=true;this.speak('老天爷，那是什么东西...',0)
       }
       if(inspector.visible&&this.entered===1){

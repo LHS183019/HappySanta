@@ -22,4 +22,4 @@
 
 [老周](Zhou.md) | [老许](Xu.md) | [老王](Wang.md)
 
-[资料来源](About.md)
+[关于这份百科](About.md)

@@ -17,20 +17,58 @@ applyFactory()
 const bin=fixtures.findIndex(f=>f[0]==='bins'&&f[1]>40)
 fixtures[bin]=['bins',37.4,-23.3,2.2,1.03,2]
 Object.assign(fixtureBoxes[bin][0],{x:37.4,z:-23.3,w:2.2,d:1.03})
+// Park the trolley beside the north shelves, clear of the new doorway.
+const cart=fixtures.findIndex(([kind,x,z])=>kind==='cart'&&x===-5.3&&z===-19.7)
+fixtures[cart][1]=-4.79;fixtures[cart][2]=-22
+Object.assign(fixtureBoxes[cart][0],{x:-4.79,z:-22})
+// Multiplayer-only link from the packing store to the lounge. The shared
+// plant mesh and the collision plan both consume these wall segments.
+export const passage={x:-1.5,z:-20,w:5,d:6}
 export const boxes:Box[]=[]
 for(const b of original){
-  if(b.kind==='door')continue
+  if(b.kind==='door'||b.kind==='locker'&&b.x===-4&&b.z===3)continue
+  if(b.kind==='wall'&&b.w<.4&&(b.x===-4||b.x===1)&&b.z< -17){
+    const top=b.z-b.d/2
+    for(const [a,c] of [[top,-20.4],[-18.4,-17]])boxes.push({...b,z:(a+c)/2,d:c-a})
+    continue
+  }
   const z=[12,29].includes(b.x)?ventZ:[44,70].includes(b.x)?cableZ:0
   if(z&&b.kind==='wall'&&b.w<.4&&Math.abs(b.z-z)<b.d/2){
     const top=b.z-b.d/2,end=b.z+b.d/2
     for(const [a,c] of [[top,z-1],[z+1,end]])if(c>a)boxes.push({...b,z:(a+c)/2,d:c-a})
   }else boxes.push({...b})
 }
+boxes.push({kind:'wall',x:-1.5,z:-23,w:5,d:.28})
 const find=(kind:string)=>boxes.find(b=>b.kind===kind)!
 export const tree=find('tree'),lever=find('lever'),sled=find('sled')
 export const sleds=[sled,{...sled,x:-16,z:-9}]
 boxes.push(sleds[1])
+// Index order preserves the original door styles. The unmarked southern
+// annex remains open. State -1 absent, 0 open/upright, 1..3 blocking, 4 gone.
+const barrier=(x:number,z:number,span:number,vertical=false,depth=.28):Box=>
+  ({kind:'door',x,z,w:vertical?depth:span,d:vertical?span:depth})
 export const thresholds=original.filter(b=>b.kind==='door')
+thresholds.push(barrier(-28,-2,2),barrier(25,-3.6,3.1),barrier(51,6.55,2.1,true),
+  barrier(28,-24,1.45),barrier(32,-10,2.2,true),barrier(84.2,-11.5,2.15),
+  barrier(94,-7,2.1),barrier(63.6,7.9,2.9))
+export const pileStart=thresholds.length
+thresholds.push(
+  barrier(-5.65,3.125,2.75,true,.55),barrier(13.57,-6.27,1.75,true,.54),
+  barrier(-7.1,-4.65,1.8,false,.5),barrier(9.07,7.65,1.92,true,.52),
+  barrier(28.65,7.83,1.7,false,.52),barrier(43.6,.25,3.5,true,.56),
+  barrier(36.7,6,3,true,.55),barrier(53.6,-4.88,1.25,true,.52),
+  barrier(71.7,-7.48,2.12,true,.53))
+export const obstaclePools=[
+  {main:[1,2,14,22,23],extra:[0,3,4,24,25]},
+  {main:[15,16,26,27],extra:[5,6,7,8,17,18,28,29]},
+  {main:[10,11,19,30],extra:[9,12,20,21]}
+]
+// Wall-mounted doors face into the room, +Z is the local front.
+export const exits=[
+  {x:16.31,z:-19.7,yaw:-Math.PI/2},{x:-14.15,z:23.81,yaw:Math.PI},
+  {x:56.35,z:-16.81,yaw:0},{x:37.26,z:22.81,yaw:Math.PI},
+  {x:61.54,z:16.81,yaw:Math.PI},{x:93.19,z:19.55,yaw:Math.PI/2}
+]
 const shut:Box[]=[]
 // One host process serves one match. The collision cache is rebuilt only on a door change.
 let current:readonly number[]=[]
@@ -76,7 +114,7 @@ for(const b of solids){
     }
 }
 export function free(x:number,z:number,crouch:boolean,launched:boolean,r=.31){
-  if(!onPlant(x,z)&&!(x>=12&&x<=29&&Math.abs(z-ventZ)<=1-r))return false
+  if(!onPlant(x,z)&&!(x>=-4&&x<=1&&z>=-23&&z<=-17)&&!(x>=12&&x<=29&&Math.abs(z-ventZ)<=1-r))return false
   if(!crouch&&inVent({x,z}))return false
   if(x>44-r&&x<70+r&&Math.abs(z-cableZ)<1.2)return false
   for(const b of shut)if(distance(x,z,b)<r)return false
@@ -107,6 +145,7 @@ function open(x:number,z:number){
   }
   throw Error('没有空地 '+x+','+z)
 }
+export const keySites=[open(-12.7,-9.5),open(7.9,19.9),open(37.42,-25.65),open(76.88,-7.2)]
 export const hall=[open(-13,0),open(0,10),open(13,-5),
   open(26,-1),open(40,-9),open(54,1),
   open(68,-5),open(80,10),open(93,2)]

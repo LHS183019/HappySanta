@@ -68,12 +68,14 @@ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:
 try{
   for(let n=0;!out.includes('#');n++){if(n>120)throw Error('no server url');await new Promise(r=>setTimeout(r,50))}
   // V13 diagnostic only. Intercept the archived bundle in memory. Never edit the package.
-  const page=await browser.newPage({viewport:{width:960,height:540}})
+  const page=await browser.newPage(process.env.BENCH_HD?{viewport:{width:1920,height:1080},deviceScaleFactor:1.5}:{viewport:{width:960,height:540}})
+  if(process.env.QUALITY)await page.addInitScript(q=>localStorage.setItem('lan-quality',q),process.env.QUALITY)
   if(process.argv.includes('hide')||process.argv.includes('inspect')){
     await page.route('**/assets/*.js',async route=>{
       const res=await route.fetch(),original=await res.text()
       let body=original
-      if(process.argv.includes('hide'))body=body.replace('l.visible=o!==t&&(o.locker<0||!!m)','l.visible=false')
+      if(process.env.QUALITY)await page.addInitScript(q=>localStorage.setItem('lan-quality',q),process.env.QUALITY)
+  if(process.argv.includes('hide'))body=body.replace('l.visible=o!==t&&(o.locker<0||!!m)','l.visible=false')
       if(process.argv.includes('inspect'))body=body.replace('for(let e of r.children)e.visible&&e.updateMatrixWorld();let A=N.get(7)',`
         if(!globalThis.inspected&&e.phase==='play'){
           globalThis.inspected=true
@@ -120,18 +122,31 @@ try{
       if(silent)HTMLMediaElement.prototype.play=async()=>{}
     }
     if(off)localStorage.setItem('lan-no-tape','1')
-    let count=0,cpu=0
+    let count=0,cpu=0,tri=0,uploads=0
+    const glp=WebGL2RenderingContext.prototype
+    const upload=glp.texSubImage2D
+    glp.texSubImage2D=function(...args){uploads++;return upload.apply(this,args)}
+    const pending=[]
+    let timer,ctx
     const raf=requestAnimationFrame.bind(window)
     window.requestAnimationFrame=fn=>raf(now=>{
       const start=performance.now()
-      fn(now)
+      if(timer&&pending.length<6){
+        const query=ctx.createQuery()
+        ctx.beginQuery(timer.TIME_ELAPSED_EXT,query)
+        fn(now)
+        ctx.endQuery(timer.TIME_ELAPSED_EXT)
+        pending.push(query)
+      }else fn(now)
       if(fn.name!=='run')cpu+=performance.now()-start
     })
     for(const name of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){
       const original=WebGL2RenderingContext.prototype[name]
-      WebGL2RenderingContext.prototype[name]=function(...args){count++;if(bare)return;return original.apply(this,args)}
+      WebGL2RenderingContext.prototype[name]=function(...args){count++;tri+=args[name.startsWith('drawElements')?1:2]*(name.endsWith('Instanced')?args.at(-1):1)/3;if(bare)return;return original.apply(this,args)}
     }
     window.begin=()=>{
+      ctx=document.querySelector('canvas').getContext('webgl2')
+      timer=diag&&ctx.getExtension('EXT_disjoint_timer_query_webgl2')
       const rows=[],start=performance.now()
       let last=start,dom=0
       if(diag)performance.mark('bench-start')
@@ -139,10 +154,20 @@ try{
       new MutationObserver(q=>{dom+=q.length}).observe(document.querySelector('#screen'),{childList:true,subtree:true})
       return new Promise(resolve=>{
         function run(now){
-          if(last!==start)rows.push([now-start,now-last,count,performance.memory.usedJSHeapSize,cpu,performance.now()-start])
+          let gpu=-1
+          if(timer&&pending.length>1&&ctx.getQueryParameter(pending[0],ctx.QUERY_RESULT_AVAILABLE)){
+            const q=pending.shift()
+            if(!ctx.getParameter(timer.GPU_DISJOINT_EXT))gpu=ctx.getQueryParameter(q,ctx.QUERY_RESULT)/1e6
+            ctx.deleteQuery(q)
+          }
+          if(last!==start)rows.push([now-start,now-last,count,performance.memory.usedJSHeapSize,cpu,performance.now()-start,tri,uploads,gpu])
+          tri=uploads=0
           last=now;count=0;cpu=0
           if(now-start<duration)raf(run)
-          else resolve({rows,dom,start:performance.timeOrigin+start,sound:{decoded,decodeMB,started,lastDecode:lastDecode-start,initial},canvas:[innerWidth,innerHeight,devicePixelRatio,...Array.from(document.querySelectorAll('canvas'),c=>[c.width,c.height])]})
+          else {
+            timer=null
+            for(const q of pending)ctx.deleteQuery(q)
+            resolve({rows,dom,start:performance.timeOrigin+start,sound:{decoded,decodeMB,started,lastDecode:lastDecode-start,initial},canvas:[innerWidth,innerHeight,devicePixelRatio,...Array.from(document.querySelectorAll('canvas'),c=>[c.width,c.height])]})}
         }
         raf(run)
       })
@@ -155,7 +180,7 @@ try{
   const bots=process.argv.includes('duo')?1:3
   for(let i=0;i<bots;i++)await click('bot')
   await page.waitForFunction(n=>document.querySelectorAll('.runner.bot').length===n,bots)
-  await click('start');await click('react-2');await click('swap-2');await click('hero-2');await click('lock')
+  await click('start');await page.waitForSelector('[data-op="lock"]');await click('react-2');await click('swap-2');await click('hero-2');await click('lock')
   console.log('room ready');await page.waitForSelector('.latency',{timeout:50000})
   console.log('game loaded');const cd=await page.context().newCDPSession(page)
   const events=[]
@@ -202,6 +227,6 @@ try{
   const pauses=events.filter(x=>x.dur).map(x=>x.dur/1000)
   const heap=rows.map(x=>x[3]/1e6)
   const timing=entries=>({raf:report(entries.map(r=>r[4])),interval:report(entries.map(r=>r[1]))})
-  console.log(JSON.stringify({gl,bots,cpuMs:report(rows.map(r=>r[4])),samples,sections:[0,30,60,90].map(t=>{const a=rows.filter(r=>r[0]>=t*1000&&r[0]<(t+30)*1000);return {t,frames:a.length,slow:a.filter(x=>x[1]>50).length,...timing(a)}}),off:process.argv.includes('off'),frames:rows.length,ms:report(rows.map(x=>x[1])),slow:rows.filter(x=>x[1]>50).length,draws:report(rows.map(x=>x[2])),dom,heapMB:[Math.min(...heap),Math.max(...heap)],gc:pauses.length,gcTotal:pauses.reduce((a,b)=>a+b,0),gcMax:Math.max(0,...pauses),server:Object.fromEntries(Object.entries(stats).map(([k,v])=>[k,[v.length,...report(v)]]))}))
+  console.log(JSON.stringify({gl,bots,gpuMs:report(rows.map(r=>r[8]).filter(v=>v>=0)),triangles:report(rows.map(r=>r[6])),uploads:report(rows.map(r=>r[7])),cpuMs:report(rows.map(r=>r[4])),samples,sections:[0,30,60,90].map(t=>{const a=rows.filter(r=>r[0]>=t*1000&&r[0]<(t+30)*1000);return {t,frames:a.length,slow:a.filter(x=>x[1]>50).length,...timing(a)}}),off:process.argv.includes('off'),frames:rows.length,ms:report(rows.map(x=>x[1])),slow:rows.filter(x=>x[1]>50).length,draws:report(rows.map(x=>x[2])),dom,heapMB:[Math.min(...heap),Math.max(...heap)],gc:pauses.length,gcTotal:pauses.reduce((a,b)=>a+b,0),gcMax:Math.max(0,...pauses),server:Object.fromEntries(Object.entries(stats).map(([k,v])=>[k,[v.length,...report(v)]]))}))
   await page.screenshot({path:'dist/bench-'+(process.argv[2]||'base')+'.png'})
 }finally{child.kill();await browser.close()}

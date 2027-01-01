@@ -10,6 +10,16 @@ try{
   assert.ok(arena)
   const at=(p,b,d=0)=>Object.assign(p,{x:b.x,z:b.z-d})
   {
+    const {g,p,b,run}=room(6,9)
+    at(p,arena);at(g,hall.at(-1))
+    Object.assign(p,{life:'down',hp:0,drinks:1})
+    Object.assign(b,{f:1,run:true,drink:true,c:true,tap:true,skill:true})
+    run(20)
+    close(gap(p,arena),3.45*.54*.8*.5)
+    assert.ok(p.moving&&!p.run&&!p.eggUsed&&!p.action&&!p.boost&&p.drinks===1)
+    console.log('Downed survivor: crawl at 80% of crouch speed, no sprint/item/throw/work OK')
+  }
+  {
     const {g,p,a,run}=room(5)
     Object.assign(p,hall.at(-1))
     a.f=1;a.swing=true;run(18);close(gap(g,arena),18*5.65/40)
@@ -88,7 +98,7 @@ try{
     at(q,g,1);Object.assign(q,{hp:0,life:'down',bagged:true})
     at(p,g,3);a.tap=true;run(2);assert.ok(q.execution>0)
     b.yaw=Math.PI;b.skill=true;run(17)
-    close(g.stuck,5);close(q.execution,0);assert.equal(g.pack,-1);assert.equal(q.life,'down')
+    close(g.stuck,5);close(q.execution,0);assert.equal(g.pack,-1);assert.equal(q.life,'free');assert.equal(q.hp,1)
     const bot=room(3,9)
     bot.p.bot=true;bot.p.yaw=Math.PI
     bot.run(1);assert.ok(bot.p.eggUsed)
@@ -132,7 +142,7 @@ try{
   }
   {
     const {s,g,p,q,a,b,run}=room(3)
-    assert.equal(s.doors.filter(v=>v===0).length,6)
+    assert.equal(s.doors.filter(v=>v===0).length,15)
     const i=thresholds.findIndex(t=>t.d<t.w&&free(t.x,t.z+1,false,false)&&free(t.x,t.z-1,false,false))
     assert.ok(i>=0);s.doors[i]=0
     const t=thresholds[i];at(p,t,-1);at(g,t,1);a.yaw=Math.PI
@@ -178,7 +188,7 @@ try{
   }
   {
     const {p,a,b,run}=room(3,0)
-    a.swing=true;run(19);close(p.boost,6);run(142);a.swing=true;run(19);close(p.grace,10)
+    a.swing=true;run(19);close(p.boost,7);run(142);a.swing=true;run(19);close(p.grace,10)
     b.f=1;run(399);assert.equal(p.life,'free');run(1);assert.equal(p.life,'down')
     p.med=1;b.med=true;run(120);assert.equal(p.life,'down')
     console.log('Sigma 10s delay and no self-revival OK')

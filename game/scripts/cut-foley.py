@@ -208,6 +208,14 @@ extract('hushWang','语音包/老王/老王进入隐身状态*.m4a',.77,1.42)
 for key, name in [('persuadeXu','老许'),('persuadeWang','老王'),('persuade','老潘')]:
     extract(key,f'语音包/{name}/{name}说服.m4a')
 multi='多人模式专用/'
+# The first impact lands ~0.35s into the crate animation. Keep the settling tail.
+extract('pileFall',multi+'推倒杂物箱子.wav',.24,2.74)
+extract('sip','消耗能量饮料.wav',.055,.55)
+# The loud latch is a separate success cue so an interrupted unlock stays quiet.
+extract('hatchKey',multi+'开启备用通道（需要剪辑）.wav',.01,2.96)
+extract('hatchOpen',multi+'开启备用通道（需要剪辑）.wav',2.97,1.10)
+extract('giftPut',multi+'老周放置&拿起礼物盒_需要剪辑.wav',5.185,.405)
+extract('giftLift',multi+'老周放置&拿起礼物盒_需要剪辑.wav',9.685,.335)
 extract('bandage',multi+'包扎伤口.wav',.1,3)
 extract('wrap',multi+'装入麻袋*.wav',0,2.37)
 extract('tie',multi+'绑起麻袋*.mp3',7.08,.47)

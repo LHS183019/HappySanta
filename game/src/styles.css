@@ -187,7 +187,7 @@ canvas{image-rendering:auto}
 #actions .options{flex-wrap:wrap;column-gap:3px;row-gap:0}
 #actions .options button{padding:0 8px;font-size:14px;min-height:44px}
 #hud{background:none}
-body:not(.guided) #guide,body:not(.guided) #prompt,body:not(.guided) #toast,body:not(.guided) #cue,body:not(.guided) #list kbd,body:not(.guided) #count,body:not(.guided) #utilities kbd{display:none}
+body:not(.guided) #guide,body:not(.guided) #toast,body:not(.guided) #cue,body:not(.guided) #list kbd,body:not(.guided) #count,body:not(.guided) #utilities kbd{display:none}
 body:not(.guided) #warning{background:none;top:8%;pointer-events:none}
 body:not(.guided) #beats i{width:17px;box-shadow:none;opacity:.8}
 body:not(.guided) #list,body:not(.guided) #utilities button{background:none;clip-path:none;color:#dfd9c9;border:0;box-shadow:none;opacity:.59;padding:0;justify-content:center}

@@ -58,7 +58,7 @@ try{
   await click('bot');await click('start');await click('react-2');await click('swap-2');await click('hero-2');await click('lock')
   await page.waitForSelector('.latency',{timeout:50000})
   await page.waitForTimeout(500)
-  await page.evaluate(()=>window.delayed=true)
+  await page.evaluate(old=>{window.archived=old;window.delayed=true},!!process.env.BENCH_GAME)
   await page.keyboard.press('e')
   const data=await page.evaluate(async()=>{
     const next=()=>new Promise(r=>requestAnimationFrame(r))
@@ -68,7 +68,12 @@ try{
       await next()
       const bar=document.querySelector('.check i')
       if(!bar)continue
-      if(current!==bar){current=bar;stage=0}
+      if(current!==bar){
+        current=bar;stage=0
+        const marker=getComputedStyle(bar.querySelector('em'))
+        if(!window.archived&&(getComputedStyle(bar).overflowX!=='hidden'||marker.backgroundColor!=='rgba(0, 0, 0, 0)'))
+          throw Error('QTE marker inherits the full-width progress fill or track does not clip it')
+      }
       if(stage>1||stage===1&&!bar.classList.contains('passed'))continue
       const rect=bar.getBoundingClientRect()
       const pos=(bar.querySelector('em').getBoundingClientRect().left-rect.left)/rect.width

@@ -88,6 +88,9 @@ const slots = {
   eggHit1:['奶弹命中 · 1',.33],eggHit2:['奶弹命中 · 2',.55],
   dodge1:['玩家闪避 · 1',.55],dodge2:['玩家闪避 · 2',.64],
   warning:['校准预警',.48],swingDoor:['打开房门',.55],latchDoor:['关上房门',.55],
+  sip:['喝能量饮料',.54],pileFall:['推倒杂物箱',.64],
+  hatchKey:['备用通道 · 开锁中',.51],hatchOpen:['备用通道 · 锁扣弹开',.64],
+  giftPut:['老周 · 放下礼盒',.64],giftLift:['老周 · 拿起礼盒',.6],
   penanceStart:['虔诚耗尽 · 开始赎罪',.41],
   calibrate:['校准命中',.55],checkDone:['校准通过',.46],perfectCheck:['完美校准',.43],
   longSword:['长剑 · 收招',.42],blunt:['钝器 · 挥动',.5],longBlunt:['钝器 · 旋转',.45],thud:['钝器 · 命中',.58],
@@ -683,8 +686,8 @@ export function mixer(audio:Foley,night:boolean,multiplayer=false,songs?:Record<
     ()=>({clip:cache.get('chant'),original:!local.has('chant')}),stop,note,duck)
   const voices=keys.filter(k=>k in voiceSlots||k in counts||['laugh','hum','three','two','one','freeze','giggle','roar'].includes(k))
   const groups=[
-    'score chaseScore giftBell rattle lid walk hard2 hard3 wood1 wood2 wood3 soft1 soft2 soft3 boot boots2 boots3 heel heels2 heels3 drag hinge leave door shut gate paper fold light lightOff sputter star tree name address press lever cut boat'.split(' '),
-    'score lid walk hard2 hard3 wood1 wood2 wood3 soft1 soft2 soft3 boot boots2 boots3 heel heels2 heels3 drag hinge leave swingDoor latchDoor gate paper star tree name address press cut boat warning calibrate checkDone perfectCheck miss pursuit slash impact longSword blunt longBlunt thud whip1 whip2 crack wrap tie bandage decorate pray penanceStart repair'.split(' '),
+    'score chaseScore giftBell rattle lid walk hard2 hard3 wood1 wood2 wood3 soft1 soft2 soft3 boot boots2 boots3 heel heels2 heels3 drag hinge leave door shut gate paper fold sip light lightOff sputter star tree name address press lever cut boat'.split(' '),
+    'score lid walk hard2 hard3 wood1 wood2 wood3 soft1 soft2 soft3 boot boots2 boots3 heel heels2 heels3 drag hinge leave swingDoor latchDoor pileFall hatchKey hatchOpen giftPut giftLift sip gate paper star tree name address press cut boat warning calibrate checkDone perfectCheck miss pursuit slash impact longSword blunt longBlunt thud whip1 whip2 crack wrap tie bandage decorate pray penanceStart repair'.split(' '),
     ['score','chaseScore','firstScore','skyScore','schoolScore','blade','thud','crack','egg','eggHit1','eggHit2','dodge1','dodge2','slam','slash','longSword','impact','battleDash','battleSlash','battleSpin',
       'groundBolt1','groundBolt2','groundBolt3','groundBolt4','groundArea','skyBolt1','skyBolt2','skyBolt3','skyRain1','skyRain2','skyLand','persuadeXu','persuadeWang','persuade','regret','releaseFrogs','schoolLunch','down1','down2'],voices
   ] as Slot[][]

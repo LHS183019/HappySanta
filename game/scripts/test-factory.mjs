@@ -122,6 +122,14 @@ console.log('Standing and crouched sight, patrol zones and door stop/open/resume
   assert.ok(h.freeze&&h.reaching)
   for(let i=0;i<95;i++)assert.equal(h.update(dt,p,1,1),'')
   assert.equal(h.count,0);assert.equal(h.freeze,false);assert.equal(h.reaching,false)
+  p.hidden=false;p.moving=false;h.canSee=()=>false;h.wait=0;h.round=10
+  Object.assign(g,{x:p.x+3,z:p.z})
+  h.steam(dt,p,0,()=>false)
+  assert.ok(h.count>1.6)
+  h.count=1.61;h.steam(.03,p,0,()=>false)
+  assert.ok(h.freeze&&h.reaching)
+  h.count=0;h.freeze=h.reaching=false
+  p.hidden=true;h.canSee=()=>true
   const jane=h.girls[0]
   jane.action='warn';h.saw=true;h.hidden=false
   for(let i=0;i<89;i++)assert.equal(h.pursue(dt,p,false),'')

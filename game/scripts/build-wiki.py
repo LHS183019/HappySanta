@@ -9,7 +9,9 @@ root = Path(__file__).resolve().parents[2]
 wiki = root / "wiki"
 docs = root / "docs"
 repo = "LHS183019/HappySanta"
-pages = {p.stem:p.read_text(encoding="utf8") for p in sorted(wiki.glob("*.md"))}
+# Keep private editorial comments out of both the preview and the public Wiki.
+pages = {p.stem:re.sub(r"<!--.*?-->", "", p.read_text(encoding="utf8"), flags=re.S)
+         for p in sorted(wiki.glob("*.md"))}
 entries = {k:v for k,v in pages.items() if not k.startswith("_")}
 links = re.compile(r'(!?)\[([^\]]+)\]\(([^)]+)\)')
 images = set()

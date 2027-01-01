@@ -23,8 +23,14 @@ playwright-report/
 HappySanta-factory-101.json
 *.zip
 *.cmd
+!/更新游戏百科.cmd
 *.txt
 HappySanta-LAN-v11/
 HappySanta-LAN-v12/
 HappySanta-LAN-v13/
+HappySanta-LAN-v14/
+HappySanta-LAN-v15/
+!/docs/bench/v14-*.txt
+!/docs/bench/v15-*.txt
 夜班物料/
+更新游戏百科.cmd

@@ -3,10 +3,10 @@ import {distance} from './factory'
 import type {Player,State,Input} from './lan-rules'
 
 export const step=.025
-export const printSeconds=10,cutSeconds=18
+export const printSeconds=10,cutSeconds=18,wireSeconds=70
 export const countdown=(value:number)=>value<=step+1e-8?0:value-step
 export const powers=[
-  ['筋肉之力','受击加速额外持续 1 秒。致命一击后还能行动 10 秒，随后倒地。'],
+  ['筋肉之力','受击加速额外持续 2 秒。致命一击后还能行动 10 秒，随后倒地。'],
   ['吃苦耐劳','装饰、接电、压印和剪票速度提高 25%，可与维修箱叠加。'],
   ['留得青山在','开局携带急救包。倒地时按 2 消耗一包自救。'],
   ['狂热圣诞','Q · 移速与攻击恢复速度提高 50%，持续 12 秒，冷却 60 秒。'],
@@ -130,7 +130,7 @@ export function medical(s:State,p:Player,u:Input){
 export function sabotage(s:State,g:Player){
   const near=(b:typeof tree)=>distance(g.x,g.z,b)<1.6&&clear(g,b,b)
   if(near(tree)&&s.tree>0&&s.tree<40)return 0
-  if(near(lever)&&s.wire>0&&s.wire<60&&!s.launched)return 1
+  if(near(lever)&&s.wire>0&&s.wire<wireSeconds&&!s.launched)return 1
   const i=presses.findIndex(near)
   if(i>=0&&s.print.some((v,j)=>v>0&&v<printSeconds&&s.pressAt[j]===i))return i+2
   const j=cutters.findIndex(near)

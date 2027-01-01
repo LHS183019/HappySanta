@@ -1,0 +1,1765 @@
+[
+  {
+    "tag": "probe-full1",
+    "silent": false,
+    "bare": false,
+    "trace": true,
+    "duration": 30000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 203,
+      "decodeMB": 122.76770399999998,
+      "started": 207,
+      "lastDecode": -7338.099999964237,
+      "initial": {
+        "decoded": 203,
+        "started": 21
+      }
+    },
+    "traceStart": true,
+    "slow": 64,
+    "slowDuringGC": 0,
+    "slowDuringStall": 48,
+    "gcOver20": 0,
+    "stalls": 146,
+    "over100": 1,
+    "realGaps": 93,
+    "frames": 1471,
+    "interval": [
+      16.7,
+      49.1,
+      67.6
+    ],
+    "callback": [
+      3.3,
+      32.7,
+      54.2
+    ],
+    "draws": [
+      225,
+      254,
+      256
+    ],
+    "per30s": [
+      64
+    ],
+    "engineGCms": 40.04,
+    "gcLongest": 13.01,
+    "heapMB": 30.49,
+    "stallControl": 21.5,
+    "stallMs": 6047,
+    "host": {
+      "tickTime": [
+        1287,
+        0.095,
+        2.286,
+        23.044
+      ],
+      "jitter": [
+        1286,
+        11.248,
+        95.063,
+        142.129
+      ],
+      "broadcast": [
+        885,
+        0.066,
+        0.302,
+        6.468
+      ],
+      "gc": [
+        79,
+        0.241,
+        11.773,
+        17.969
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "scene": "[[[\"Group31\",46,40,29],[\"Group36\",46,0,0],[\"Group39\",46,0,0],[\"Group43\",47,0,0],[\"Group44\",46,0,0],[\"Group45\",88,0,0],[\"Group47\",46,0,0],[\"Group56\",169,34,31],[3,92,0,0],[2,73,0,0],[9,70,40,30],[0,139,90,67],[0,139,0,0],[7,128,98,61]],{\"frame\":423,\"calls\":224,\"triangles\":214463,\"points\":121,\"lines\":0},{\"geometries\":185,\"textures\":37}]"
+  },
+  {
+    "tag": "probe-hide1",
+    "silent": false,
+    "bare": false,
+    "trace": true,
+    "duration": 30000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 203,
+      "decodeMB": 122.76770400000001,
+      "started": 207,
+      "lastDecode": -6212.400000035763,
+      "initial": {
+        "decoded": 203,
+        "started": 16
+      }
+    },
+    "traceStart": true,
+    "slow": 20,
+    "slowDuringGC": 0,
+    "slowDuringStall": 16,
+    "gcOver20": 1,
+    "stalls": 98,
+    "over100": 0,
+    "realGaps": 55,
+    "frames": 1658,
+    "interval": [
+      16.7,
+      32.3,
+      50.5
+    ],
+    "callback": [
+      2,
+      13.4,
+      28.4
+    ],
+    "draws": [
+      68,
+      72,
+      87
+    ],
+    "per30s": [
+      20
+    ],
+    "engineGCms": 76.29,
+    "gcLongest": 46.08,
+    "heapMB": 29.09,
+    "stallControl": 4.7,
+    "stallMs": 3711,
+    "host": {
+      "tickTime": [
+        1382,
+        0.105,
+        2.128,
+        24.289
+      ],
+      "jitter": [
+        1381,
+        10.552,
+        77.52,
+        114.516
+      ],
+      "broadcast": [
+        1014,
+        0.075,
+        0.595,
+        10.745
+      ],
+      "gc": [
+        80,
+        0.298,
+        20.257,
+        75.059
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "probe-nosubmit1",
+    "silent": false,
+    "bare": true,
+    "trace": true,
+    "duration": 30000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 203,
+      "decodeMB": 122.76770399999998,
+      "started": 204,
+      "lastDecode": -7329,
+      "initial": {
+        "decoded": 203,
+        "started": 20
+      }
+    },
+    "traceStart": true,
+    "slow": 31,
+    "slowDuringGC": 0,
+    "slowDuringStall": 21,
+    "gcOver20": 0,
+    "stalls": 100,
+    "over100": 1,
+    "realGaps": 63,
+    "frames": 1597,
+    "interval": [
+      16.7,
+      32.9,
+      66.8
+    ],
+    "callback": [
+      3.5,
+      18.2,
+      43.3
+    ],
+    "draws": [
+      225,
+      254,
+      256
+    ],
+    "per30s": [
+      31
+    ],
+    "engineGCms": 19.77,
+    "gcLongest": 7.23,
+    "heapMB": 30.26,
+    "stallControl": 7.7,
+    "stallMs": 4243,
+    "host": {
+      "tickTime": [
+        1343,
+        0.103,
+        2.156,
+        22.489
+      ],
+      "jitter": [
+        1342,
+        10.636,
+        85.537,
+        131.396
+      ],
+      "broadcast": [
+        977,
+        0.068,
+        0.387,
+        8.623
+      ],
+      "gc": [
+        80,
+        0.263,
+        11.644,
+        53.657
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "probe-nosubmit2",
+    "silent": false,
+    "bare": true,
+    "trace": true,
+    "duration": 30000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 203,
+      "decodeMB": 122.76770400000001,
+      "started": 203,
+      "lastDecode": -6072.599999964237,
+      "initial": {
+        "decoded": 203,
+        "started": 19
+      }
+    },
+    "traceStart": true,
+    "slow": 28,
+    "slowDuringGC": 0,
+    "slowDuringStall": 19,
+    "gcOver20": 0,
+    "stalls": 110,
+    "over100": 2,
+    "realGaps": 67,
+    "frames": 1581,
+    "interval": [
+      16.7,
+      33.2,
+      65.1
+    ],
+    "callback": [
+      3,
+      19.3,
+      41.6
+    ],
+    "draws": [
+      225,
+      254,
+      256
+    ],
+    "per30s": [
+      28
+    ],
+    "engineGCms": 22.56,
+    "gcLongest": 8.92,
+    "heapMB": 30.25,
+    "stallControl": 8.2,
+    "stallMs": 4644,
+    "host": {
+      "tickTime": [
+        1351,
+        0.103,
+        3.284,
+        29.552
+      ],
+      "jitter": [
+        1350,
+        10.392,
+        77.465,
+        136.14
+      ],
+      "broadcast": [
+        985,
+        0.069,
+        0.298,
+        4.338
+      ],
+      "gc": [
+        81,
+        0.218,
+        10.872,
+        136.444
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "probe-hide2",
+    "silent": false,
+    "bare": false,
+    "trace": true,
+    "duration": 30000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 203,
+      "decodeMB": 122.76770399999998,
+      "started": 206,
+      "lastDecode": -6380,
+      "initial": {
+        "decoded": 203,
+        "started": 19
+      }
+    },
+    "traceStart": true,
+    "slow": 22,
+    "slowDuringGC": 0,
+    "slowDuringStall": 15,
+    "gcOver20": 1,
+    "stalls": 113,
+    "over100": 3,
+    "realGaps": 42,
+    "frames": 1665,
+    "interval": [
+      16.7,
+      20.3,
+      50.3
+    ],
+    "callback": [
+      1.8,
+      12.9,
+      28.3
+    ],
+    "draws": [
+      68,
+      72,
+      87
+    ],
+    "per30s": [
+      22
+    ],
+    "engineGCms": 68.15,
+    "gcLongest": 32.04,
+    "heapMB": 29.13,
+    "stallControl": 5.2,
+    "stallMs": 4477,
+    "host": {
+      "tickTime": [
+        1248,
+        0.117,
+        2.832,
+        14.866
+      ],
+      "jitter": [
+        1247,
+        9.533,
+        75.65,
+        136.785
+      ],
+      "broadcast": [
+        955,
+        0.074,
+        0.428,
+        4.709
+      ],
+      "gc": [
+        79,
+        0.236,
+        18.324,
+        163.666
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "probe-mute2",
+    "silent": true,
+    "bare": false,
+    "trace": true,
+    "duration": 30000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 0,
+      "decodeMB": 0,
+      "started": 0,
+      "lastDecode": -15710.600000023842,
+      "initial": {
+        "decoded": 0,
+        "started": 0
+      }
+    },
+    "traceStart": true,
+    "slow": 50,
+    "slowDuringGC": 0,
+    "slowDuringStall": 34,
+    "gcOver20": 0,
+    "stalls": 127,
+    "over100": 3,
+    "realGaps": 65,
+    "frames": 1469,
+    "interval": [
+      16.7,
+      35.2,
+      66.7
+    ],
+    "callback": [
+      5,
+      27.7,
+      47.7
+    ],
+    "draws": [
+      228,
+      254,
+      256
+    ],
+    "per30s": [
+      50
+    ],
+    "engineGCms": 24.76,
+    "gcLongest": 11.93,
+    "heapMB": 30,
+    "stallControl": 19.2,
+    "stallMs": 8156,
+    "host": {
+      "tickTime": [
+        1157,
+        0.137,
+        2.204,
+        19.232
+      ],
+      "jitter": [
+        1156,
+        10.186,
+        85.27,
+        169.775
+      ],
+      "broadcast": [
+        843,
+        0.104,
+        0.882,
+        13.153
+      ],
+      "gc": [
+        76,
+        0.365,
+        16.139,
+        70.702
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "probe-full2",
+    "silent": false,
+    "bare": false,
+    "trace": true,
+    "duration": 30000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 203,
+      "decodeMB": 122.76770400000001,
+      "started": 204,
+      "lastDecode": -6561.800000011921,
+      "initial": {
+        "decoded": 203,
+        "started": 21
+      }
+    },
+    "traceStart": true,
+    "slow": 58,
+    "slowDuringGC": 0,
+    "slowDuringStall": 38,
+    "gcOver20": 0,
+    "stalls": 118,
+    "over100": 1,
+    "realGaps": 83,
+    "frames": 1505,
+    "interval": [
+      16.7,
+      49.4,
+      67
+    ],
+    "callback": [
+      3.7,
+      30.2,
+      54.3
+    ],
+    "draws": [
+      225,
+      255,
+      256
+    ],
+    "per30s": [
+      57
+    ],
+    "engineGCms": 10.87,
+    "gcLongest": 1.99,
+    "heapMB": 30.31,
+    "stallControl": 16.8,
+    "stallMs": 5128,
+    "host": {
+      "tickTime": [
+        1286,
+        0.101,
+        1.976,
+        18.664
+      ],
+      "jitter": [
+        1285,
+        10.663,
+        83.297,
+        126.732
+      ],
+      "broadcast": [
+        917,
+        0.072,
+        0.513,
+        10.207
+      ],
+      "gc": [
+        77,
+        0.267,
+        10.621,
+        33.415
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "probe-mute3",
+    "silent": true,
+    "bare": false,
+    "trace": true,
+    "duration": 30000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 0,
+      "decodeMB": 0,
+      "started": 0,
+      "lastDecode": -13622,
+      "initial": {
+        "decoded": 0,
+        "started": 0
+      }
+    },
+    "traceStart": true,
+    "slow": 20,
+    "slowDuringGC": 0,
+    "slowDuringStall": 1,
+    "gcOver20": 0,
+    "stalls": 16,
+    "over100": 2,
+    "realGaps": 20,
+    "frames": 1653,
+    "interval": [
+      16.7,
+      18.5,
+      50.4
+    ],
+    "callback": [
+      4.3,
+      6.7,
+      9.1
+    ],
+    "draws": [
+      225,
+      254,
+      256
+    ],
+    "per30s": [
+      20
+    ],
+    "engineGCms": 11.45,
+    "gcLongest": 1.83,
+    "heapMB": 30.27,
+    "stallControl": 1.2,
+    "stallMs": 479,
+    "host": {
+      "tickTime": [
+        1257,
+        0.176,
+        1.19,
+        5.387
+      ],
+      "jitter": [
+        1256,
+        7.704,
+        13.838,
+        24.968
+      ],
+      "broadcast": [
+        1230,
+        0.101,
+        0.319,
+        1.406
+      ],
+      "gc": [
+        83,
+        0.313,
+        1.919,
+        42.124
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "before-A",
+    "silent": false,
+    "bare": false,
+    "trace": true,
+    "duration": 120000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 203,
+      "decodeMB": 122.76770400000001,
+      "started": 458,
+      "lastDecode": -5976.800000011921,
+      "initial": {
+        "decoded": 203,
+        "started": 19
+      }
+    },
+    "traceStart": true,
+    "slow": 99,
+    "slowDuringGC": 0,
+    "slowDuringStall": 66,
+    "gcOver20": 1,
+    "stalls": 230,
+    "over100": 2,
+    "realGaps": 166,
+    "frames": 6670,
+    "interval": [
+      16.7,
+      18.9,
+      51.2
+    ],
+    "callback": [
+      2.8,
+      13.5,
+      40.4
+    ],
+    "draws": [
+      178,
+      239,
+      255
+    ],
+    "per30s": [
+      34,
+      8,
+      1,
+      56
+    ],
+    "engineGCms": 134.41,
+    "gcLongest": 32.17,
+    "heapMB": 31.03,
+    "stallControl": 21.9,
+    "stallMs": 9574,
+    "host": {
+      "tickTime": [
+        5130,
+        0.093,
+        0.517,
+        7.582
+      ],
+      "jitter": [
+        5129,
+        8.99,
+        26.237,
+        120.629
+      ],
+      "broadcast": [
+        4265,
+        0.072,
+        0.271,
+        2.921
+      ],
+      "gc": [
+        182,
+        0.242,
+        10.488,
+        33.383
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "after-A",
+    "silent": false,
+    "bare": false,
+    "trace": true,
+    "duration": 120000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 140,
+      "decodeMB": 101.01279999999997,
+      "started": 464,
+      "lastDecode": -8289.899999976158,
+      "initial": {
+        "decoded": 140,
+        "started": 25
+      }
+    },
+    "traceStart": true,
+    "slow": 80,
+    "slowDuringGC": 1,
+    "slowDuringStall": 63,
+    "gcOver20": 2,
+    "stalls": 243,
+    "over100": 8,
+    "realGaps": 120,
+    "frames": 6706,
+    "interval": [
+      16.7,
+      17.7,
+      51
+    ],
+    "callback": [
+      3.5,
+      10.7,
+      36.8
+    ],
+    "draws": [
+      149,
+      165,
+      181
+    ],
+    "per30s": [
+      24,
+      12,
+      26,
+      18
+    ],
+    "engineGCms": 158.53,
+    "gcLongest": 30.16,
+    "heapMB": 30.6,
+    "stallControl": 13.6,
+    "stallMs": 10257,
+    "host": {
+      "tickTime": [
+        4921,
+        0.106,
+        0.588,
+        4.33
+      ],
+      "jitter": [
+        4920,
+        8.567,
+        24.986,
+        115.481
+      ],
+      "broadcast": [
+        4372,
+        0.08,
+        0.344,
+        2.832
+      ],
+      "gc": [
+        187,
+        0.256,
+        3.164,
+        16.465
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "before-B",
+    "silent": false,
+    "bare": false,
+    "trace": true,
+    "duration": 120000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 203,
+      "decodeMB": 122.76770400000001,
+      "started": 453,
+      "lastDecode": -8447.900000035763,
+      "initial": {
+        "decoded": 203,
+        "started": 22
+      }
+    },
+    "traceStart": true,
+    "slow": 184,
+    "slowDuringGC": 1,
+    "slowDuringStall": 129,
+    "gcOver20": 1,
+    "stalls": 376,
+    "over100": 6,
+    "realGaps": 251,
+    "frames": 6317,
+    "interval": [
+      16.7,
+      33.4,
+      67
+    ],
+    "callback": [
+      3.3,
+      21.1,
+      51.5
+    ],
+    "draws": [
+      177,
+      239,
+      255
+    ],
+    "per30s": [
+      63,
+      54,
+      35,
+      31
+    ],
+    "engineGCms": 192.76,
+    "gcLongest": 87.94,
+    "heapMB": 30.75,
+    "stallControl": 43.8,
+    "stallMs": 16210,
+    "host": {
+      "tickTime": [
+        4843,
+        0.088,
+        0.597,
+        12.477
+      ],
+      "jitter": [
+        4842,
+        9.556,
+        53.983,
+        135.135
+      ],
+      "broadcast": [
+        3800,
+        0.065,
+        0.304,
+        3.301
+      ],
+      "gc": [
+        178,
+        0.238,
+        15.092,
+        34.947
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "before-C",
+    "silent": false,
+    "bare": false,
+    "trace": true,
+    "duration": 120000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 203,
+      "decodeMB": 122.76770399999998,
+      "started": 459,
+      "lastDecode": -6591.099999964237,
+      "initial": {
+        "decoded": 203,
+        "started": 20
+      }
+    },
+    "traceStart": true,
+    "slow": 84,
+    "slowDuringGC": 0,
+    "slowDuringStall": 61,
+    "gcOver20": 0,
+    "stalls": 180,
+    "over100": 8,
+    "realGaps": 115,
+    "frames": 6765,
+    "interval": [
+      16.7,
+      17.7,
+      50.7
+    ],
+    "callback": [
+      3.4,
+      9.6,
+      35.5
+    ],
+    "draws": [
+      178,
+      239,
+      255
+    ],
+    "per30s": [
+      41,
+      23,
+      16,
+      4
+    ],
+    "engineGCms": 116.06,
+    "gcLongest": 19.45,
+    "heapMB": 30.83,
+    "stallControl": 12.3,
+    "stallMs": 7985,
+    "host": {
+      "tickTime": [
+        4940,
+        0.1,
+        0.548,
+        4.593
+      ],
+      "jitter": [
+        4939,
+        8.408,
+        24.979,
+        105.602
+      ],
+      "broadcast": [
+        4432,
+        0.075,
+        0.274,
+        1.989
+      ],
+      "gc": [
+        186,
+        0.269,
+        6.604,
+        81.388
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "after-B",
+    "silent": false,
+    "bare": false,
+    "trace": true,
+    "duration": 120000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 140,
+      "decodeMB": 101.01279999999997,
+      "started": 458,
+      "lastDecode": -7633.5,
+      "initial": {
+        "decoded": 140,
+        "started": 19
+      }
+    },
+    "traceStart": true,
+    "slow": 45,
+    "slowDuringGC": 0,
+    "slowDuringStall": 37,
+    "gcOver20": 0,
+    "stalls": 128,
+    "over100": 3,
+    "realGaps": 60,
+    "frames": 6957,
+    "interval": [
+      16.7,
+      17.2,
+      33.4
+    ],
+    "callback": [
+      3.4,
+      7.5,
+      20.7
+    ],
+    "draws": [
+      149,
+      165,
+      181
+    ],
+    "per30s": [
+      19,
+      16,
+      0,
+      10
+    ],
+    "engineGCms": 108.9,
+    "gcLongest": 15.82,
+    "heapMB": 31.07,
+    "stallControl": 5.9,
+    "stallMs": 5874,
+    "host": {
+      "tickTime": [
+        5049,
+        0.111,
+        0.611,
+        3.885
+      ],
+      "jitter": [
+        5048,
+        7.906,
+        24.943,
+        86.525
+      ],
+      "broadcast": [
+        4703,
+        0.08,
+        0.334,
+        1.85
+      ],
+      "gc": [
+        193,
+        0.287,
+        3.952,
+        15.01
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "final-A",
+    "silent": false,
+    "bare": false,
+    "trace": true,
+    "duration": 120000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 140,
+      "decodeMB": 101.0128,
+      "started": 465,
+      "lastDecode": -5819.100000023842,
+      "initial": {
+        "decoded": 140,
+        "started": 17
+      }
+    },
+    "traceStart": true,
+    "slow": 1,
+    "slowDuringGC": 0,
+    "slowDuringStall": 0,
+    "gcOver20": 0,
+    "stalls": 13,
+    "over100": 0,
+    "realGaps": 1,
+    "frames": 7196,
+    "interval": [
+      16.7,
+      16.8,
+      17
+    ],
+    "callback": [
+      3.1,
+      5.5,
+      6.6
+    ],
+    "draws": [
+      164,
+      180,
+      195
+    ],
+    "per30s": [
+      1,
+      0,
+      0,
+      0
+    ],
+    "engineGCms": 88.7,
+    "gcLongest": 17.8,
+    "heapMB": 31.53,
+    "stallControl": 0,
+    "stallMs": 442,
+    "host": {
+      "tickTime": [
+        4925,
+        0.108,
+        0.334,
+        1.206
+      ],
+      "jitter": [
+        4924,
+        6.935,
+        10.257,
+        14.42
+      ],
+      "broadcast": [
+        4918,
+        0.075,
+        0.171,
+        0.527
+      ],
+      "gc": [
+        185,
+        0.269,
+        0.783,
+        6.038
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "final-B",
+    "silent": false,
+    "bare": false,
+    "trace": true,
+    "duration": 120000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 140,
+      "decodeMB": 101.0128,
+      "started": 457,
+      "lastDecode": -5722,
+      "initial": {
+        "decoded": 140,
+        "started": 17
+      }
+    },
+    "traceStart": true,
+    "slow": 79,
+    "slowDuringGC": 1,
+    "slowDuringStall": 57,
+    "gcOver20": 1,
+    "stalls": 161,
+    "over100": 2,
+    "realGaps": 105,
+    "frames": 6851,
+    "interval": [
+      16.7,
+      17.4,
+      50.5
+    ],
+    "callback": [
+      2.8,
+      6.7,
+      36.4
+    ],
+    "draws": [
+      164,
+      180,
+      195
+    ],
+    "per30s": [
+      0,
+      27,
+      33,
+      19
+    ],
+    "engineGCms": 233.28,
+    "gcLongest": 154.78,
+    "heapMB": 31.54,
+    "stallControl": 10.6,
+    "stallMs": 6179,
+    "host": {
+      "tickTime": [
+        4791,
+        0.099,
+        0.416,
+        2.235
+      ],
+      "jitter": [
+        4790,
+        8.18,
+        24.984,
+        101.596
+      ],
+      "broadcast": [
+        4373,
+        0.072,
+        0.213,
+        0.891
+      ],
+      "gc": [
+        179,
+        0.278,
+        3.222,
+        17.683
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "before-D",
+    "silent": false,
+    "bare": false,
+    "trace": true,
+    "duration": 120000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 203,
+      "decodeMB": 122.76770399999998,
+      "started": 463,
+      "lastDecode": -5849.899999976158,
+      "initial": {
+        "decoded": 203,
+        "started": 18
+      }
+    },
+    "traceStart": true,
+    "slow": 69,
+    "slowDuringGC": 1,
+    "slowDuringStall": 56,
+    "gcOver20": 2,
+    "stalls": 171,
+    "over100": 3,
+    "realGaps": 100,
+    "frames": 6876,
+    "interval": [
+      16.7,
+      17.4,
+      50.1
+    ],
+    "callback": [
+      3,
+      6.2,
+      32.7
+    ],
+    "draws": [
+      178,
+      239,
+      255
+    ],
+    "per30s": [
+      1,
+      0,
+      25,
+      43
+    ],
+    "engineGCms": 232.91,
+    "gcLongest": 112.32,
+    "heapMB": 30.87,
+    "stallControl": 14.6,
+    "stallMs": 6858,
+    "host": {
+      "tickTime": [
+        5105,
+        0.099,
+        0.492,
+        2.504
+      ],
+      "jitter": [
+        5104,
+        8.007,
+        24.979,
+        102.544
+      ],
+      "broadcast": [
+        4620,
+        0.071,
+        0.257,
+        1.109
+      ],
+      "gc": [
+        183,
+        0.29,
+        2.085,
+        7.75
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "shipping",
+    "silent": false,
+    "bare": false,
+    "trace": true,
+    "duration": 120000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 140,
+      "decodeMB": 101.0128,
+      "started": 451,
+      "lastDecode": -7217.299999952316,
+      "initial": {
+        "decoded": 140,
+        "started": 23
+      }
+    },
+    "traceStart": true,
+    "slow": 162,
+    "slowDuringGC": 2,
+    "slowDuringStall": 108,
+    "gcOver20": 2,
+    "stalls": 285,
+    "over100": 2,
+    "realGaps": 242,
+    "frames": 6464,
+    "interval": [
+      16.7,
+      33.2,
+      66.5
+    ],
+    "callback": [
+      3.1,
+      17.7,
+      46.9
+    ],
+    "draws": [
+      164,
+      180,
+      195
+    ],
+    "per30s": [
+      39,
+      56,
+      54,
+      13
+    ],
+    "engineGCms": 207.68,
+    "gcLongest": 67.96,
+    "heapMB": 31.66,
+    "stallControl": 30.8,
+    "stallMs": 11554,
+    "host": {
+      "tickTime": [
+        4874,
+        0.087,
+        0.402,
+        6.49
+      ],
+      "jitter": [
+        4873,
+        9.076,
+        41.971,
+        121.724
+      ],
+      "broadcast": [
+        3913,
+        0.068,
+        0.24,
+        3.28
+      ],
+      "gc": [
+        176,
+        0.225,
+        5.227,
+        156.114
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "before-E",
+    "silent": false,
+    "bare": false,
+    "trace": true,
+    "duration": 120000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 203,
+      "decodeMB": 122.76770399999998,
+      "started": 463,
+      "lastDecode": -7422.799999952316,
+      "initial": {
+        "decoded": 203,
+        "started": 21
+      }
+    },
+    "traceStart": true,
+    "slow": 24,
+    "slowDuringGC": 1,
+    "slowDuringStall": 16,
+    "gcOver20": 1,
+    "stalls": 93,
+    "over100": 2,
+    "realGaps": 35,
+    "frames": 7038,
+    "interval": [
+      16.7,
+      17.3,
+      18.2
+    ],
+    "callback": [
+      3.4,
+      5.9,
+      13
+    ],
+    "draws": [
+      178,
+      239,
+      255
+    ],
+    "per30s": [
+      13,
+      3,
+      3,
+      5
+    ],
+    "engineGCms": 169.31,
+    "gcLongest": 73.48,
+    "heapMB": 30.92,
+    "stallControl": 1.9,
+    "stallMs": 4294,
+    "host": {
+      "tickTime": [
+        5082,
+        0.106,
+        0.489,
+        3.029
+      ],
+      "jitter": [
+        5081,
+        8.478,
+        24.442,
+        45.837
+      ],
+      "broadcast": [
+        4881,
+        0.077,
+        0.227,
+        1.991
+      ],
+      "gc": [
+        184,
+        0.28,
+        4.833,
+        14.147
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  {
+    "tag": "shipping2",
+    "silent": false,
+    "bare": false,
+    "trace": true,
+    "duration": 120000,
+    "canvas": [
+      960,
+      540,
+      1,
+      [
+        960,
+        540
+      ]
+    ],
+    "party": [
+      7,
+      2,
+      9,
+      0
+    ],
+    "sound": {
+      "decoded": 140,
+      "decodeMB": 101.01279999999997,
+      "started": 463,
+      "lastDecode": -7317,
+      "initial": {
+        "decoded": 140,
+        "started": 21
+      }
+    },
+    "traceStart": true,
+    "slow": 32,
+    "slowDuringGC": 0,
+    "slowDuringStall": 26,
+    "gcOver20": 0,
+    "stalls": 96,
+    "over100": 0,
+    "realGaps": 46,
+    "frames": 7054,
+    "interval": [
+      16.7,
+      17.2,
+      33
+    ],
+    "callback": [
+      3.6,
+      6.5,
+      14.2
+    ],
+    "draws": [
+      164,
+      180,
+      195
+    ],
+    "per30s": [
+      20,
+      5,
+      3,
+      3
+    ],
+    "engineGCms": 108.65,
+    "gcLongest": 16.83,
+    "heapMB": 31.49,
+    "stallControl": 1.8,
+    "stallMs": 3507,
+    "host": {
+      "tickTime": [
+        4972,
+        0.105,
+        0.495,
+        2.64
+      ],
+      "jitter": [
+        4971,
+        7.647,
+        24.317,
+        39.136
+      ],
+      "broadcast": [
+        4774,
+        0.077,
+        0.219,
+        1.63
+      ],
+      "gc": [
+        181,
+        0.263,
+        2.656,
+        6.17
+      ]
+    },
+    "gl": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  }
+]

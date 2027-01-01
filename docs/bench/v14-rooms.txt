@@ -1,0 +1,7 @@
+{"i":1,"opens":2,"closes":1,"sessions":0,"host":{"peers":0,"inputs":0,"players":0,"heap":9054568},"JSEventListeners":69,"Nodes":270,"JSHeapUsedSize":27704456}
+{"i":2,"opens":4,"closes":2,"sessions":0,"host":{"peers":0,"inputs":0,"players":0,"heap":9179352},"JSEventListeners":69,"Nodes":270,"JSHeapUsedSize":28202244}
+sampled allocations (estimated bytes) [["Ng@4010:2193",3409128],["Lg@4010:3163",2179872],["Ig@4010:2962",1081740],["Ce@4235:26631",868888],["fv@4061:12515",721164],["sort@-1:-1",582700],["@4235:18692",508092],["push@-1:-1",331688],["hypot@-1:-1",245856],["@4112:115867",229504],["m@4228:3558669",180332],["@4121:170361",163924]]
+{"i":3,"opens":6,"closes":3,"sessions":0,"host":{"peers":0,"inputs":0,"players":0,"heap":9282496},"JSEventListeners":69,"Nodes":270,"JSHeapUsedSize":28392160}
+{"i":4,"opens":8,"closes":4,"sessions":0,"host":{"peers":0,"inputs":0,"players":0,"heap":9247376},"JSEventListeners":69,"Nodes":270,"JSHeapUsedSize":28440400}
+{"i":5,"opens":10,"closes":5,"sessions":0,"host":{"peers":0,"inputs":0,"players":0,"heap":9324896},"JSEventListeners":69,"Nodes":270,"JSHeapUsedSize":28562924}
+{"i":6,"opens":12,"closes":6,"sessions":0,"host":{"peers":0,"inputs":0,"players":0,"heap":9331952},"JSEventListeners":69,"Nodes":270,"JSHeapUsedSize":28652104}

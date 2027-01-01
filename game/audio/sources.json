@@ -419,6 +419,20 @@
     "source": "巡逻铃声2.wav",
     "start": 0.04
   },
+  "giftLift.mp3": {
+    "filter": "anull",
+    "length": 0.335,
+    "sha256": "84f7e12d1327864478fd50c5af011c81b13c12ab9355ffb886ac23691cbdb8e3",
+    "source": "多人模式专用/老周放置&拿起礼物盒_需要剪辑.wav",
+    "start": 9.685
+  },
+  "giftPut.mp3": {
+    "filter": "anull",
+    "length": 0.405,
+    "sha256": "84f7e12d1327864478fd50c5af011c81b13c12ab9355ffb886ac23691cbdb8e3",
+    "source": "多人模式专用/老周放置&拿起礼物盒_需要剪辑.wav",
+    "start": 5.185
+  },
   "groundArea.mp3": {
     "filter": "anull",
     "length": 0.85,
@@ -474,6 +488,20 @@
     "sha256": "ebd42d37e1f002f04016387ca03abed949c186d2180d8567226a3cbfa68fb500",
     "source": "坚硬脚步.wav",
     "start": 5.555
+  },
+  "hatchKey.mp3": {
+    "filter": "anull",
+    "length": 2.96,
+    "sha256": "113d62d482372f97ffee7b821fda99ef351a2d74027aa5dd04da9c24dd770e74",
+    "source": "多人模式专用/开启备用通道（需要剪辑）.wav",
+    "start": 0.01
+  },
+  "hatchOpen.mp3": {
+    "filter": "anull",
+    "length": 1.1,
+    "sha256": "113d62d482372f97ffee7b821fda99ef351a2d74027aa5dd04da9c24dd770e74",
+    "source": "多人模式专用/开启备用通道（需要剪辑）.wav",
+    "start": 2.97
   },
   "heels1.mp3": {
     "filter": "anull",
@@ -888,6 +916,13 @@
     "source": "捡东西2.wav",
     "start": 0
   },
+  "pileFall.mp3": {
+    "filter": "anull",
+    "length": 2.74,
+    "sha256": "333e7dbaebb9e48e3db239eaf1604969b4bfe8a4f5bed32b6fcb5bef5b2f77bd",
+    "source": "多人模式专用/推倒杂物箱子.wav",
+    "start": 0.24
+  },
   "punch.wav": {
     "filter": "",
     "length": 0.95,
@@ -999,6 +1034,13 @@
     "sha256": "971c600d6c84ad78396a40a252af166d09189e5c9d09cda7944e85021f0fdf83",
     "source": "关门.wav",
     "start": 0.12
+  },
+  "sip.mp3": {
+    "filter": "anull",
+    "length": 0.55,
+    "sha256": "eca6a538913cc25f5004d762316078eed5b5979ab1c737f218a71c2e8768c2cc",
+    "source": "消耗能量饮料.wav",
+    "start": 0.055
   },
   "skyBolt1.mp3": {
     "filter": "anull",

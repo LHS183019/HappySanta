@@ -1,13 +1,15 @@
+import {frameLog,exportFrames} from './lan-frames'
 import {sensitivity} from './mouse'
 import {openSheet,mouseDialog,manual,bookIcon,react,showMail,skills,editSkills,dismiss} from './lan-hall'
 import {combat,voiceLevel} from './lan-combat'
 import {eggImpact} from './lan-egg'
-import {warningRadius} from './lan-powers'
+import {warningRadius,wireSeconds} from './lan-powers'
 import {stepInterval} from './lan-sound'
 import {Foley} from './foley'
 import {mixer} from './mixer'
 import {powers,danger,patient} from './lan-powers'
-import {shrines,gap,lockerFront,thresholds,inSight,syncDoors} from './lan-map'
+import {interactionSound} from './lan-interaction-sound'
+import {passage,exits,shrines,gap,lockerFront,inSight,syncDoors} from './lan-map'
 import {merge} from './lan-delta'
 import './lan.css'
 import './lan-hall.css'
@@ -21,6 +23,8 @@ const esc=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAl
 const code=location.hash.slice(1)||location.pathname.split('/')[1]
 const cache='santa-'+code
 let key=sessionStorage.getItem(cache)||'',uid=0,urls:string[]=[],events:EventSource|undefined
+const frames=frameLog()
+document.addEventListener('visibilitychange',()=>frames.reset())
 let adapters:string[]=[],rtt=0
 let state=initial(),me:Player|undefined,view:ReturnType<typeof stage>
 let toolsOpen=false
@@ -76,6 +80,7 @@ async function connect(op:string,name=''){
   }
 }
 function resetView(){
+  frames.reset()
   endAudio();view.clearRoom();syncDoors([]);dismiss()
   events?.close();events=undefined
   sessionStorage.removeItem(cache);key='';uid=0;me=undefined;state=initial()
@@ -96,7 +101,6 @@ function limitView(){
 function receive(s:State){
   const prior=state,old=state.phase,prev=me,wasLaunched=state.launched,installed=state.installed
   if(s.players.length<state.players.length){mix.silencePrayer();footsteps.clear();toolsAt.clear()}
-  const doors=state.doors
   syncDoors(s.doors)
   state=s;stale=false
   me=s.players.find(p=>p.id===uid)
@@ -111,10 +115,14 @@ function receive(s:State){
   if(old!==s.phase){
     challengeClock=undefined;aim=undefined;lastInventory=undefined
     dismiss()
+    if(s.phase==='play')frames.reset()
     if(s.phase==='play'&&me.ghost)mix.voice(me.hero,'intro')
     if(old==='play')endAudio()
     if(s.phase==='lobby'){view.clearRoom();shown=undefined;panelCache.clear()}
-    clearKeys();menu=false;dialog=''
+    clearKeys();menu=false
+    if(old==='count'&&s.phase==='play'&&dialog==='match'){
+      $('countdown')?.remove();$('match').style.visibility='';aim=$('aim')
+    }else dialog=''
     if(!['play','count'].includes(s.phase))document.exitPointerLock?.()
     if(s.phase==='lobby'||s.phase==='select')loading=false
   }
@@ -134,12 +142,8 @@ function receive(s:State){
     challengeClock={id:me.challenge,start:performance.now()-(2-me.qte)*1000,sent:-1}
   }
   if(prev&&s.phase==='play'){
+    frames.packet(old==='play'?s.time-prior.time:0)
     view.sample(me,prev,s.time-prior.time)
-    if(doors!==s.doors&&old==='play')s.doors.forEach((v,i)=>{
-      if(doors[i]===v||v<0||v>1)return
-      const b=thresholds[i],level=1-gap(me!,b)/14
-      if(level>0)mix.play(v?'latchDoor':'swingDoor',panFrom(me!,b),level)
-    })
     if(me.life==='dead'){
       const target=watch(s)
       spectating=target?.id??-1
@@ -191,7 +195,7 @@ function invites(){
     urls.map((url,i)=>'<option value="'+esc(url)+'">'+esc(adapters[i])+(url.includes('[fe80:')?' · 联机加入 ':' · 浏览器 ')+esc(url)+'</option>').join('')+'</select>'+button('copy','复制')+'</div>'+
     '<small>fe80 地址请用「联机加入」。普通链接打不开时也可用它直连。</small>'
 }
-const preferences=()=>button('look','滤镜 · '+view.look(),'mini')+button('sounds','录音带','mini')+button('mouse','灵敏度','mini')+
+const preferences=()=>button('quality','画质 · '+view.quality(),'mini')+button('look','滤镜 · '+view.look(),'mini')+button('sounds','录音带','mini')+button('mouse','灵敏度','mini')+
   (toolsOpen?button('grade','导入画面','mini')+button('resetGrade','还原画面','mini')+button('skills','技能文案','mini'):'')
 const gear='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>'
 function settings(){
@@ -227,6 +231,7 @@ function tactical(ctx:CanvasRenderingContext2D,p:Player){
     c.strokeText(label,x,z);c.fillStyle=col;c.fillText(label,x,z)
   }
   for(const x of [0,40,80])rect(x,0,40,34,'#263b39')
+  rect(passage.x,passage.z,passage.w,passage.d,'#263b39')
   for(const b of boxes){
     if(b.kind==='gate'||b.kind==='sled'&&!state.launched)continue
     const wall=b.kind==='wall'
@@ -235,6 +240,10 @@ function tactical(ctx:CanvasRenderingContext2D,p:Player){
   rect(20.5,ventZ,17,1.5,'#478786');rect(57,cableZ,26,1.5,'#915738')
   text('C 通风管',20.5,ventZ+.45);text('E 吊带',57,cableZ+.45)
   text('树',tree.x,tree.z);text('放行闸',lever.x,lever.z)
+  if(!p.ghost&&state.escape&&(p.has&256||state.escape===2)){
+    const a=exits[state.exit]
+    if(a)text('备用通道',a.x,a.z,'#9decdf')
+  }
   if(state.launched)for(const sled of sleds)text('雪橇',sled.x,sled.z)
   for(const a of presses)text('压印',a.x,a.z)
   for(const a of cutters)text('剪票',a.x,a.z)
@@ -270,7 +279,8 @@ const paths=[
   'M3 12C0 4 10 2 10 7h4c0-5 10-3 7 5 4 12-22 12-18 0ZM7 9h1m8 0h1M7 14q5 4 10 0',
   'M4 8h16v12H4zM4 8l8 7 8-7',
   'M12 2l3 7 7 2-6 4 1 7-5-4-5 4 1-7-6-4 7-2z',
-  'M12 2C8 2 4 10 4 14a8 8 0 0 0 16 0C20 10 16 2 12 2ZM9 12v1m6-1v1m-5 3q2 2 4 0'
+  'M12 2C8 2 4 10 4 14a8 8 0 0 0 16 0C20 10 16 2 12 2ZM9 12v1m6-1v1m-5 3q2 2 4 0',
+  'M12 9a5 5 0 1 1 3 3l-9 9H3v-4l3-1 1-3 3-1zM16 7h1'
 ]
 const icons=paths.map(d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>')
 const sec=(n:number)=>Math.ceil(n)+'s'
@@ -312,17 +322,17 @@ function matchHUD(p:Player,s:State){
   const printed=done(s.print),cut=cutDone(s)
   // Skip assembling SVG and escaped names while only positions change.
   const prior=shown
-  if(!prior||prior.installed!==s.installed||prior.launched!==s.launched||(prior.tree>=40)!==(s.tree>=40)||
-    (prior.wire>=60)!==(s.wire>=60)||done(prior.print)!==printed||cutDone(prior)!==cut||
+  if(!prior||prior.escape!==s.escape||prior.installed!==s.installed||prior.launched!==s.launched||(prior.tree>=40)!==(s.tree>=40)||
+    (prior.wire>=wireSeconds)!==(s.wire>=wireSeconds)||done(prior.print)!==printed||cutDone(prior)!==cut||
     prior.players.length!==s.players.length||s.players.some((a,i)=>{
       const b=prior.players[i]
       return a.id!==b.id||a.life!==b.life||a.hp!==b.hp||a.has!==b.has||Math.ceil(a.ttl)!==Math.ceil(b.ttl)
     })){
     const team=living(s),need=team.length
-    const goal=access(s)?'登车 '+team.filter(a=>a.life==='aboard').length+' / '+need:
+    const goal=!p.ghost&&s.escape&&!access(s)?s.escape===2?'备用通道已开启':p.has&256?'找到备用通道 · 长按 E 开锁':'最后一人 · 找到一把备用钥匙':access(s)?'登车 '+team.filter(a=>a.life==='aboard').length+' / '+need:
       powered(s)?s.launched?'雪橇已到站':'前往三区拉闸':'点亮树或接电'
     shown=s
-    update('orders','<b>'+goal+'</b><div>'+task(9,'树饰','',s.tree>=40)+task(10,'电闸','',s.wire>=60)+
+    update('orders','<b>'+goal+'</b><div>'+task(9,'树饰','',s.tree>=40)+task(10,'电闸','',s.wire>=wireSeconds)+
       task(11,'礼签',printed+'/'+need,printed>=need)+task(12,'剪票',cut+'/'+need,cut>=need)+'</div>'+
       (p.ghost?'':'<small>'+['球','星','姓名联','住址联','电箱'].map((name,i)=>{
         if(powered(s)&&i!==2&&i!==3)return ''
@@ -340,7 +350,7 @@ function matchHUD(p:Player,s:State){
     const supply=(i:number,n:number,k:string,title:string)=>n?'<span aria-label="'+title+' ×'+n+'">'+icons[i]+'<b>'+n+'</b><kbd>'+k+'</kbd></span>':''
     update('inventory',p.ghost||p.life==='dead'?'':supply(13,p.drinks,'1','饮料')+supply(2,p.med,'2','急救')+
     supply(14,Math.ceil(p.tool),'秒','维修箱')+(p.boost?'加速 '+sec(p.boost):'')+
-    labels.map((name,i)=>p.has&(1<<i)?'<span aria-label="'+name+'">'+icons[[9,19,18,18,10][i]]+'</span>':'').join(''))
+    labels.map((name,i)=>p.has&(1<<i)?'<span aria-label="'+name+'">'+(i===8?icons[21]:icons[[9,19,18,18,10][i]])+'</span>':'').join(''))
   }
   let value='',fill=1
   const power=p.hero
@@ -374,7 +384,7 @@ function matchHUD(p:Player,s:State){
   if(slats.hidden!==hideSlats)slats.hidden=hideSlats
   const a=patient(s,p)
   const med=a&&!p.heal?'2 '+(p.life==='down'?'自救':a===p?'治疗自己':'治疗 '+esc(a.name)+(p.hp<2?' · Shift+2 自疗':'')):''
-  const line=p.life==='bag'?'麻袋中 · '+sec(p.ttl):p.life==='dead'?'观战 · '+pov.name+'　← / → 切换　数字键直达':p.life==='down'?'倒地':p.hint
+  const line=p.life==='bag'?'麻袋中 · '+sec(p.ttl):p.life==='dead'?'观战 · '+pov.name+'　← / → 切换　数字键直达':p.life==='down'?(p.wrap||p.execution?'倒地':'倒地 · WASD 爬行'):p.hint
   const timed=p.action&&(!p.ghost||p.warpLeft)&&!p.ride
   const prompt=p.stall?'校准失败 · 回退 3 秒':p.recover?'':p.action||line
   update('prompt',esc(prompt)+(timed?bar(0):med?'<small>'+med+'</small>':''))
@@ -409,7 +419,7 @@ function matchHUD(p:Player,s:State){
   update('layer',overlay())
   const plan=$<HTMLCanvasElement>('plan')
   if(plan){
-    const signature=[s.launched,...living(s).map(a=>a.life==='down'||a.life==='bag'?[a.id,a.life,a.x,a.z]:'')].join('|')
+    const signature=[s.launched,s.escape,p.has&256,...living(s).map(a=>a.life==='down'||a.life==='bag'?[a.id,a.life,a.x,a.z]:'')].join('|')
     if(plan.dataset.drawn!==signature){
       tactical(plan.getContext('2d')!,p)
       plan.dataset.drawn=signature
@@ -439,6 +449,17 @@ function overlay(){
 function render(){
   if(!me)return
   if(state.phase==='play')return matchHUD(me,state)
+  if(state.phase==='count'){
+    // Build the real HUD under the countdown. Retain its nodes at kick-off.
+    if(dialog!=='match'){
+      matchHUD(me,state)
+      $('match').style.visibility='hidden'
+      screenRoot.insertAdjacentHTML('beforeend','<div id="countdown">'+play(me)+'</div>')
+    }
+    const number=$('countdown').querySelector('h1')!,value=String(Math.ceil(-state.time))
+    if(number.textContent!==value)number.textContent=value
+    return
+  }
   const page=['lobby','select'].includes(state.phase)?room(me):play(me)
   const html=page
   if(dialog!==html){
@@ -452,7 +473,9 @@ function render(){
 const foley=new Foley(),mix=mixer(foley,false,true)
 let beat=0,inChase=false,releaseAt=0
 const panFrom=(p:Player,a:{x:number,z:number})=>((a.x-p.x)*Math.cos(yaw)+(a.z-p.z)*Math.sin(yaw))/Math.max(1,gap(p,a))
+const effects=interactionSound(mix,panFrom)
 function endAudio(){
+  effects.stop()
   lastListener=-1;mix.workSound();inChase=false;releaseAt=0;mix.chase(false);mix.stopIdle();footsteps.clear();toolsAt.clear();mix.silencePrayer()
 }
 function unlock(){
@@ -465,6 +488,7 @@ let lastListener=-1
 function sound(old:Player,p:Player,prior:State){
   if(!foley.ctx||foley.ctx.state!=='running')return
   mix.listenAs(p.ghost)
+  effects.scenery(prior,state,p)
   const g=state.players.find(a=>a.ghost),risk=danger(p,g),now=foley.ctx.currentTime
   if(!inChase&&risk>.55&&g&&p.locker<0&&inSight(g,p,state.launched))inChase=true
   if(risk>=.36)releaseAt=now+2
@@ -489,6 +513,7 @@ function sound(old:Player,p:Player,prior:State){
     if(a.ghost)mix.trackIdle(a===p?0:panFrom(p,a),voiceGain)
     if(before&&gain){
       const side=a===p?0:panFrom(p,origin)
+      effects.actor(before,a,side,gain)
       if(a.ghost)combat(mix,before,a,side,gain,voiceGain,state.players.some(s=>danger(s,a)>0),state.players)
       else if(a.hero===9){
         if(before.eggUsed<a.eggUsed)mix.play('blunt',side,gain*.76)
@@ -526,8 +551,7 @@ function sound(old:Player,p:Player,prior:State){
   if(wrap>=.38&&before<.38)mix.play('wrap')
   if(wrap>=.79&&before<.79)mix.play('tie')
   if(p.alarm&~old.alarm||p.active>old.active||p.warpLeft>old.warpLeft)mix.play('lid')
-  if(p.flourish>old.flourish)mix.play('tree')
-  if(p.channel!==old.channel&&p.hero===5)mix.play('lid')
+  if(p.flourish>old.flourish&&!(p.hero===5&&prior.gifts!==state.gifts))mix.play('tree')
   if(p.has&~old.has||p.med>old.med||p.drinks>old.drinks||p.tool>old.tool)mix.play('star')
 }
 function lock(){
@@ -547,12 +571,13 @@ document.addEventListener('click',async e=>{
   unlock()
   if(op==='options'){settings();return}
   if(op==='invite'){openSheet('<h2>邀请伙伴</h2>'+invites());return}
-  if(op!=='copy'&&op!=='look')dismiss()
+  if(op!=='copy'&&op!=='look'&&op!=='quality')dismiss()
   if(op==='manual')manual()
   else if(op==='mouse')mouseDialog()
   else if(op==='skills')editSkills(render)
   else if(op.startsWith('react-'))person(Number(op.slice(6)))
-  else if(op==='look'){view.toggle();render();if(book.open)settings()}
+  else if(op==='quality'){view.cycleQuality();frames.reset();render();if(book.open)settings()}
+  else if(op==='look'){view.toggle();frames.reset();render();if(book.open)settings()}
   else if(op==='grade'){
     const file=document.createElement('input')
     file.type='file';file.accept='.json'
@@ -597,6 +622,11 @@ function clearKeys(){
 const book=document.querySelector<HTMLDialogElement>('.nightBook')!
 const active=()=>!mix.dialog.open&&!book.open&&state.phase==='play'&&!menu&&!stale
 addEventListener('keydown',e=>{
+  if(e.shiftKey&&e.code==='F8'&&!mix.dialog.open&&!e.repeat&&(state.phase==='play'||state.phase==='end')){
+    e.preventDefault()
+    if(!exportFrames(frames,view.quality(),view.look(),canvas))note('进入对局后再记录几帧')
+    return
+  }
   if(e.shiftKey&&e.code==='F3'&&!mix.dialog.open&&!e.repeat){
     if(book.open&&!book.querySelector('.hallOptions'))return
     e.preventDefault()
@@ -679,15 +709,20 @@ let last=0
 function frame(ms:number){
   const dt=Math.min((ms-last)*.001,.1)
   last=ms
+  const logging=state.phase==='play'&&me&&!document.hidden
+  if(logging)frames.frame(ms,performance.now(),rtt,!!me!.qte,me!.x)
   if(active()&&!(me?.ghost&&me.stuck)&&!me?.searchTime&&!me?.channel&&me?.pack===-1&&!me.wrap&&!me.execution)yaw+=dt*2.7*axis('ArrowRight','ArrowLeft')
   limitView()
   if(dirty){dirty=false;render()}
+  const beforeDraw=logging?performance.now():0
   view.draw(state,me,choice,yaw,pitch,ms*.001,dt,spectating,dialog==='match'?aim:undefined)
+  if(logging)frames.cost(beforeDraw,performance.now())
   requestAnimationFrame(frame)
 }
 try{
   view=stage(canvas);splash()
   if(key)void connect('resume')
   setInterval(()=>void transmit(),16)
+  if(logging)frames.cost(beforeDraw,performance.now())
   requestAnimationFrame(frame)
 }catch(err){note('无法启动 3D 场景 · '+(err as Error).message);throw err}

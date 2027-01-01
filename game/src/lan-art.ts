@@ -14,7 +14,8 @@ import {friend} from './films'
 import {starLamp,letter} from './parcels'
 import {shutters} from './shutters'
 import {wearyPaint} from './printworks'
-import {thresholds,free,lockerFront,boxes,cableZ,ventZ,docks,shrines,tree,lever,sleds,cutters,lockers,gap} from './lan-map'
+import {obstacles} from './lan-obstacles'
+import {pileStart,thresholds,free,lockerFront,boxes,cableZ,ventZ,docks,shrines,tree,lever,sleds,cutters,lockers,gap} from './lan-map'
 import {executionTime,hitTime,strikeStart,strikeEnd,searchDuration,labels,member,roster,hunterRole,botSurvivor,type Player,type State} from './lan-rules'
 
 const cube=new T.BoxGeometry(),round=new T.SphereGeometry(.5,12,10)
@@ -106,6 +107,15 @@ function shimmer(filtered:boolean){
   air.onBeforeRender=renderer=>{
     if(!pending)return
     pending=false
+    // Copy from the bound world target, which may be smaller than the canvas.
+    const target=renderer.getRenderTarget()
+    if(target)size.value.set(target.width,target.height)
+    else renderer.getDrawingBufferSize(size.value)
+    if(room.image.width!==size.value.x||room.image.height!==size.value.y){
+      room.dispose()
+      frame.value=room=new T.FramebufferTexture(size.value.x,size.value.y)
+      if(filtered)room.colorSpace=T.SRGBColorSpace
+    }
     renderer.copyFramebufferToTexture(room)
   }
   air.onBeforeCompile=shader=>{
@@ -120,14 +130,8 @@ function shimmer(filtered:boolean){
   }
   const originals=new Map<T.Mesh,T.Material>(),copies=new Map<T.Material,T.Material>()
   let last=0
-  return (renderer:T.WebGLRenderer,root:T.Group,amount:number,t:number)=>{
+  return (root:T.Group,amount:number,t:number)=>{
     if(amount>=1){
-      renderer.getDrawingBufferSize(size.value)
-      if(room.image.width!==size.value.x||room.image.height!==size.value.y){
-        room.dispose()
-        frame.value=room=new T.FramebufferTexture(size.value.x,size.value.y)
-        if(filtered)room.colorSpace=T.SRGBColorSpace
-      }
       pending=true
       time.value=t
     }
@@ -504,7 +508,7 @@ function actor(id:number){
   }}
 }
 function roomDoors(scene:T.Scene){
-  const panels=shutters(scene,thresholds.map(b=>({...b})),false)
+  const panels=shutters(scene,thresholds.slice(0,pileStart).map(b=>({...b})),false)
   const scars=panels.frames.map(({leaves})=>leaves.map((panel,j)=>{
     const cuts=new T.Group();panel.add(cuts)
     for(const s of [-1,1])for(let k=0;k<4;k++){
@@ -635,6 +639,11 @@ function item(k:number){
     piece(group,-0xfff0ce,0,0,.11,.066,.22,.02)
   }else if(k===6){
     prop(group,'soda',true)
+  }else if(k===8){
+    piece(group,gold,0,.25,0,1,1,1,new T.TorusGeometry(.13,.035,6,14))
+    piece(group,gold,0,-.1,0,.066,.45,.065)
+    for(const y of [-.17,-.29])piece(group,gold,.08,y,0,.12,.06,.06)
+    group.rotation.z=-.44
   }else{
     piece(group,iron,0,0,0,.52,.3,.28)
     piece(group,0xe19432,0,.1,0,.53,.09,.29)
@@ -672,7 +681,7 @@ export function stage(canvas:HTMLCanvasElement){
   })
   function importGrade(raw?:string){
     Object.assign(pixelGrade,raw===undefined?defaults:parseGrade(raw))
-    pixels=true;applyLook()
+    pixels=true;resize()
     try{
       localStorage.setItem('hs-grade-v3',encodeGrade(pixelGrade))
       localStorage.setItem('santa-pixels','on')
@@ -681,11 +690,14 @@ export function stage(canvas:HTMLCanvasElement){
   }
   applyLook()
   const toggle=()=>{
-    pixels=!pixels;applyLook()
+    pixels=!pixels;resize()
     try{localStorage.setItem('santa-pixels',pixels?'on':'off')}catch{}
   }
-  const feed=tape(renderer,grade)
-  const animateRooms=roomDoors(scene)
+  const modes=['均衡','流畅','原画'] as const
+  let quality=0,sceneScale=1
+  try{quality=Math.max(0,modes.findIndex(v=>v===localStorage.getItem('lan-quality')))}catch{}
+  const feed=tape(renderer,grade,undefined,()=>sceneScale)
+  const animateRooms=roomDoors(scene),updateObstacles=obstacles(scene)
   const updateSet=routes(set),ritual=rituals(set),cloak=shimmer(filtered)
   scene.add(new T.HemisphereLight(0xffe5ce,0x61758b,.95))
   const fill=new T.PointLight(0xffddae,4,8)
@@ -719,6 +731,7 @@ export function stage(canvas:HTMLCanvasElement){
   const rim=piece(sack,0xbd9557,0,0,0,1,1,1,new T.TorusGeometry(.146,.016,6,24))
   rim.rotation.x=1.57
   const inverse=new T.Quaternion(),aim=new T.Vector3()
+  let equipped=-1
   let joined=0
   function gesture(p:Player,t:number,dt:number){
     const execute=p.action==='处决',pack=p.pack>=0&&!execute,pray=p.action==='祈祷'||p.action==='赎罪',breaking=p.channel==='破坏设备'
@@ -733,12 +746,15 @@ export function stage(canvas:HTMLCanvasElement){
     joined+=((pray?1:0)-joined)*(1-Math.exp(-dt*13))
     hands.visible=(p.life==='free'||!!p.heal)&&p.locker<0&&!p.ride&&!(p.hero===4&&p.active)
     if(!hands.visible)return
-    if(!sets.has(p.hero)){
-      const pair=[viewpoint(p.hero,-1),viewpoint(p.hero,1)]
-      sets.set(p.hero,pair)
-      for(const {hand} of pair)hands.add(hand)
+    // A hidden rig is still visited by Three's world-matrix walk. Only
+    // attach the active pair, even after spectating or changing roles.
+    if(equipped!==p.hero){
+      const previous=sets.get(equipped)
+      if(previous)for(const part of previous)part.hand.removeFromParent()
+      if(!sets.has(p.hero))sets.set(p.hero,[viewpoint(p.hero,-1),viewpoint(p.hero,1)])
+      for(const part of sets.get(p.hero)!)hands.add(part.hand)
+      equipped=p.hero
     }
-    for(const [id,pair] of sets)for(const part of pair)part.hand.visible=id===p.hero
     kit.visible=!!p.heal;kit.rotation.z=.12*Math.sin(t*6)
     gift.box.visible=!!p.warpLeft||present&&carry>.001
     gift.box.position.set(present?-.116+.107*reach:0,present?-.21-.046*reach-.21*(1-carry):-.25,-.43-.2*reach)
@@ -866,8 +882,23 @@ export function stage(canvas:HTMLCanvasElement){
   const objects:T.Group[]=[]
   function resize(){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
-    const scale=Math.min(devicePixelRatio||1,1.5,Math.sqrt(2600000/(innerWidth*innerHeight)))
+    applyLook()
+    const area=innerWidth*innerHeight
+    const normal=Math.min(devicePixelRatio||1,1.5,Math.sqrt(2600000/area))
+    const scale=quality===1?Math.min(normal,Math.sqrt(1156000/area)):normal
+    // Pixel mode samples a coarse grid. Render at least 1.5 texels per cell
+    // and keep the original grid size when changing the display ceiling.
+    const cell=1+Math.floor(grade.pixel*.11)
+    const adjusted=Math.max(1,Math.round(cell*scale/normal))
+    if(adjusted!==cell)grade.pixel=(adjusted-.5)*100/11
+    sceneScale=quality===2||!filtered||adjusted<2?1:
+      Math.min(1,Math.max(1.5/adjusted,Math.sqrt(600000/area)/scale))
     renderer.setSize(Math.round(innerWidth*scale),Math.round(innerHeight*scale),false)
+  }
+  function cycleQuality(){
+    quality=(quality+1)%modes.length
+    resize()
+    try{localStorage.setItem('lan-quality',modes[quality])}catch{}
   }
   resize();addEventListener('resize',resize)
   function load(id:number,index:number){
@@ -999,7 +1030,7 @@ export function stage(canvas:HTMLCanvasElement){
   }
   const beacon=new T.OctahedronGeometry(1)
   const templates=labels.map((_,i)=>item(i))
-  function pickups(s:State,t:number){
+  function pickups(s:State,t:number,eye=camera.position){
     s.loot.forEach((a,i)=>{
       if(!objects[i]){
         const g=new T.Group();objects.push(g);scene.add(g)
@@ -1018,7 +1049,7 @@ export function stage(canvas:HTMLCanvasElement){
         g.position.set(a.x,.014,a.z)
         g.rotation.y=Math.sin(a.x*4+a.z)*.84
       }
-      g.visible=!a.taken&&gap(camera.position,a)<25
+      g.visible=!a.taken&&(a.kind!==8||s.escape===1)&&gap(eye,a)<25
       if(g.visible){
         g.children[1].scale.y=.065+.023*Math.sin(t*3+i)
       }
@@ -1034,6 +1065,10 @@ export function stage(canvas:HTMLCanvasElement){
   }
   const eggs:ReturnType<typeof eggFlight>[]=[]
   const actorCounts=new Uint8Array(roster.length)
+  // Submit one extra view per countdown frame. Use the game's normal
+  // render path so its programs, textures and buffers stay reusable.
+  const probe=new T.PerspectiveCamera(84,1.85,.041,65)
+  let warmView=0
   let wasMenu=true,primed=false
   function draw(s:State,me:Player|undefined,id:number,yaw:number,pitch:number,t:number,dt:number,spectating=-1,aim?:HTMLElement){
     const menu=!me||['lobby','select'].includes(s.phase)
@@ -1095,10 +1130,10 @@ export function stage(canvas:HTMLCanvasElement){
         // keep the eye above the gift rim during arrival
         const eye=Math.max(.44,y)
         camera.position.set(x,eye,z)
-        if(p===me&&p.moving&&!p.ride&&!p.channel&&p.pack<0&&!p.searchTime&&p.life==='free'){
+        if(p===me&&p.moving&&!p.ride&&!p.channel&&p.pack<0&&!p.searchTime&&(p.life==='free'||p.life==='down')){
           const lead=Math.min(.025,Math.max(0,(performance.now()-sampleAt)*.001))
           const px=p.x+vx*lead,pz=p.z+vz*lead
-          if(free(px,pz,p.crouch,s.launched))camera.position.set(px,eye,pz)
+          if(free(px,pz,p.crouch||p.life==='down',s.launched))camera.position.set(px,eye,pz)
         }
         if(p.locker>=0){
           // No exterior change when a survivor enters.
@@ -1154,7 +1189,23 @@ export function stage(canvas:HTMLCanvasElement){
       updateSet(s);pickups(s,t)
     }
     wasMenu=menu
+    if(s.phase==='count'&&warmView<6&&s.time>=-2.8+warmView*.23){
+      const zone=warmView%3,side=warmView<3?1:-1
+      ++warmView
+      probe.position.set(zone*40,1.32,side*10)
+      probe.lookAt(zone*40,1,0)
+      world(t,2,0,0,probe.position.x)
+      animateRooms(s,probe.position,0)
+      updateObstacles(s,probe.position,0)
+      pickups(s,t,probe.position)
+      interiors(0,t,probe.position,false)
+      for(const root of scene.children)if(root.visible)root.updateMatrixWorld()
+      if(filtered)feed(scene,probe,t,0,0,0,0,false)
+      else renderer.render(scene,probe)
+      pickups(s,t)
+    }
     animateRooms(s,camera.position,dt)
+    updateObstacles(s,camera.position,dt)
     interiors(dt,t,camera.position,false)
     const working=s.players.some(p=>p.action==='打印礼签')
     world(t,2,(menu||s.tree>=40?2:0)|(working&&t%1<.5?16:0)|(s.launched?32:0))
@@ -1168,14 +1219,14 @@ export function stage(canvas:HTMLCanvasElement){
       previewEye.position.copy(wang.root.position).add(new T.Vector3(0,1,3))
       previewEye.lookAt(wang.root.position.x,1,wang.root.position.z)
       for(const amount of [.5,1]){
-        cloak(renderer,wang.root,amount,t)
+        cloak(wang.root,amount,t)
         if(filtered)feed(scene,previewEye,t,0,0,0,0,false)
         else renderer.render(scene,previewEye)
       }
     }
-    if(wang)cloak(renderer,wang.root,fade,t)
+    if(wang)cloak(wang.root,fade,t)
     if(!menu&&filtered)feed(scene,camera,t,dt,danger(me,s.players.find(p=>p.ghost))*.32,0,0,false,undefined,penance,aim)
     else renderer.render(scene,camera)
   }
-  return {draw,build,clearRoom,sample,pickPlayer,toggle,importGrade,look:()=>pixels?'像素':'旧电视'}
+  return {draw,build,clearRoom,sample,pickPlayer,toggle,importGrade,cycleQuality,quality:()=>modes[quality],look:()=>pixels?'像素':'旧电视'}
 }

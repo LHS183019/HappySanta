@@ -36,7 +36,7 @@ export function group(id:string){
   if(/^(?:(?:execute|stun|device|attack|breach|idle|search|intro|close|hit|reveal|packed|jump|frenzy)[3-8][a-f]?|hushWang|smashXub?|stunShared|attackShared|hitShared)$/.test(id))return 'voice'
   if(/^(pain[0-2]?|down[0-2])$/.test(id))return 'victim'
   if(/^(impact|thud|crack)$/.test(id))return 'impact'
-  if(/^(slash|longSword|blunt|longBlunt|whip[12]|hinge|leave|swingDoor|latchDoor)$/.test(id))return 'action'
+  if(/^(slash|longSword|blunt|longBlunt|whip[12]|hinge|leave|swingDoor|latchDoor|pileFall|hatchKey|hatchOpen|giftPut|giftLift|sip)$/.test(id))return 'action'
 }
 
 // Approximate perceived strength with the loudest 200 ms instead of the peak

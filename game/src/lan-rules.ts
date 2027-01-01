@@ -1,4 +1,4 @@
-import {align,step,countdown,powerFields,ghostClock,trail,stopReach,channel,devotion,medical,patient,shrine,printSeconds,cutSeconds} from './lan-powers'
+import {align,step,countdown,powerFields,ghostClock,trail,stopReach,channel,devotion,medical,patient,shrine,printSeconds,cutSeconds,wireSeconds} from './lan-powers'
 export {step}
 export const executionTime=3.6
 export const searchDuration=2.85,searchHit=1.9
@@ -6,20 +6,20 @@ import {blocked} from './hunt'
 import {hunterInput,survivorInput,fetchTarget,prepareRoutes} from './lan-bots'
 import {distance,type Box} from './factory'
 import {lockers,lockerFront,hall,rooms,free,clear,inVent,docks,gap,presses,tree,lever,sleds,thresholds,syncDoors,cutters,
-  supplies,ornamentSites,ticketSites,type Point} from './lan-map'
+  pileStart,obstaclePools,exits,keySites,supplies,ornamentSites,ticketSites,type Point} from './lan-map'
 
-import {eggStep} from './lan-egg'
+import {eggStep,stun} from './lan-egg'
 const survivorIds=[0,1,2,9]
 export const botSurvivor=(id:number)=>survivorIds[id%survivorIds.length]
 export const hunterRole=(id:number)=>id>=3&&id<=8
 export const roster=['奶格玛','牛来','奶蛙','Jane','青蒸','老周','老许','老王','老潘','奶蛋']
-export const labels=['圣诞挂饰球','星灯','姓名联','住址联','大电箱','急救包','能量饮料','维修箱']
+export const labels=['圣诞挂饰球','星灯','姓名联','住址联','大电箱','急救包','能量饮料','维修箱','备用通道钥匙']
 export type Phase='lobby'|'select'|'loading'|'count'|'play'|'end'
 export type Life='free'|'down'|'bag'|'dead'|'aboard'
 export type Loot=Point&{kind:number,q?:number,remaining?:number,taken:boolean}
 export function member(id:number,name:string,ghost:boolean){
   return {...powerFields(),eggUsed:0,eggTime:0,eggX:0,eggZ:0,eggY:0,eggToX:0,eggToZ:0,eggToY:0,id,name,ghost,hero:-1,locked:false,ready:false,x:0,z:0,yaw:0,hp:2,
-    life:'free' as Life,bagged:false,ttl:0,has:0,med:0,drinks:0,tool:0,bot:false,run:false,locker:-1,exitCD:0,found:false,search:-1,searchTime:0,pack:-1,wrap:0,execution:0,deadBag:false,bench:0,
+    life:'free' as Life,bagged:false,ttl:0,has:0,med:0,drinks:0,sips:0,tool:0,bot:false,run:false,locker:-1,exitCD:0,found:false,search:-1,searchTime:0,pack:-1,wrap:0,execution:0,deadBag:false,bench:0,
     seat:0,mail:0,recipient:0,symbol:0,autoUse:false,second:0,perfect:0,passed:false,bonus:false,workYaw:0,feedback:0,bites:0,result:0,mutter:0,nextLine:12,working:false,untilCheck:4,qte:0,challenge:0,zone:.5,stall:0,
     crouch:false,boost:0,hurt:0,recover:0,hit:false,ride:0,from:0,heal:0,
     action:'',job:-1,progress:0,hint:'',moving:false,kills:0}
@@ -27,7 +27,7 @@ export function member(id:number,name:string,ghost:boolean){
 export type Player=ReturnType<typeof member>
 export function initial(){
   return {phase:'lobby' as Phase,owner:0,time:0,players:[] as Player[],loot:[] as Loot[],
-    gifts:[null,null] as (Point|null)[],neck:[] as Point[],pressAt:[] as number[],cutAt:[] as number[],doors:[] as number[],cableCD:0,
+    gifts:[null,null] as (Point|null)[],neck:[] as Point[],pressAt:[] as number[],cutAt:[] as number[],doors:[] as number[],cableCD:0,exit:-1,escape:0,
     installed:0,tree:0,wire:0,print:[] as number[],cut:[] as number[],launched:false,
     reason:'',win:false}
 }
@@ -35,7 +35,7 @@ export type State=ReturnType<typeof initial>
 export const living=(s:State)=>s.players.filter(p=>!p.ghost&&p.life!=='dead')
 export const done=(jobs:number[],seconds=printSeconds)=>jobs.filter(n=>n>=seconds).length
 export const cutDone=(s:State)=>done(s.cut,cutSeconds)
-export const powered=(s:State)=>s.tree>=40||s.wire>=60
+export const powered=(s:State)=>s.tree>=40||s.wire>=wireSeconds
 export const access=(s:State)=>s.launched&&cutDone(s)>=living(s).length&&done(s.print)>=living(s).length
 export type Input={checkAt?:number,pitch?:number,aspect?:number,warpKey:number,f:number,r:number,yaw:number,run:boolean,use:boolean,tap:boolean,swing:boolean,c:boolean,med:boolean,drink:boolean,skill:boolean,hold:boolean,check:boolean}
 export const idle=(yaw=0):Input=>({warpKey:0,f:0,r:0,yaw,run:false,use:false,tap:false,swing:false,c:false,med:false,drink:false,skill:false,hold:false,check:false})
@@ -49,7 +49,7 @@ const shuffle=<T>(a:T[])=>{
   return copy
 }
 function drop(s:State,p:Player){
-  const kinds=[0,1,4].filter(k=>p.has&(1<<k))
+  const kinds=[0,1,4,8].filter(k=>p.has&(1<<k))
   for(let n=0;n<p.med;n++)kinds.push(5)
   for(let n=0;n<p.drinks;n++)kinds.push(6)
   if(p.tool)kinds.push(7)
@@ -97,7 +97,11 @@ export function prepare(s:State){
     return best
   }
   s.doors=thresholds.map(()=>-1)
-  for(const i of shuffle(thresholds.map((_,i)=>i)).slice(0,6))s.doors[i]=0
+  for(const {main,extra} of obstaclePools){
+    for(const i of shuffle(main).slice(0,3))s.doors[i]=0
+    for(const i of shuffle(extra).slice(0,2))s.doors[i]=0
+  }
+  s.exit=Math.floor(Math.random()*exits.length);s.escape=0
   syncDoors(s.doors)
   if(s.players.some(p=>p.bot))prepareRoutes(s)
   const starts=shuffle(hall)
@@ -136,28 +140,30 @@ function move(s:State,p:Player,u:Input){
   if(p.recover<1e-8)p.recover=0
   if(locked)return
   if(!p.ghost&&medical(s,p,u))return
-  if(p.warpLeft||p.stuck||p.life!=='free'||p.locker>=0||p.searchTime>0)return
+  const crawl=p.life==='down'
+  if(p.warpLeft||p.stuck||(!crawl&&p.life!=='free')||p.locker>=0||p.searchTime>0)return
   if(p.ride){
     p.ride=countdown(p.ride)
     p.x=docks[1-p.from].x+(docks[p.from].x-docks[1-p.from].x)*p.ride/5
     return
   }
-  if(u.c&&!inVent(p))p.crouch=!p.crouch
+  if(!crawl&&u.c&&!inVent(p))p.crouch=!p.crouch
   if(!p.ghost){
-    if(u.drink&&p.drinks){p.drinks--;p.boost=5}
+    if(!crawl&&u.drink&&p.drinks){p.drinks--;p.sips++;p.boost=5}
   }
   const norm=Math.hypot(u.f,u.r)
   if(!norm)return
-  p.run=!p.crouch&&(p.ghost?p.hero===3&&p.active>0:u.run)
-  const speed=(p.ghost?((p.crouch?3.85:5.65)*(p.hero===4&&p.active?2.5:1)):
-    p.crouch?3.45*(inVent(p)?1:.54):u.run?5.05:3.45)
+  p.run=!crawl&&!p.crouch&&(p.ghost?p.hero===3&&p.active>0:u.run)
+  const duckSpeed=3.45*(inVent(p)?1:.54)
+  const speed=crawl?duckSpeed*.8:(p.ghost?((p.crouch?3.85:5.65)*(p.hero===4&&p.active?2.5:1)):
+    p.crouch?duckSpeed:u.run?5.05:3.45)
     *(p.hero===8?1.15:p.hero===3&&p.active?1.5:1)*(p.recover&&(p.hit||2-p.recover>=strikeStart-1e-8)?.3:1)
     *(p.hero===7&&(p.still>=10||p.reveal>step+1e-8&&p.veil===1)?1.5:1)*(p.boost?1.45:1)
   const dx=(Math.sin(p.yaw)*u.f+Math.cos(p.yaw)*u.r)*speed*step/norm/3
   const dz=(-Math.cos(p.yaw)*u.f+Math.sin(p.yaw)*u.r)*speed*step/norm/3
   const x=p.x,z=p.z
   const canMove=(x:number,z:number)=>{
-    if(!free(x,z,p.crouch,s.launched))return false
+    if(!free(x,z,crawl||p.crouch,s.launched))return false
     for(const a of s.players){
       if(a===p||a.locker>=0||a.life==='aboard'||a.life==='dead'||a.ride)continue
       const ax=a.hero===4&&a.active?a.homeX:a.x,az=a.hero===4&&a.active?a.homeZ:a.z
@@ -170,6 +176,7 @@ function move(s:State,p:Player,u:Input){
     if(canMove(p.x+dx,p.z))p.x+=dx
     if(canMove(p.x,p.z+dz))p.z+=dz
   }
+  if(crawl&&inVent(p))p.crouch=true
   p.moving=Math.hypot(x-p.x,z-p.z)>.002
 }
 export const strikeStart=.45,strikeEnd=.92,hitTime=4
@@ -196,7 +203,7 @@ function down(s:State,p:Player){
   p.faith=120;drop(s,p)
 }
 function injure(s:State,target:Player,amount=1){
-  target.heal=0;target.hurt=.6;target.boost=target.hero===0?6:5
+  target.heal=0;target.hurt=.6;target.boost=target.hero===0?7:5
   if(target.hp>amount)target.hp-=amount
   else if(target.hero===0)target.grace=10
   else down(s,target)
@@ -267,7 +274,7 @@ function check(s:State,p:Player,u:Input){
   const delta=success?p.bonus?3:0:-3
   const change=(v:number,max:number)=>Math.max(0,Math.min(max,v+delta))
   if(p.action==='装饰圣诞树')s.tree=change(s.tree,40)
-  else if(p.action==='闸门接电')s.wire=change(s.wire,60)
+  else if(p.action==='闸门接电')s.wire=change(s.wire,wireSeconds)
   else if(p.job>=0){
     const jobs=p.action==='打印礼签'?s.print:s.cut
     const seconds=jobs===s.print?printSeconds:cutSeconds
@@ -277,35 +284,95 @@ function check(s:State,p:Player,u:Input){
 }
 
 function doorIndex(s:State,p:Player){
-  return thresholds.findIndex((b,i)=>s.doors[i]>=0&&s.doors[i]<4&&gap(p,b)<1.74&&
-    (b.x-p.x)*Math.sin(p.yaw)-(b.z-p.z)*Math.cos(p.yaw)>.25*gap(p,b)&&clear(p,b,b))
+  const sin=Math.sin(p.yaw),cos=Math.cos(p.yaw)
+  let nearest=1.74,index=-1
+  for(let i=0;i<s.doors.length;i++){
+    const state=s.doors[i]
+    if(state<0||state>=4||p.ghost&&!state||i>=pileStart&&!p.ghost&&state>0)continue
+    const b=thresholds[i],dx=b.x-p.x,dz=b.z-p.z
+    if(Math.abs(dx)>=nearest||Math.abs(dz)>=nearest)continue
+    const d=Math.hypot(dx,dz)
+    if(d<nearest&&(!p.ghost||dx*sin-dz*cos>.25*d)&&clear(p,b,b)){nearest=d;index=i}
+  }
+  return index
+}
+// Push the hunter clear of the new collider along its short axis. Prefer
+// the side they came from and never land on a player or inside a wall.
+function pileStrike(s:State,g:Player,b:Box){
+  if(distance(g.x,g.z,b)>=.31)return
+  stun(s,g,3)
+  if(free(g.x,g.z,g.crouch,s.launched))return
+  const vertical=b.d>b.w,normal=vertical?'x':'z',along=vertical?'z':'x'
+  const offset=(vertical?b.w:b.d)/2+.33
+  const side=g[normal]>=b[normal]?1:-1
+  for(const sign of [side,-side])for(const shift of [0,.32,-.32,.64,-.64,.96,-.96,1.28,-1.28]){
+    const a=b[normal]+sign*offset,c=g[along]+shift
+    const x=vertical?a:c,z=vertical?c:a
+    if(free(x,z,g.crouch,s.launched)&&clear(g,{x,z},b)&&
+      !s.players.some(p=>p!==g&&p.life!=='dead'&&p.locker<0&&Math.hypot(p.x-x,p.z-z)<.62)){
+      g.x=x;g.z=z;return
+    }
+  }
 }
 function doorStep(s:State,p:Player,u:Input){
   const breaking=p.channel==='破坏房门'
   const i=breaking?p.target:doorIndex(s,p)
   if(i<0||p.ride||p.locker>=0||p.stuck||p.heal||p.life!=='free'||p.pack>=0||p.recover||p.searchTime||p.warpLeft||p.active&&p.hero===4||p.channel&&!breaking)return false
-  const b=thresholds[i],closed=s.doors[i]>0
+  const b=thresholds[i],closed=s.doors[i]>0,pile=i>=pileStart
   if(p.ghost){
     if(!closed&&!breaking)return false
-    p.hint='E 破门'
+    p.hint=pile?'E 劈开杂物':'E 破门'
     if(!breaking){
       if(!u.tap)return false
       p.channel='破坏房门';p.target=i;p.charge=0;align(s,p,b,1.28)
     }
     p.charge+=step
     const f=p.charge/3
-    mark(p,p.channel,Math.min(1,f))
+    mark(p,pile?'劈开杂物':p.channel,Math.min(1,f))
     s.doors[i]=f>=.9?4:f>=.513?3:f>=.243?2:1
     if(f>=1-1e-8){p.channel='';p.charge=0;p.target=-1}
   }else{
     const g=s.players.find(a=>a.ghost)!
     if(g.channel==='破坏房门'&&g.target===i){p.hint='正在破门';return true}
-    p.hint=closed?'E 开门':'E 关门'
+    p.hint=pile?'E 推倒杂物':closed?'E 开门':'E 关门'
     if(!u.tap)return true
-    if(!closed&&s.players.some(a=>a.life!=='dead'&&a.locker<0&&distance(a.x,a.z,b)<.34)){p.hint='门口被挡住了';return true}
+    if(!closed&&s.players.some(a=>(!pile||!a.ghost)&&a.life!=='dead'&&a.locker<0&&distance(a.x,a.z,b)<.34)){p.hint=pile?'杂物下方有人，退开一步':'门口被挡住了';return true}
     s.doors[i]=closed?0:1
+    p.autoUse=false
+    if(pile){
+      syncDoors(s.doors,true)
+      pileStrike(s,g,b)
+      return true
+    }
   }
   syncDoors(s.doors,true)
+  return true
+}
+
+// One fallback per match. Use the same three gates and living-player quota
+// as the sled. Once the keys exist, finishing a job cannot revoke them.
+function offerEscape(s:State,alive:Player[]){
+  if(s.exit<0||s.escape||alive.length!==1||Number(s.launched)+Number(done(s.print)>0)+Number(cutDone(s)>0)>1)return
+  s.escape=1
+  for(const point of shuffle(keySites).slice(0,2))s.loot.push({...point,kind:8,taken:false})
+}
+function escapeStep(s:State,p:Player,u:Input,prev:string,progress:number){
+  if(!s.escape||p.grace)return false
+  const hatch=exits[s.exit]
+  if(!hatch||gap(p,hatch)>1.65||!clear(p,hatch))return false
+  if(s.escape===2){
+    p.hint='E 从备用通道逃生'
+    if(u.tap){finish(s,true,p.name+' 从备用通道离开了工厂')}
+    return true
+  }
+  if(!(p.has&256)){p.hint='备用通道 · 需要一把钥匙';return true}
+  p.hint='长按 E 开启备用通道（3 秒）'
+  if(u.use&&!u.f&&!u.r&&!p.hurt){
+    mark(p,'开启备用通道',(prev==='开启备用通道'?progress:0)+step/3)
+    if(p.progress>=1-1e-8){
+      s.escape=2;p.has&=~256;p.progress=0;p.action='';p.hint='E 从备用通道逃生'
+    }
+  }
   return true
 }
 
@@ -328,6 +395,7 @@ export function tick(s:State,inputs:Map<number,Input>){
   syncDoors(s.doors);s.cableCD=countdown(s.cableCD)
   const printers:Station[]=[],snips:Station[]=[],decor:Player[]=[],wire:Player[]=[]
   const team=living(s),ghost=s.players.find(p=>p.ghost)!
+  offerEscape(s,team)
   const use=(p:Player)=>inputs.get(p.id)??idle(p.yaw)
   for(const p of s.players){
     if(p.bot){
@@ -364,12 +432,20 @@ export function tick(s:State,inputs:Map<number,Input>){
     ghost.mutter=ghost.mutter?(ghost.mutter+Math.floor(Math.random()*2))%3+1:1+Math.floor(Math.random()*3)
     ghost.nextLine=s.time+16+Math.random()*15
   }
+  // Falling piles and eggs interrupt even the final tick of an attack or
+  // execution. Ordinary door taps still lose to an ongoing breach.
+  for(const p of team){
+    const u=use(p)
+    if(!p.bot&&u.tap&&p.life==='free'&&p.locker<0&&doorIndex(s,p)>=pileStart&&doorStep(s,p,u)){
+      u.tap=false;p.autoUse=false
+    }
+  }
   const breaking=doorStep(s,ghost,use(ghost))
   // Resolve survivor door taps first, independent of seat or packet order.
   const cabinet=(p:Player)=>lockers.findIndex((b,i)=>Math.abs(b.x-p.x)<.98&&(p.z-b.z)*lockerFront[i]>.54&&distance(p.x,p.z,b)<1.14&&clear(p,b,b))
   for(const p of team){
     const u=use(p)
-    if(p.bot||!u.tap||doorIndex(s,p)>=0||p.life!=='free'||p.stuck||p.heal||p.ride)continue
+    if(p.bot||!u.tap||(p.locker<0&&doorIndex(s,p)>=0)||p.life!=='free'||p.stuck||p.heal||p.ride)continue
     if(p.locker>=0){
       if(!p.exitCD&&ghost.search!==p.locker){p.locker=-1;u.tap=false}
     }else if(!p.grace&&!p.penance){
@@ -479,6 +555,7 @@ export function tick(s:State,inputs:Map<number,Input>){
       }
       continue
     }
+    if(escapeStep(s,p,u,prev,prevProgress))continue
     if(!p.bot&&!p.grace&&locker>=0&&ghost.search!==locker&&!team.some(a=>a.locker===locker)){
       p.hint='E 躲进柜子'
       continue
@@ -494,7 +571,7 @@ export function tick(s:State,inputs:Map<number,Input>){
     let loot:Loot|undefined,nearest=1.6
     for(const item of s.loot){
       if(p.bot&&item!==fetchTarget(p))continue
-      if(item.taken||item.kind===7&&p.tool||Math.abs(p.x-item.x)>=nearest||Math.abs(p.z-item.z)>=nearest)continue
+      if(item.taken||item.kind===8&&(s.escape!==1||p.has&256)||item.kind===7&&p.tool||Math.abs(p.x-item.x)>=nearest||Math.abs(p.z-item.z)>=nearest)continue
       const d=gap(item,p)
       if(d<nearest&&clear(p,item)){nearest=d;loot=item}
     }
@@ -548,7 +625,7 @@ export function tick(s:State,inputs:Map<number,Input>){
     }
   }
   for(const key of ['tree','wire'] as const){
-    const workers=key==='tree'?decor:wire, max=key==='tree'?40:60
+    const workers=key==='tree'?decor:wire, max=key==='tree'?40:wireSeconds
     if(!workers.length)continue
     const contribution=workers.reduce((n,p)=>n+work(p,key==='tree'?tree:lever),0)/workers.length
     s[key]=Math.min(max,Math.round((s[key]+contribution*(1+.25*(workers.length-1)))*1e9)/1e9)
@@ -556,6 +633,7 @@ export function tick(s:State,inputs:Map<number,Input>){
   }
   for(const p of team)if(p.life==='bag'&&!saved?.has(p.id)&&!(p.ttl=countdown(p.ttl)))kill(s,p)
   const alive=living(s)
+  offerEscape(s,alive)
   processJobs(s,printers,s.print,alive.length,'打印礼签')
   processJobs(s,snips,s.cut,Math.min(alive.length,done(s.print)),'剪票根')
   for(const p of team)if(!p.working&&p.action!=='祈祷'&&p.action!=='赎罪')p.autoUse=false

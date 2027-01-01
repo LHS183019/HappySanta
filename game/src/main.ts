@@ -96,11 +96,12 @@ const roomUpdate=sideRooms(scene,sideDoors,night)
 const pack=night?null:keepsakes(scene)
 const hasLamp=()=>!pack||pack.state.hasLamp
 type Pickup=NonNullable<typeof pack>['active'][number]
+let resizeNeeded=true
 let preview=false,inspecting=false,arrival=false
 // Opening beats use game time so pausing keeps the line, hand and sound in sync.
 const opening={
   wake:2.65,first:3.65,stand:5.6,notice:6.7,reach:8.6,grip:9.75,
-  read:11.65,fold:13.9,call:15.1,end:18.6
+  read:11.65,fold:13.9,call:15.1,dark:18.6,end:23.1
 }
 const pickingUp=()=>arrival&&clock<opening.call
 const floorNote=new T.Vector3(factory.spawns[0].x-.53,.029,factory.spawns[0].z-.77)
@@ -332,9 +333,9 @@ function spawn(at:number,retry=false){
   yaw=at?Math.PI/2:0;pitch=-.04
   p.hidden=false
   walkTime=stepTime=toastTime=clock=0
-  hunt=new Hunt(boxes,banned)
+  hunt=new Hunt(boxes,banned,at===0&&!retry)
   lastCue='';boots=following=0;routeKey=''
-  hintLeft=0;lampPickedAt=-1;taughtCrouch=false;upcoming.length=0
+  hintLeft=0;lampPickedAt=-1;taughtCrouch=retry||at>0;upcoming.length=0
   lit=hasLamp()&&(!pack||pack.state.charge>0)
   syncLamp()
   el('shade').classList.remove('danger')
@@ -503,14 +504,14 @@ function collect(m:Pickup){
   el('e-body').textContent=letter.text
   reader.open(letter.mesh,letter.id)
   showTranscript(false)
-  el('put-away').textContent=touch?'收起':'[ E ] 收起'
+  el('put-away').textContent='收起纸张'
   el('evidence').hidden=false;el('e-back').scrollTop=0
 }
 function drink(){
   if(!pack?.drinkUnlocked||battling||mode!=='active'||pickingUp()||p.hidden||inspecting||hunt.freeze||pack.state.boost>0)return
   if(!pack.state.sodas){message('能力饮料用完了。找找侧室里的红罐。',true);return}
   pack.state.sodas--;pack.state.boost=5
-  mix.play('light',0,.9,1.66);sound.hit(391,.22,.12,.075)
+  mix.play('sip')
 }
 el('drink').onclick=drink
 function moveSpeed(){
@@ -583,7 +584,7 @@ function interact(){
     navStage=-1;routeKey=''
     if(!preview){hunt.awake=true;if(closing)hunt.doorNoise(b)}
     if(arrival){arrival=false;el('arrival').hidden=true}
-    if(!closing&&!preview&&!night&&!taughtCrouch){
+    if(!closing&&!preview&&!night&&stage===0&&!taughtCrouch){
       taughtCrouch=true
       message(touch?'轻触「蹲」蹲下，让她更难发现你。':'按 C 蹲下，让她更难发现你。',true,true)
     }
@@ -952,7 +953,8 @@ function updateUI(){
   if(arrival){
     const [line,start,end]=clock<opening.notice?['我在哪里？',opening.first,opening.notice-.25] as const:
       pickingUp()?['这是什么...好孩子任务清单?',opening.notice+1,opening.read+.4] as const:
-      ['有人吗？',opening.call,opening.end] as const
+      clock<opening.dark?['有人吗？',opening.call,opening.dark] as const:
+      [hasLamp()?'':'好暗啊...四周会有什么照明工具吗？',opening.dark,opening.end] as const
     const memory=el('memory')
     label(memory,clock>=start&&clock<end?caption(line):'')
     memory.style.opacity=String(T.MathUtils.smoothstep(Math.min(clock-start,end-clock),0,.48))
@@ -969,11 +971,12 @@ function updateUI(){
     el('drink').style.setProperty('--boost',s.boost*20+'%')
   }
   const item=focusItem()
-  const action=p.hidden?'离开藏柜':item?.label
-  const text=action?.startsWith('查看')?caption('查看{title}').replace('{title}',()=>action.slice(2)):caption(action??'')
+  const action=p.hidden?(night?'离开衣柜':'离开藏柜'):item?.label
+  const translated=action?.startsWith('查看')?caption('查看{title}').replace('{title}',()=>action.slice(2)):caption(action??'')
   if(hintLeft<=0&&upcoming.length){hint=upcoming.shift()!;hintLeft=4.7}
+  const text=translated?.replace(/^\s*\[\s*E\s*\]\s*/i,'').trim()||action||''
   const teaching=!text&&hintLeft>0&&!hunt.warning
-  label(prompt,text?(touch?'':'[ E ]  ')+text:teaching?caption(hint):'')
+  label(prompt,text||(teaching?caption(hint):''))
   prompt.classList.toggle('teaching',teaching)
   el('dot').hidden=p.hidden
   el('dot').classList.toggle('near',!!item)
@@ -1031,7 +1034,6 @@ function updateUI(){
     compass.style.transform='rotate('+(Math.atan2(focus.x-p.x,p.z-focus.z)-yaw)+'rad)'
   }
 }
-let resizeNeeded=true
 receipt.onload=()=>{resizeNeeded=true}
 spawn(read());panel('intro')
 // Autoplay can be blocked on a fresh page. Resume the already loaded

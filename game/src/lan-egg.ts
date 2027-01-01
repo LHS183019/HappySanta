@@ -20,17 +20,24 @@ function visible(s:State,p:Player,g:Player,u:Input){
     &&lineClear(p,g,undefined,!p.crouch&&!g.crouch,s.launched)
 }
 
-function stun(s:State,g:Player){
+export function stun(s:State,g:Player,seconds=5){
   if(g.pack>=0){
     const victim=s.players.find(a=>a.id===g.pack)
-    if(victim)victim.wrap=victim.execution=0
+    if(victim){
+      if(victim.execution>0&&victim.life==='down'){
+        victim.life='free';victim.hp=1
+        victim.heal=victim.stuck=0
+        victim.patient=-1
+      }
+      victim.wrap=victim.execution=0
+    }
   }
   if(g.hero===4&&g.active){stopReach(g);s.neck=[]}
   g.pack=g.search=g.warp=g.target=-1
   g.warpLeft=g.searchTime=g.recover=g.progress=g.charge=g.still=g.flourish=0
   g.channel=g.action=g.hint=''
   g.found=g.moving=g.run=g.hit=false
-  g.stuck=5
+  g.stuck=Math.max(g.stuck,seconds)
 }
 
 export function eggStep(s:State,p:Player,g:Player,u:Input){

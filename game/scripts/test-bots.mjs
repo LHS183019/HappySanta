@@ -78,7 +78,7 @@ try{
     Object.assign(p,{x:b.x,z:b.z+b.d/2+.58,yaw:behind?Math.PI:0,untilCheck:100})
     s.print[0]=10
     run(1)
-    if(behind){assert.equal(s.cut[0],0);assert.notEqual(fetchTarget(p),b);continue}
+    assert.equal(fetchTarget(p),b);assert.equal(s.cut[0],.025)
     run(399);assert.equal(s.cut[0],10);assert.equal(cutDone(s),0)
     run(319);assert.equal(cutDone(s),0)
     run(1);assert.equal(s.cut[0],18);assert.equal(cutDone(s),1)

@@ -10,7 +10,7 @@
 - 玩家图鉴由 game/scripts/cast-portraits.mjs 调用游戏模型生成。封面是专门排版的宣传画。雪道及月下画面来自游戏引擎分镜。
 - 攻略中的站位和选角建议可自由发挥。技能数值由房主判定，修改选角说明不会改变判定。
  -->
- 
+
 [回到项目](https://github.com/LHS183019/HappySanta) · [图鉴](Cast.md)
 
 ---

@@ -1,11 +1,11 @@
 import type {Input,Loot,Player,State} from './lan-rules'
-import {sabotage,cutSeconds,printSeconds,step} from './lan-powers'
-import {thresholds,lockers,lockerFront,hall,clear,cutters,free,gap,inSight,lever,presses,shrines,sleds,tree,type Point} from './lan-map'
+import {sabotage,cutSeconds,printSeconds,step,wireSeconds} from './lan-powers'
+import {thresholds,exits,lockers,lockerFront,hall,clear,cutters,free,gap,inSight,lever,presses,shrines,sleds,tree,type Point} from './lan-map'
 import {distance,type Box} from './factory'
 import {westEdge} from './plant'
 
 // Only the host owns these paths. No route or perception state goes into snapshots.
-type Task='roam'|'fetch'|'deliver'|'rescue'|'heal'|'work'|'board'|'pray'|'flee'|'hunt'
+type Task='roam'|'fetch'|'deliver'|'rescue'|'heal'|'work'|'board'|'pray'|'exit'|'flee'|'hunt'
 type Goal={task:Task,at:Point,box?:Box}
 const width=(100-westEdge)*2+1, size=width*125
 const cell=(x:number,z:number)=>Math.round((x-westEdge)*2)+width*Math.round((z+31)*2)
@@ -32,12 +32,28 @@ class WalkGrid{
   values=new Float32Array(8)
   escapeOrder=offsets.slice()
   revision=-1
+  private blocked=new Uint8Array(thresholds.length)
+  private launched=false
+  private refresh(b:Box){
+    const x0=Math.floor((b.x-b.w/2-1)*2),x1=Math.ceil((b.x+b.w/2+1)*2)
+    const z0=Math.floor((b.z-b.d/2-1)*2),z1=Math.ceil((b.z+b.d/2+1)*2)
+    for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+      if(x>=westEdge*2&&x<=200)this.open[cell(x/2,z/2)]=+free(x/2,z/2,false,this.launched,.33)
+    }
+  }
   sync(s:State){
     let revision=+s.launched
     for(const door of s.doors)revision=revision*2+Number(door>0&&door<4)
     if(this.revision===revision)return
-    this.revision=revision
-    for(let i=0;i<size;i++)this.open[i]=+free(xOf(i),zOf(i),false,s.launched,.33)
+    const first=this.revision<0,changeSled=this.launched!==s.launched
+    this.revision=revision;this.launched=s.launched
+    if(first)for(let i=0;i<size;i++)this.open[i]=+free(xOf(i),zOf(i),false,s.launched,.33)
+    else if(changeSled)for(const b of sleds)this.refresh(b)
+    for(let i=0;i<s.doors.length;i++){
+      const v=+(s.doors[i]>0&&s.doors[i]<4)
+      if(!first&&v!==this.blocked[i])this.refresh(thresholds[i])
+      this.blocked[i]=v
+    }
   }
   // Breadth-first search to a reachable interaction position, never the centre
   // of a solid machine. Reuse the same scratch storage across all survivors.
@@ -131,7 +147,7 @@ function pick(s:State,p:Player,team:Player[],brain:Brain):Goal|undefined{
     const bag=team.find(a=>a.life==='bag'&&possible(a)&&!claimed(team,p,a))
     if(bag)return {task:'rescue',at:bag}
   }
-  const powered=s.wire>=60||s.tree>=40
+  const powered=s.wire>=wireSeconds||s.tree>=40
   const printed=s.print.filter(v=>v>=printSeconds).length
   const cut=s.cut.filter(v=>v>=cutSeconds).length
   if(s.launched&&cut>=team.length&&printed>=team.length&&!p.grace&&!p.penance){
@@ -143,6 +159,15 @@ function pick(s:State,p:Player,team:Player[],brain:Brain):Goal|undefined{
     if(altar)return {task:'pray',at:altar}
     return
   }
+  if(s.escape&&!p.grace&&team.length===1){
+    const exit=exits[s.exit]
+    if((p.has&256||s.escape===2)&&exit&&possible(exit))return {task:'exit',at:exit}
+    if(!(p.has&256)&&s.escape===1){
+      let key:Loot|undefined
+      for(const a of s.loot)if(a.kind===8&&!a.taken&&possible(a)&&(!key||gap(a,p)<gap(key,p)))key=a
+      if(key)return {task:'fetch',at:key}
+    }
+  }
   if(p.has&3&&possible(tree))return {task:'deliver',at:tree,box:tree}
   if(p.has&16&&possible(lever))return {task:'deliver',at:lever,box:lever}
   if(p.med&&!p.grace){
@@ -151,7 +176,31 @@ function pick(s:State,p:Player,team:Player[],brain:Brain):Goal|undefined{
       !team.some(m=>m.heal&&m.patient===a.id)&&(goal?.at===a&&gap(p,a)<15&&clear(p,a)||visible(p,a)))
     if(ally)return {task:'heal',at:ally}
   }
-  if(goal?.task==='work'&&p.working&&p.progress<1)return goal
+  // Fixed stations are known. Only loose parts need to be seen first.
+  if(goal?.task==='work'&&p.working&&p.progress<1&&
+    (goal.at!==tree&&goal.at!==lever||!powered))return goal
+  const station=(list:Box[],label:string,slots:number)=>{
+    let nearest:Box|undefined
+    for(const b of list){
+      if(team.some(a=>a!==p&&a.life==='free'&&(a.action===label&&a.job>=0&&distance(a.x,a.z,b)<1.45||
+        brains.get(a)?.goal?.at===b))){slots--;continue}
+      if(possible(b)&&(!nearest||gap(p,b)<gap(p,nearest)))nearest=b
+    }
+    if(slots>0&&nearest)return {task:'work' as const,at:nearest,box:nearest}
+  }
+  if(cut<Math.min(printed,team.length)){
+    const goal=station(cutters,'剪票根',Math.min(printed,team.length)-cut)
+    if(goal)return goal
+  }
+  if(powered&&!s.launched&&possible(lever)&&!claimed(team,p,lever))return {task:'work',at:lever,box:lever}
+  if((s.installed&12)===12&&printed<team.length){
+    const goal=station(presses,'打印礼签',team.length-printed)
+    if(goal)return goal
+  }
+  if(!powered){
+    if((s.installed&3)===3&&possible(tree))return {task:'work',at:tree,box:tree}
+    if(s.installed&16&&possible(lever))return {task:'work',at:lever,box:lever}
+  }
   let closest:Loot|undefined
   for(const item of s.loot){
     if(item.taken||item.kind>4||!possible(item)||claimed(team,p,item))continue
@@ -159,19 +208,6 @@ function pick(s:State,p:Player,team:Player[],brain:Brain):Goal|undefined{
     if(visible(p,item)&&(!closest||gap(item,p)<gap(closest,p)))closest=item
   }
   if(closest)return {task:'fetch',at:closest}
-  // Visiting a station is allowed only after seeing it, or delivering its part.
-  let station:Box|undefined
-  function consider(b:Box,single=false){
-    if(!possible(b)||goal?.at!==b&&!visible(p,b,b))return
-    if(single&&(claimed(team,p,b)||team.some(a=>a!==p&&a.working&&distance(a.x,a.z,b)<1.45)))return
-    if(!station||gap(p,b)<gap(p,station))station=b
-  }
-  if(!powered&&(s.installed&3)===3)consider(tree)
-  if(!s.launched&&(powered||(s.installed&16)))consider(lever)
-  const busy=(label:string)=>team.filter(a=>a!==p&&a.action===label&&a.job>=0).length
-  if((s.installed&12)===12&&printed+busy('打印礼签')<team.length)for(const b of presses)consider(b,true)
-  if(cut+busy('剪票根')<Math.min(printed,team.length))for(const b of cutters)consider(b,true)
-  if(station)return {task:'work',at:station,box:station}
 }
 
 class Brain{
@@ -276,6 +312,7 @@ export function survivorInput(s:State,p:Player,team:Player[],u:Input,ghost:Playe
     switch(g.task){
       case 'roam':b.goal=undefined;b.scan=0;break
       case 'rescue':u.use=true;break
+      case 'exit':u.use=s.escape===1;u.tap=s.escape===2;break
       case 'heal':u.med=true;break
       case 'work':case 'pray':
         u.tap=!p.autoUse

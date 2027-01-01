@@ -832,12 +832,12 @@ export function createWorld(scene: THREE.Scene, boxes: Box[], multiplayer=false,
   const power=halo.finish()
   let prevTime=0,prevMask=0,pressed=-10
   let eye:THREE.Camera|undefined
-  function update(time:number,stage:number,mask:number,alarm=0){
+  function update(time:number,stage:number,mask:number,alarm=0,previewX?:number){
     const dt=Math.max(0,time-prevTime)
     prevTime=time
     // Keep shell and gate jambs outside the room groups; closed doors occlude all props.
     eye??=scene.children.find((node):node is THREE.Camera=>node instanceof THREE.Camera)
-    const cameraX=eye?.position.x??roomWidth*stage
+    const cameraX=previewX??eye?.position.x??roomWidth*stage
     for(let i=0;i<rooms.length;i++){
       rooms[i].visible=i<=stage&&Math.abs(i*roomWidth-cameraX)<57
     }

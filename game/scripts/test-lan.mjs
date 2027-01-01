@@ -11,7 +11,7 @@ try{
   for(let i=0;i<12000;i++){
     const x=-21+(i*1771%12203)/100,z=-30+(i*3541%5999)/100
     const r=[.12,.31,.58,1.1][i%4],launched=i%3===0,crouch=i%5===0
-    const ref=(onPlant(x,z)||x>=12&&x<=29&&Math.abs(z-ventZ)<=1-r)&&
+    const ref=(onPlant(x,z)||x>=-4&&x<=1&&z>=-23&&z<=-17||x>=12&&x<=29&&Math.abs(z-ventZ)<=1-r)&&
       (crouch||!inVent({x,z}))&&!(x>44-r&&x<70+r&&Math.abs(z-cableZ)<1.2)&&
       !solids.some(s=>(launched||s.kind!=='sled')&&distance(x,z,s)<r)
     assert.equal(free(x,z,crouch,launched,r),ref)

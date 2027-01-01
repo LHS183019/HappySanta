@@ -21,7 +21,8 @@ export function shutters(scene:T.Scene,doors:Box[],manor:boolean){
     root.position.set(b.x,0,b.z)
     if(b.d>b.w)root.rotation.y=Math.PI/2
     scene.add(root)
-    const [base,type]=manor?[[0x672426,0x332229,0x5a4432,0x2d4541,0x874330,0x43282c][Math.floor(i/2)],'lattice']:palette[portals[i][2]]
+    const [base,type]=manor?[[0x672426,0x332229,0x5a4432,0x2d4541,0x874330,0x43282c][Math.floor(i/2)],'lattice']:palette[portals[i]?.[2]??'退件检查']
+    if(!manor)root.scale.x=Math.max(b.w,b.d)/1.96
     const h=manor?3.94:6.6
     const batch:T.BufferGeometry[]=[]
     function part(x:number,y:number,z:number,w:number,height:number,d:number,c:number,angle=0,g=cube as T.BufferGeometry){

@@ -13,7 +13,12 @@ function validate(value:unknown){
   return value as string[][][]
 }
 export let skills=basic
-try{skills=validate(JSON.parse(localStorage.getItem(skillKey)||'null'))}catch{/* use defaults */}
+try{
+  skills=validate(JSON.parse(localStorage.getItem(skillKey)||'null'))
+  // Migrate only the previous default. Keep individually written descriptions.
+  if(skills[0][0][1]==='受击额外多 1 秒加速；\n致命一击后还能行动 10 秒才倒地。')
+    skills[0][0][1]=basic[0][0][1]
+}catch{/* use defaults */}
 const popup=document.createElement('dialog')
 popup.className='nightBook'
 document.body.append(popup)

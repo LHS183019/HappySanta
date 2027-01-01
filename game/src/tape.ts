@@ -3,7 +3,7 @@ import {defaults,keys,type Grade} from './grade'
 import type { Hunt } from './hunt'
 
 // The world goes through the tape. Composite the lit, antialiased sheet last.
-export function tape(renderer:T.WebGLRenderer,grade:Grade=defaults,compare={cut:0}){
+export function tape(renderer:T.WebGLRenderer,grade:Grade=defaults,compare={cut:0},worldScale=()=>1){
   const target=new T.WebGLRenderTarget(1,1,{colorSpace:T.SRGBColorSpace})
   const held=new T.WebGLRenderTarget(1,1,{colorSpace:T.SRGBColorSpace,
     samples:Math.min(renderer.capabilities.maxSamples,4),resolveDepthBuffer:false})
@@ -150,7 +150,9 @@ export function tape(renderer:T.WebGLRenderer,grade:Grade=defaults,compare={cut:
       reticle.style.removeProperty('clip-path')
     }
     renderer.getDrawingBufferSize(size)
-    if(target.width!==size.x||target.height!==size.y)target.setSize(size.x,size.y)
+    // Keep the CRT, dither, reticle and all other output coordinates in display pixels.
+    const scale=worldScale(),width=Math.max(1,Math.round(size.x*scale)),height=Math.max(1,Math.round(size.y*scale))
+    if(target.width!==width||target.height!==height)target.setSize(width,height)
     let aim=0,beats=0
     u.ash.value=u.hold.value=0
     if(typeof h==='number')aim=h
